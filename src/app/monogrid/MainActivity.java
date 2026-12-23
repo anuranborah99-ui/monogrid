@@ -2,6 +2,7 @@ package app.monogrid;
 
 import android.app.Activity;
 import android.content.BroadcastReceiver;
+import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -60,6 +61,7 @@ public final class MainActivity extends Activity implements GrooveView.Host {
 
     @Override protected void onStop() {
         setPlaying(false);
+        view.stopEvolving();
         audio.setForeground(false);
         unregisterReceiver(unplugged);
         session.save();
@@ -97,10 +99,15 @@ public final class MainActivity extends Activity implements GrooveView.Host {
     @Override public long heardFrame() { return audio.heardFrame(); }
 
     @Override public void share() {
-        if (session.exported == null) return;
-        Intent i = new Intent(Intent.ACTION_SEND).setType("audio/x-wav")
-                .putExtra(Intent.EXTRA_STREAM, session.exported).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        i.setClipData(android.content.ClipData.newRawUri(null, session.exported));
+        if (session.exported.isEmpty()) return;
+        boolean many = session.exported.size() > 1;
+        Intent i = new Intent(many ? Intent.ACTION_SEND_MULTIPLE : Intent.ACTION_SEND)
+                .setType("audio/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        if (many) i.putParcelableArrayListExtra(Intent.EXTRA_STREAM, session.exported);
+        else i.putExtra(Intent.EXTRA_STREAM, session.exported.get(0));
+        ClipData clip = ClipData.newRawUri(null, session.exported.get(0));
+        for (int k = 1; k < session.exported.size(); k++) clip.addItem(new ClipData.Item(session.exported.get(k)));
+        i.setClipData(clip);
         startActivity(Intent.createChooser(i, null));
     }
 

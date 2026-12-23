@@ -242,7 +242,7 @@ final class Synth {
 
     // ---- kits ----
 
-    /** Eight mono sounds for a kit, in the order of {@link Kits#CODES}. */
+    /** Eight mono sounds for a kit, in the order of {@link Kits#SOUNDS}. */
     static float[][] render(int kit) {
         switch (kit) {
             case Kits.TECHNO: return techno();

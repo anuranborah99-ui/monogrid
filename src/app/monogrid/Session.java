@@ -19,6 +19,7 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.Locale;
 import org.json.JSONException;
@@ -47,13 +48,14 @@ final class Session {
 
     volatile float exportProgress = -1;
     volatile boolean exportCancel;
-    Uri exported;
+    final ArrayList<Uri> exported = new ArrayList<>();
     String exportMessage;
 
     Session(Context c) {
         context = c.getApplicationContext();
         prefs = context.getSharedPreferences("monogrid", Context.MODE_PRIVATE);
-        slot = Math.max(0, Math.min(SLOTS - 1, prefs.getInt("slot", 0)));
+        slot = Math.max(0, Math.min(QUEST_SLOT, prefs.getInt("slot", 0)));
+        if (slot == QUEST_SLOT) slot = Math.max(0, Math.min(SLOTS - 1, prefs.getInt("home", 0)));
         Project p = read(slot);
         if (p == null) p = Kits.demo(Kits.TECHNO);
         project = p;
@@ -197,60 +199,129 @@ final class Session {
         }
     }
 
+    // ---- quests ----
+
+    /** The practice beat lives in its own file, so lessons never touch the person's beats. */
+    static final int QUEST_SLOT = SLOTS;
+
+    int questsDone() { return Math.max(0, Math.min(Quests.ALL.length, prefs.getInt("quests", 0))); }
+
+    void questDone(int q) { if (q + 1 > questsDone()) prefs.edit().putInt("quests", q + 1).apply(); }
+
+    void openQuest(int q) {
+        if (slot != QUEST_SLOT) {
+            save();
+            prefs.edit().putInt("home", slot).apply();
+            slot = QUEST_SLOT;
+        }
+        undo.clear();
+        use(Quests.start(q));
+        save();
+    }
+
+    void leaveQuests() {
+        if (slot == QUEST_SLOT) open(Math.max(0, Math.min(SLOTS - 1, prefs.getInt("home", 0))));
+    }
+
+    /** Copies the open beat into the first free slot. Returns false when all eight are taken. */
+    boolean keepCopy() {
+        for (int i = 0; i < SLOTS; i++) {
+            if (file(i).getBaseFile().exists()) continue;
+            int was = slot;
+            slot = i;
+            save();
+            slot = was;
+            save();
+            return true;
+        }
+        return false;
+    }
+
     // ---- export ----
 
-    /** @param repeats loops of the pattern, or 0 for the whole song. */
-    void export(final int pattern, final int repeats) {
+    static final int STEMS = 100, MIDI = 101;
+
+    private interface Body { boolean write(OutputStream o) throws IOException; }
+
+    /** Writes one file into Music/Monogrid. Returns null if it was cancelled. */
+    private Uri file(String name, String mime, Body body) throws IOException {
+        ContentResolver r = context.getContentResolver();
+        ContentValues v = new ContentValues();
+        v.put(MediaStore.Audio.Media.DISPLAY_NAME, name);
+        v.put(MediaStore.Audio.Media.MIME_TYPE, mime);
+        v.put(MediaStore.Audio.Media.RELATIVE_PATH, Environment.DIRECTORY_MUSIC + "/Monogrid");
+        v.put(MediaStore.Audio.Media.IS_PENDING, 1);
+        Uri uri = r.insert(MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), v);
+        if (uri == null) throw new IOException("no destination");
+        boolean whole = false;
+        try {
+            OutputStream raw = r.openOutputStream(uri);
+            if (raw == null) throw new IOException("no stream");
+            try (OutputStream o = new BufferedOutputStream(raw, 1 << 16)) { whole = body.write(o); }
+            if (!whole) return null;
+            v.clear();
+            v.put(MediaStore.Audio.Media.IS_PENDING, 0);
+            r.update(uri, v, null, null);
+            return uri;
+        } finally {
+            if (!whole) try { r.delete(uri, null, null); } catch (RuntimeException ignored) { }
+        }
+    }
+
+    /** @param what loops of the pattern, 0 for the whole song, STEMS or MIDI. */
+    void export(final int pattern, final int what) {
         if (exportProgress >= 0) return;
         final Project p = copy();
         final float[][] s = engine.kit;
+        final int repeats = what < STEMS ? what : engine.songMode && p.songSteps() > 0 ? 0 : 1;
         exportProgress = 0;
         exportCancel = false;
-        exported = null;
+        exported.clear();
         exportMessage = null;
         String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
-        final String name = "Monogrid-" + Kits.NAMES[p.kit].toLowerCase(Locale.US) + "-" + p.bpm + "bpm-" + stamp + ".wav";
+        final String name = "Monogrid-" + Kits.NAMES[p.kit].toLowerCase(Locale.US) + "-" + p.bpm + "bpm-" + stamp;
         new Thread("export") {
             @Override public void run() {
-                Uri uri = null;
-                String message = "EXPORT FAILED";
-                ContentResolver r = context.getContentResolver();
+                final ArrayList<Uri> done = new ArrayList<>();
+                String message = "SAVED TO MUSIC/MONOGRID";
                 try {
-                    ContentValues v = new ContentValues();
-                    v.put(MediaStore.Audio.Media.DISPLAY_NAME, name);
-                    v.put(MediaStore.Audio.Media.MIME_TYPE, "audio/x-wav");
-                    v.put(MediaStore.Audio.Media.RELATIVE_PATH, Environment.DIRECTORY_MUSIC + "/Monogrid");
-                    v.put(MediaStore.Audio.Media.IS_PENDING, 1);
-                    uri = r.insert(MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), v);
-                    if (uri == null) throw new IOException("no destination");
-                    OutputStream raw = r.openOutputStream(uri);
-                    if (raw == null) throw new IOException("no stream");
-                    boolean whole;
-                    try (OutputStream o = new BufferedOutputStream(raw, 1 << 16)) {
-                        whole = Wav.write(p, s, pattern, repeats, o, new Wav.Progress() {
-                            public boolean update(float done) { exportProgress = done; return !exportCancel; }
-                        });
-                    }
-                    if (whole) {
-                        v.clear();
-                        v.put(MediaStore.Audio.Media.IS_PENDING, 0);
-                        r.update(uri, v, null, null);
-                        message = "SAVED TO MUSIC/MONOGRID";
+                    if (what == MIDI) {
+                        done.add(file(name + ".mid", "audio/midi", new Body() {
+                            public boolean write(OutputStream o) throws IOException {
+                                o.write(Midi.write(p, pattern, repeats));
+                                return true;
+                            }
+                        }));
                     } else {
-                        r.delete(uri, null, null);
-                        uri = null;
-                        message = "CANCELLED";
+                        final int files = what == STEMS ? Project.TRACKS : 1;
+                        for (int i = 0; i < files && !exportCancel; i++) {
+                            final int n = i;
+                            if (what == STEMS && silent(p, pattern, repeats, i)) continue;
+                            String part = what == STEMS ? "-" + (i + 1) + "-"
+                                    + Kits.SOUNDS[p.kit][i].toLowerCase(Locale.US).replace(' ', '-') : "";
+                            Uri u = file(name + part + ".wav", "audio/x-wav", new Body() {
+                                public boolean write(OutputStream o) throws IOException {
+                                    return Wav.write(p, s, pattern, repeats, what == STEMS ? n : -1, o, new Wav.Progress() {
+                                        public boolean update(float f) {
+                                            exportProgress = (n + f) / files;
+                                            return !exportCancel;
+                                        }
+                                    });
+                                }
+                            });
+                            if (u != null) done.add(u);
+                        }
                     }
+                    if (exportCancel) message = "CANCELLED";
+                    else if (done.isEmpty()) message = "NOTHING TO EXPORT YET";
                 } catch (IOException | RuntimeException e) {
                     Log.e("Monogrid", "export", e);
-                    if (uri != null) try { r.delete(uri, null, null); } catch (RuntimeException ignored) { }
-                    uri = null;
+                    message = "EXPORT FAILED";
                 }
-                final Uri done = uri;
                 final String text = message;
                 main.post(new Runnable() {
                     public void run() {
-                        exported = done;
+                        exported.addAll(done);
                         exportMessage = text;
                         exportProgress = -1;
                         if (listener != null) listener.changed();
@@ -258,5 +329,18 @@ final class Session {
                 });
             }
         }.start();
+    }
+
+    /** True when a track never plays in what is being exported. */
+    private static boolean silent(Project p, int pattern, int repeats, int t) {
+        if (!p.audible(t)) return true;
+        int[] e;
+        for (int i = 0; repeats == 0 && (e = p.chainAt(i)) != null; i++) if (plays(p.patterns[e[0]], t)) return false;
+        return repeats == 0 || !plays(p.patterns[pattern], t);
+    }
+
+    private static boolean plays(Project.Pattern p, int t) {
+        for (int s = 0; s < p.length; s++) if (p.vel[t][s] > 0) return true;
+        return false;
     }
 }

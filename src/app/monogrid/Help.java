@@ -15,15 +15,17 @@ final class Help {
         {1, GrooveView.H_SLIDER, -1, "SHAPE THE SOUND",
             "These sliders change the selected sound. Drag anywhere in a column. Tap twice to reset it."},
         {1, GrooveView.H_GEN, 0, "LET IT WRITE FOR YOU",
-            "GEN spreads hits evenly over the bar, or varies what is already there."},
+            "GEN writes a whole new beat or tune in the kit's style, spreads hits evenly, or varies what is there."},
         {2, GrooveView.H_SLIDER, -1, "CHANGE THE WHOLE MIX",
             "FX works on everything at once. Try FILT while the beat plays."},
+        {4, GrooveView.H_LIVE, -1, "PERFORM IT",
+            "Hold these pads while the beat plays: repeats, tape stop, filter dives and fills. EVOLVE keeps the beat changing by itself."},
         {3, GrooveView.H_BANK, 1, "SWITCH PATTERNS",
             "A to H are eight patterns. Tap one while playing and it comes in when the current one ends."},
         {3, GrooveView.H_CHAIN_ADD, 0, "BUILD A SONG",
             "Tap + to add the current pattern to the song. Then switch PLAYS PATTERN to PLAYS SONG."},
         {-1, GrooveView.H_VISUAL, 0, "WATCH YOUR BEAT",
-            "Tap here for full-screen visuals: orbit, highway, ripple and scope."},
+            "Tap here for full-screen visuals. In the dungeon, I walk your loop and the monsters are your sounds."},
         {-1, GrooveView.H_KITS, 0, "CHANGE THE KIT",
             "Five kits: techno, dubstep, industrial, synthwave and trap. Each has its own demo beat. Tap ? any time for help."}};
 
@@ -35,7 +37,8 @@ final class Help {
         {"TAP STEP", "ADD OR REMOVE A HIT"}, {"DRAG ACROSS", "PAINT OR ERASE STEPS"},
         {"DRAG UP/DOWN", "HIT LEVEL"}, {"HOLD STEP", "ROLL, NOTE, CHANCE"},
         {"HOLD TRACK", "MUTE IT"}, {"TAP TWICE", "RESET A SLIDER"},
-        {"DRAG TEMPO", "FAST CHANGE"}, {"HOLD SONG PART", "REMOVE IT"}};
+        {"DRAG TEMPO", "FAST CHANGE"}, {"HOLD LIVE PAD", "EFFECT WHILE HELD"},
+        {"TAP WAVEFORM", "FULL-SCREEN VISUALS"}, {"HOLD SONG PART", "REMOVE IT"}};
 
     private static final String[] TRACK = {
         "How loud this sound is in the mix.",
@@ -57,13 +60,23 @@ final class Help {
         "Reverb size, from small room to large hall."};
     private static final String[] TAB = {
         "Program hits for the selected sound.", "Shape the selected sound.",
-        "Effects and mix controls for everything.", "Patterns, song order and export."};
+        "Effects and mix controls for everything.", "Patterns, song order and export.",
+        "Hands-on effects to play while the beat runs."};
     private static final String[] STEP = {
         "How hard this hit plays.", "Repeats the hit up to 4 times inside one step. Great for trap hats.",
         "Plays this hit up to 12 semitones higher or lower. Use it for basslines and melodies.",
         "How often this hit plays. Below 100% the beat changes a little every time round.",
         "Spreads this many hits as evenly as possible over 16 steps. This replaces the track.",
-        "Slides the even pattern later, one step at a time."};
+        "Slides the even pattern later, one step at a time.",
+        "The notes that tunes may use. MINOR is dark, MAJOR is bright, PENTA is the safest. FREE allows every note.",
+        "Moves this hit a little early or late. Late feels lazy, early feels urgent."};
+    private static final String[][] LIVE = {
+        {"REPEAT 1/4", "Loops the last beat while held."}, {"REPEAT 1/8", "Loops the last half beat."},
+        {"REPEAT 1/16", "Loops the last step. A classic build-up."}, {"REPEAT 1/32", "Loops half a step, for a buzz."},
+        {"REVERSE", "Plays the last beat backwards."}, {"TAPE STOP", "Slows to a halt like a tape machine losing power."},
+        {"CRUSH", "Old game console sound."}, {"ECHO OUT", "Drops the beat and leaves its echoes ringing."},
+        {"DIVE", "Sinks the mix underwater. Let go for the drop."}, {"RISE", "Thins the mix out to build tension."},
+        {"NO KICK", "Takes the kick away. Bring it back on step 1."}, {"DRUM FILL", "Plays a growing roll while held."}};
 
     private Help() {}
 
@@ -79,7 +92,7 @@ final class Help {
                     + ". A + page makes the pattern longer, starting as a copy of page 1.");
             case GrooveView.H_LEN: return t("LENGTH", "Pattern length: 16, 32, 48 or 64 steps. Shortening keeps the hidden steps.");
             case GrooveView.H_FOLLOW: return t("FOLLOW", "On: the grid moves with the music. Off: it stays on the page you are editing.");
-            case GrooveView.H_TAB: return t(new String[]{"STEPS", "SOUND", "FX", "SONG"}[a], TAB[a]);
+            case GrooveView.H_TAB: return t(new String[]{"STEPS", "SOUND", "FX", "SONG", "LIVE"}[a], TAB[a]);
             case GrooveView.H_SLIDER: return a < 8 ? t(sound + ": " + new String[]{"VOLUME", "PITCH", "DECAY", "PAN",
                     "FILTER", "DRIVE", "DELAY", "REVERB"}[a], TRACK[a] + " Tap twice to reset.")
                     : t(new String[]{"MASTER VOLUME", "SWING", "MASTER FILTER", "MASTER DRIVE", "DUCK", "DELAY TIME",
@@ -107,13 +120,23 @@ final class Help {
             case GrooveView.H_DEMO: return t(Kits.NAMES[a] + " DEMO", "Replaces this beat with a ready-made one. UNDO brings yours back.");
             case GrooveView.H_SLOT: return t("BEAT " + (a + 1), "Tap to open it. The beat you are leaving is saved first.");
             case GrooveView.H_DELETE: return t("ERASE", "Deletes this beat. It asks once more before doing it.");
-            case GrooveView.H_STEP_VALUE: return t(new String[]{"LEVEL", "ROLL", "NOTE", "CHANCE", "HITS", "SHIFT"}[a], STEP[a]);
+            case GrooveView.H_STEP_VALUE: return t(new String[]{"LEVEL", "ROLL", "NOTE", "CHANCE", "HITS", "SHIFT", "SCALE", "TIMING"}[a], STEP[a]);
             case GrooveView.H_STEP_OFF: return t("REMOVE STEP", "Deletes this hit and closes the panel.");
             case GrooveView.H_VARY: return t("VARY", "Makes small random changes to this track. Tap again for more, or UNDO to go back.");
             case GrooveView.H_CLEAR_TRACK: return t("CLEAR TRACK", "Removes every hit on this track in this pattern.");
-            case GrooveView.H_RENDER: return t("RENDER", a == 0 ? "Saves every song part in order."
+            case GrooveView.H_RENDER: return t("RENDER", a == Session.STEMS ? "Saves each sound as its own WAV, for mixing in studio software."
+                    : a == Session.MIDI ? "Saves the notes as a MIDI file, to use with other instruments and software."
+                    : a == 0 ? "Saves every song part in order."
                     : "Saves this pattern played " + a + (a == 1 ? " time." : " times."));
             case GrooveView.H_VISUAL: return t("LIVE VIEW", "Shows the pattern, step and sound. Tap it for full-screen visuals that move with your beat.");
+            case GrooveView.H_LIVE: return t(LIVE[a][0], LIVE[a][1]);
+            case GrooveView.H_TEMPO_TAP: return t("TAP TEMPO", "Tap along to any music, at least three times, to copy its speed.");
+            case GrooveView.H_LATCH: return t("LATCH", "On: a tap keeps an effect running until you tap it again, so your hand is free.");
+            case GrooveView.H_EVOLVE: return t("EVOLVE", "Changes the beat a little on every loop, with a fill now and then. Turn it off and your original returns.");
+            case GrooveView.H_SHIFT: return t("NUDGE", "Moves the whole track one step earlier or later.");
+            case GrooveView.H_HUMANISE: return t("HUMANISE", "Adds small level and timing differences, like a real player.");
+            case GrooveView.H_NEW_BEAT: return t("NEW BEAT", "Writes a new beat for all eight sounds in this kit's style. Keep tapping until you like one.");
+            case GrooveView.H_NEW_TUNE: return t("NEW TUNE", "Writes new notes for the bass and melody sounds, in the chosen scale.");
             case GrooveView.H_SHARE: return t("SHARE", "Sends your last export to another app.");
             default: return null;
         }

@@ -24,6 +24,21 @@ final class Engine {
     final float[] scope = new float[2048];
     volatile int scopePos;
 
+    // Live effects, held or latched on the LIVE screen. Bits for {@link #live}.
+    static final int L_REPEAT4 = 1, L_REPEAT8 = 2, L_REPEAT16 = 4, L_REPEAT32 = 8, L_REVERSE = 16, L_STOP = 32,
+            L_CRUSH = 64, L_ECHO = 128, L_DIVE = 256, L_RISE = 512, L_NO_KICK = 1024, L_FILL = 2048;
+    volatile int live;
+    /** Renders just this track, with its share of the effects, for stem export. -1 for the full mix. */
+    int stem = -1;
+    private boolean first;
+    private int fillCount;
+    private final float[] tapeL = new float[1 << 18], tapeR = new float[1 << 18];
+    private int tapePos, grabMode, grabAt, grabCount;
+    private double grabRead;
+    private float grabMix, dry = 1, sweep, crushL, crushR;
+    private final Synth.Svf sweepL = new Synth.Svf(), sweepR = new Synth.Svf();
+    private boolean sweepHigh;
+
     // Position history, so the screen can show the step being heard rather than the one being rendered.
     private static final int HIST = 256;
     private final long[] histFrame = new long[HIST];
@@ -131,6 +146,7 @@ final class Engine {
             chainRepeat = 0;
             toNextStep = 0;
             pend = 0;
+            first = true;
             queued = -1;
             histCount = 0;
             Project p = project;
@@ -185,21 +201,39 @@ final class Engine {
         histFrame[h] = frames + (long) swing;
         histPos[h] = pattern << 16 | chainPos << 8 | step;
         histCount++;
+        int live = this.live, next = step + 1 >= pt.length ? 0 : step + 1;
+        double nextSwing = (next & 1) == 1 ? p.master[Project.M_SWING] * 0.5 * len : 0;
         for (int t = 0; t < T; t++) {
-            int v = pt.vel[t][step];
-            if (v == 0 || !p.audible(t)) continue;
-            int ch = pt.chance[t][step];
-            if (ch < 100 && random.nextInt(100) >= ch) continue;
-            int rolls = Math.max(1, pt.roll[t][step]);
-            for (int r = 0; r < rolls && pend < MAX_PEND; r++) {
-                pTrack[pend] = t;
-                pVel[pend] = rolls == 1 ? v : (int) (v * (0.72 + 0.28 * r / (rolls - 1)));
-                pNote[pend] = pt.note[t][step];
-                pWait[pend++] = swing + (len - swing) * r / rolls;
-            }
+            if (!p.audible(t) || t == 0 && (live & L_NO_KICK) != 0) continue;
+            // Early hits are booked one step ahead. The very first step has no step before it, so it plays now.
+            if (pt.time[t][step] >= 0) book(pt, t, step, swing + len * pt.time[t][step] / 100, len - swing);
+            else if (first) book(pt, t, step, 0, len);
+            if (pt.time[t][next] < 0) book(pt, t, next, len + nextSwing + len * pt.time[t][next] / 100, len - nextSwing);
         }
+        if ((live & L_FILL) != 0 && pend < MAX_PEND) {
+            fillCount = Math.min(fillCount + 1, 16);
+            add(Generator.FILL[p.kit], 35 + fillCount * 4, 0, swing);
+        } else fillCount = 0;
+        first = false;
         step++;
         toNextStep += len;
+    }
+
+    private void book(Project.Pattern pt, int t, int s, double at, double room) {
+        int v = pt.vel[t][s], ch = pt.chance[t][s];
+        if (v == 0 || ch < 100 && random.nextInt(100) >= ch) return;
+        int rolls = Math.max(1, pt.roll[t][s]);
+        for (int r = 0; r < rolls; r++) {
+            add(t, rolls == 1 ? v : (int) (v * (0.72 + 0.28 * r / (rolls - 1))), pt.note[t][s], at + room * r / rolls);
+        }
+    }
+
+    private void add(int t, int vel, int note, double wait) {
+        if (pend == MAX_PEND) return;
+        pTrack[pend] = t;
+        pVel[pend] = vel;
+        pNote[pend] = note;
+        pWait[pend++] = Math.max(0, wait);
     }
 
     private boolean nextPattern(Project p) {
@@ -267,6 +301,16 @@ final class Engine {
             duckGain[i] = 1 - m[Project.M_DUCK] * 0.92f * duckSmooth;
         }
         for (int t = 0; t < T; t++) track(p, t, n);
+        // Echo out: everything feeds the echo while the direct sound drops away.
+        boolean echoOut = (live & L_ECHO) != 0;
+        if (echoOut || dry < 0.999f) {
+            for (int i = 0; i < n; i++) {
+                dry += ((echoOut ? 0 : 1) - dry) * 0.002f;
+                dly[i] += (busL[i] + busR[i]) * 0.4f * (1 - dry);
+                busL[i] *= dry;
+                busR[i] *= dry;
+            }
+        }
 
         // Echo: ping-pong, with a read head that glides like tape when time or tempo changes.
         double want = Math.min(echoSteps(m[Project.M_TIME]) * SR * 15.0 / p.bpm, echoL.length - 4);
@@ -312,6 +356,12 @@ final class Engine {
                 r += ((float) Math.tanh(r * pre) * post * 1.15f - r) * Math.min(1, dr * 4);
             }
             if (mode >= 0) { l = masterL.run(l, mode); r = masterR.run(r, mode); }
+            busL[i] = l;
+            busR[i] = r;
+        }
+        perform(n, p);
+        for (int i = 0; i < n; i++) {
+            float l = busL[i], r = busR[i];
             masterGain += (target - masterGain) * 0.002f;
             l *= masterGain;
             r *= masterGain;
@@ -330,6 +380,65 @@ final class Engine {
             }
         }
         return top;
+    }
+
+    /** Beat repeats, reverse, tape stop, crush and filter sweeps on the finished mix. */
+    private void perform(int n, Project p) {
+        int live = this.live, mask = tapeL.length - 1;
+        int mode = live & (L_REPEAT4 | L_REPEAT8 | L_REPEAT16 | L_REPEAT32 | L_REVERSE | L_STOP);
+        mode = Integer.highestOneBit(mode);
+        if (mode != grabMode && mode != 0) { grabAt = tapePos; grabCount = 0; grabRead = 0; grabMode = mode; }
+        double step = SR * 15.0 / p.bpm;
+        int loop = (int) Math.min(mask / 2, grabMode == L_REPEAT4 || grabMode == L_REVERSE ? step * 4
+                : grabMode == L_REPEAT8 ? step * 2 : grabMode == L_REPEAT16 ? step : step / 2);
+        boolean sweeping = (live & (L_DIVE | L_RISE)) != 0;
+        if (sweeping && sweep < 0.001f) { sweepHigh = (live & L_RISE) != 0; sweepL.reset(); sweepR.reset(); }
+        sweep += ((sweeping ? 1 : 0) - sweep) * (1 - (float) Math.pow(sweeping ? 0.99997 : 0.9995, n));
+        boolean filter = sweep > 0.001f;
+        if (!sweeping && !filter) sweep = 0;
+        if (filter) {
+            sweepL.set(sweepHigh ? 30 * Math.pow(110, sweep) : 18000 * Math.pow(0.009, sweep), 1.8);
+            sweepR.copyFrom(sweepL);
+        }
+        for (int i = 0; i < n; i++) {
+            float l = busL[i], r = busR[i];
+            tapeL[tapePos] = l;
+            tapeR[tapePos] = r;
+            tapePos = tapePos + 1 & mask;
+            grabMix += ((mode != 0 ? 1 : 0) - grabMix) * 0.01f;
+            if (grabMix > 0.0005f) {
+                float gain = 1;
+                double at;
+                if (grabMode == L_STOP) {
+                    double rate = Math.max(0, 1 - grabCount / (SR * 0.8));
+                    grabRead += rate;
+                    at = grabAt + grabRead;
+                    gain = (float) Math.min(1, rate * 5);
+                } else {
+                    int k = grabCount % loop;
+                    at = grabMode == L_REVERSE ? grabAt - 2 - k + tapeL.length : grabAt - loop + k + tapeL.length;
+                    gain = Math.min(1, Math.min(k, loop - k) / 96f); // soften the seams
+                }
+                grabCount++;
+                int a = (int) at;
+                float f = (float) (at - a);
+                float gl = tapeL[a & mask] + (tapeL[a + 1 & mask] - tapeL[a & mask]) * f;
+                float gr = tapeR[a & mask] + (tapeR[a + 1 & mask] - tapeR[a & mask]) * f;
+                l += (gl * gain - l) * grabMix;
+                r += (gr * gain - r) * grabMix;
+            } else if (mode == 0) grabMode = 0;
+            if ((live & L_CRUSH) != 0) {
+                if ((frames + i) % 7 == 0) { crushL = Math.round(l * 14) / 14f; crushR = Math.round(r * 14) / 14f; }
+                l = crushL;
+                r = crushR;
+            }
+            if (filter) {
+                l = sweepL.run(l, sweepHigh ? 2 : 0);
+                r = sweepR.run(r, sweepHigh ? 2 : 0);
+            }
+            busL[i] = l;
+            busR[i] = r;
+        }
     }
 
     /** Transparent up to 0.8, then rounds off so nothing passes 0.98. */
@@ -362,7 +471,7 @@ final class Engine {
         }
         int mode = filterMode(tr[Project.FILTER]);
         if (mode != toneMode[t]) { tone[t].reset(); toneMode[t] = mode; }
-        boolean on = p.audible(t);
+        boolean on = p.audible(t) && (stem < 0 || stem == t);
         float vol = on ? tr[Project.VOL] * tr[Project.VOL] : 0;
         double pan = tr[Project.PAN] * Math.PI / 2;
         float l = (float) (Math.cos(pan) * 1.414 * vol), r = (float) (Math.sin(pan) * 1.414 * vol);

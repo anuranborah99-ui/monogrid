@@ -9,14 +9,19 @@ final class Wav {
 
     private Wav() {}
 
-    /** @param repeats loops of one pattern, or 0 to render the song chain once. Returns false if cancelled. */
-    static boolean write(Project p, float[][] kit, int pattern, int repeats, OutputStream out, Progress cb)
+    /**
+     * @param repeats loops of one pattern, or 0 to render the song chain once
+     * @param stem one track on its own, or -1 for the full mix
+     * @return false if cancelled
+     */
+    static boolean write(Project p, float[][] kit, int pattern, int repeats, int stem, OutputStream out, Progress cb)
             throws IOException {
         int steps = repeats == 0 ? p.songSteps() : p.patterns[pattern].length * repeats;
         int body = (int) Math.round(steps * Synth.SR * 15.0 / p.bpm);
         int total = body + Synth.SR * 2; // two seconds for echoes and reverb to ring out
         Engine e = new Engine(p, kit, 1);
         if (repeats == 0) { e.songMode = true; e.loopSong = false; } else e.pattern = pattern;
+        e.stem = stem;
         header(out, total);
         e.start();
         float[] f = new float[2048];

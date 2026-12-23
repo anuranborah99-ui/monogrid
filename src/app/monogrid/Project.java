@@ -14,17 +14,49 @@ final class Project {
     static final int M_VOL = 0, M_SWING = 1, M_FILTER = 2, M_DRIVE = 3, M_DUCK = 4, M_TIME = 5, M_FEEDBACK = 6, M_SIZE = 7;
     static final int MIN_BPM = 50, MAX_BPM = 220;
 
+    static final int VEL = 0, ROLL = 1, NOTE = 2, CHANCE = 3, TIME = 4;
+    /** What an empty step holds, and the allowed range, for each lane above. */
+    private static final int[] REST = {0, 1, 0, 100, 0}, LOW = {0, 1, -12, 10, -40}, HIGH = {100, 4, 12, 100, 40};
+
     static final class Pattern {
         volatile int length = 16;
-        final byte[][] vel = new byte[TRACKS][STEPS];
-        final byte[][] roll = new byte[TRACKS][STEPS];
-        final byte[][] note = new byte[TRACKS][STEPS];
-        final byte[][] chance = new byte[TRACKS][STEPS];
+        /** [lane][track][step]. Time is a shift in percent of a step, negative for early. */
+        final byte[][][] data = new byte[5][TRACKS][STEPS];
+        final byte[][] vel = data[VEL], roll = data[ROLL], note = data[NOTE], chance = data[CHANCE], time = data[TIME];
 
-        void clearStep(int t, int s) { vel[t][s] = 0; roll[t][s] = 1; note[t][s] = 0; chance[t][s] = 100; }
+        void clearStep(int t, int s) { for (int k = 0; k < data.length; k++) data[k][t][s] = (byte) REST[k]; }
 
         void clear() {
             for (int t = 0; t < TRACKS; t++) for (int s = 0; s < STEPS; s++) clearStep(t, s);
+        }
+
+        void copyStep(int t, int from, int to) { for (byte[][] d : data) d[t][to] = d[t][from]; }
+
+        boolean same(Pattern o) {
+            if (length != o.length) return false;
+            for (int k = 0; k < data.length; k++) {
+                for (int t = 0; t < TRACKS; t++) if (!java.util.Arrays.equals(data[k][t], o.data[k][t])) return false;
+            }
+            return true;
+        }
+
+        /** Rotates one track by a step, within the pattern length. */
+        void nudge(int t, int by) {
+            int n = length;
+            for (byte[][] d : data) {
+                byte[] old = d[t].clone();
+                for (int s = 0; s < n; s++) d[t][((s + by) % n + n) % n] = old[s];
+            }
+        }
+
+        /** Small random level and timing differences, like a person playing. Main beats move least. */
+        void humanise(int t, java.util.Random r) {
+            for (int s = 0; s < length; s++) {
+                if (vel[t][s] == 0) continue;
+                int loose = s % 4 == 0 ? 4 : 10;
+                vel[t][s] = (byte) Math.max(15, Math.min(100, vel[t][s] + r.nextInt(loose * 2 + 1) - loose));
+                time[t][s] = (byte) (r.nextInt(loose * 2 + 1) - loose);
+            }
         }
 
         boolean isEmpty() { return isEmpty(0, STEPS); }
@@ -36,11 +68,8 @@ final class Project {
 
         void copyFrom(Pattern o) {
             length = o.length;
-            for (int t = 0; t < TRACKS; t++) {
-                System.arraycopy(o.vel[t], 0, vel[t], 0, STEPS);
-                System.arraycopy(o.roll[t], 0, roll[t], 0, STEPS);
-                System.arraycopy(o.note[t], 0, note[t], 0, STEPS);
-                System.arraycopy(o.chance[t], 0, chance[t], 0, STEPS);
+            for (int k = 0; k < data.length; k++) {
+                for (int t = 0; t < TRACKS; t++) System.arraycopy(o.data[k][t], 0, data[k][t], 0, STEPS);
             }
         }
 
@@ -77,12 +106,7 @@ final class Project {
             for (int page = length / 16; page < n / 16; page++) {
                 int at = page * 16;
                 if (!isEmpty(at, at + 16)) continue;
-                for (int t = 0; t < TRACKS; t++) {
-                    System.arraycopy(vel[t], 0, vel[t], at, 16);
-                    System.arraycopy(roll[t], 0, roll[t], at, 16);
-                    System.arraycopy(note[t], 0, note[t], at, 16);
-                    System.arraycopy(chance[t], 0, chance[t], at, 16);
-                }
+                for (byte[][] d : data) for (byte[] row : d) System.arraycopy(row, 0, row, at, 16);
             }
             length = n;
         }
@@ -90,6 +114,8 @@ final class Project {
 
     volatile int kit;
     volatile int bpm = 120;
+    /** Index into {@link Generator#SCALES}. */
+    volatile int scale = 1;
     final Pattern[] patterns = new Pattern[PATTERNS];
     final float[][] track = new float[TRACKS][8];
     final boolean[] mute = new boolean[TRACKS], solo = new boolean[TRACKS];
@@ -146,7 +172,7 @@ final class Project {
     String save() {
         try {
             JSONObject o = new JSONObject();
-            o.put("v", 1).put("kit", kit).put("bpm", bpm).put("master", floats(master));
+            o.put("v", 2).put("scale", scale).put("kit", kit).put("bpm", bpm).put("master", floats(master));
             JSONArray ts = new JSONArray();
             for (int t = 0; t < TRACKS; t++) {
                 ts.put(new JSONObject().put("p", floats(track[t])).put("m", mute[t]).put("s", solo[t]));
@@ -157,9 +183,7 @@ final class Project {
                 JSONObject j = new JSONObject().put("len", p.length);
                 if (!p.isEmpty()) {
                     JSONArray rows = new JSONArray();
-                    for (int t = 0; t < TRACKS; t++) {
-                        rows.put(hex(p.vel[t])).put(hex(p.roll[t])).put(hex(p.note[t])).put(hex(p.chance[t]));
-                    }
+                    for (byte[][] d : p.data) for (byte[] row : d) rows.put(hex(row));
                     j.put("rows", rows);
                 }
                 ps.put(j);
@@ -177,6 +201,7 @@ final class Project {
         JSONObject o = new JSONObject(s);
         Project p = Kits.blank(Math.max(0, Math.min(Kits.COUNT - 1, o.getInt("kit"))));
         p.bpm = Math.max(MIN_BPM, Math.min(MAX_BPM, o.getInt("bpm")));
+        p.scale = Math.max(0, Math.min(Generator.SCALES.length - 1, o.optInt("scale", 1)));
         floats(o.getJSONArray("master"), p.master);
         JSONArray ts = o.getJSONArray("tracks"), ps = o.getJSONArray("patterns"), c = o.getJSONArray("chain");
         for (int t = 0; t < TRACKS; t++) {
@@ -189,11 +214,12 @@ final class Project {
             JSONObject j = ps.getJSONObject(i);
             p.patterns[i].length = Math.max(1, Math.min(4, j.getInt("len") / 16)) * 16;
             JSONArray rows = j.optJSONArray("rows");
-            for (int t = 0; rows != null && t < TRACKS; t++) {
-                unhex(rows.getString(t * 4), p.patterns[i].vel[t], 0, 100);
-                unhex(rows.getString(t * 4 + 1), p.patterns[i].roll[t], 1, 4);
-                unhex(rows.getString(t * 4 + 2), p.patterns[i].note[t], -12, 12);
-                unhex(rows.getString(t * 4 + 3), p.patterns[i].chance[t], 10, 100);
+            if (rows == null) continue;
+            boolean old = o.getInt("v") == 1; // version 1 stored rows by track and had no timing lane
+            for (int t = 0; t < TRACKS; t++) {
+                for (int k = 0; k < (old ? 4 : 5); k++) {
+                    unhex(rows.getString(old ? t * 4 + k : k * TRACKS + t), p.patterns[i].data[k][t], LOW[k], HIGH[k]);
+                }
             }
         }
         for (int i = 0; i + 1 < c.length() && p.chain.size() < MAX_CHAIN; i += 2) {

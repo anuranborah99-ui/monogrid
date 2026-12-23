@@ -7,7 +7,7 @@ import android.graphics.Path;
 
 /** Full-screen visuals. All of them are drawn from the actual pattern and sound, in the kit's colour. */
 final class Visuals {
-    static final String[] NAMES = {"ORBIT", "HIGHWAY", "RIPPLE", "SCOPE"};
+    static final String[] NAMES = {"DUNGEON", "ORBIT", "HIGHWAY", "RIPPLE", "SCOPE"};
     private static final int T = Project.TRACKS;
 
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -61,21 +61,139 @@ final class Visuals {
 
     /** @param at position in the pattern in steps, with its fraction, or -1 when stopped. */
     void draw(Canvas c, int style, float l, float t, float r, float b, float unit, int accent, int bg,
-              Project p, Project.Pattern pt, float at, float[] scope, int scopePos) {
+              Project p, Project.Pattern pt, float at, int room, float[] scope, int scopePos) {
         this.accent = accent;
         this.bg = bg;
         u = unit;
         switch (style) {
-            case 0: orbit(c, l, t, r, b, p, pt, at); break;
-            case 1:
+            case 0: dungeon(c, l, t, r, b, p, pt, at, room); break;
+            case 1: orbit(c, l, t, r, b, p, pt, at); break;
+            case 2:
                 c.save();
                 c.clipRect(l, t, r, b);
                 highway(c, l, t, r, b, p, pt, at);
                 c.restore();
                 break;
-            case 2: ripple(c, l, t, r, b); break;
+            case 3: ripple(c, l, t, r, b); break;
             default: scope(c, l, t, r, b, scope, scopePos);
         }
+    }
+
+    /**
+     * A room built from the pattern: one floor tile per step around the edge, one monster per sound in the middle.
+     * Tick walks the loop, and monsters jump when their sound plays.
+     */
+    private void dungeon(Canvas c, float l, float t, float r, float b, Project p, Project.Pattern pt, float at, int room) {
+        int n = pt.length, cols = n == 16 ? 4 : n == 32 ? 7 : n == 48 ? 10 : 13, rows = n / 2 + 2 - cols;
+        if (r - l > b - t) { int k = cols; cols = rows; rows = k; }
+        float s = Math.min((r - l) / (cols + 2), (b - t) / (rows + 2.6f));
+        float x0 = (l + r) / 2 - cols * s / 2, y0 = (t + b) / 2 - rows * s / 2 + s * 0.3f, x1 = x0 + cols * s, y1 = y0 + rows * s;
+        int seed = room * 7919 + p.kit * 104729;
+        // Walls: brick courses all round, taller at the back.
+        fill.setColor(shade(0.16f));
+        c.drawRect(x0 - s * 0.7f, y0 - s * 1.3f, x1 + s * 0.7f, y1 + s * 0.6f, fill);
+        float course = s * 0.32f, brick = s * 0.62f;
+        fill.setColor(shade(0.3f));
+        for (int k = 0; k * course < y1 - y0 + s * 1.8f; k++) {
+            float y = y0 - s * 1.3f + k * course;
+            for (float x = x0 - s * 0.7f - (k % 2) * brick / 2; x < x1 + s * 0.7f; x += brick) {
+                boolean floor = y + course > y0 && y < y1 && x + brick > x0 && x < x1;
+                if (floor || noise(seed + k * 31 + (int) (x / brick) * 17) > 0.8f) continue;
+                c.drawRect(Math.max(x, x0 - s * 0.7f) + u * 0.7f, y + u * 0.7f,
+                        Math.min(x + brick, x1 + s * 0.7f) - u * 0.7f, Math.min(y + course, y1 + s * 0.6f) - u * 0.7f, fill);
+            }
+        }
+        // Floor.
+        fill.setColor(bg);
+        c.drawRect(x0, y0, x1, y1, fill);
+        for (int y = 0; y < rows; y++) for (int x = 0; x < cols; x++) {
+            float v = noise(seed + x * 131 + y * 757);
+            fill.setColor(shade(0.05f + 0.05f * v));
+            c.drawRect(x0 + x * s + u, y0 + y * s + u, x0 + (x + 1) * s - u, y0 + (y + 1) * s - u, fill);
+            if (v > 0.75f) { // cracks
+                fill.setColor(shade(0.2f));
+                float q = s * 0.08f, cx = x0 + (x + 0.2f + 0.5f * noise(seed + x * 7 + y * 13)) * s, cy = y0 + (y + 0.3f) * s;
+                c.drawRect(cx, cy, cx + q, cy + q * 3, fill);
+                c.drawRect(cx + q, cy + q * 2, cx + q * 3, cy + q * 3, fill);
+            }
+        }
+        // Step tiles, with a gem for each sound waiting there.
+        int now = at < 0 ? -1 : (int) at % n;
+        for (int i = 0; i < n; i++) {
+            float x = x0 + tileX(i, cols, rows) * s, y = y0 + tileY(i, cols, rows) * s;
+            boolean here = i == now;
+            fill.setColor(here ? hot(0.4f) : shade(i % 4 == 0 ? 0.34f : 0.2f));
+            c.drawRect(x + u, y + u, x + s - u, y + s - u, fill);
+            fill.setColor(here ? bg : shade(0.95f));
+            for (int k = 0; k < T; k++) {
+                if (pt.vel[k][i] == 0 || !p.audible(k)) continue;
+                float gx = x + s * (0.2f + 0.2f * (k % 4)), gy = y + s * (k < 4 ? 0.36f : 0.64f), q = s * 0.065f;
+                c.drawRect(gx - q, gy - q, gx + q, gy + q, fill);
+            }
+        }
+        // Torches and the door of this room.
+        for (int k = 0; k < 2; k++) {
+            float x = x0 + (k == 0 ? 0.5f : cols - 0.5f) * s, y = y0 - s * 0.35f;
+            float f = 0.75f + 0.25f * (float) Math.sin(spin * 90 + k * 2) + 0.5f * Math.max(flash[2], Math.max(flash[3], flash[4]));
+            for (int g = 3; g > 0; g--) {
+                fill.setColor(accent);
+                fill.setAlpha((int) Math.min(255, 26 * f));
+                c.drawCircle(x, y - s * 0.3f, s * 0.28f * g * f, fill);
+            }
+            fill.setColor(shade(0.55f));
+            c.drawRect(x - s * 0.05f, y - s * 0.15f, x + s * 0.05f, y + s * 0.2f, fill);
+            fill.setColor(hot(0.9f));
+            c.drawRect(x - s * 0.1f, y - s * (0.2f + 0.25f * f), x + s * 0.1f, y - s * 0.13f, fill);
+        }
+        float dx = (x0 + x1) / 2;
+        fill.setColor(shade(0.7f));
+        c.drawRect(dx - s * 0.5f, y0 - s * 1.12f, dx + s * 0.5f, y0, fill);
+        fill.setColor(bg);
+        c.drawRect(dx - s * 0.38f, y0 - s, dx + s * 0.38f, y0, fill);
+        // Monsters. They stand still until their sound plays.
+        int across = r - l > b - t ? 4 : 2, down = T / across;
+        float iw = (cols - 2) * s / across, ih = (rows - 2) * s / down, size = Math.min(iw, ih) * 0.7f;
+        for (int k = 0; k < T; k++) {
+            float cx = x0 + s + (k % across + 0.5f) * iw, base = y0 + s + (k / across + 0.5f) * ih + size * 0.45f;
+            float f = flash[k];
+            boolean on = p.audible(k);
+            fill.setColor(shade(0.02f));
+            c.drawOval(cx - size * 0.4f, base - size * 0.07f, cx + size * 0.4f, base + size * 0.07f, fill);
+            float jump = (float) Math.sin(f * Math.PI) * size * 0.28f;
+            int body = !on ? shade(0.22f) : f > 0 ? hot(f * 0.8f) : shade(0.55f);
+            Sprites.draw(c, fill, Sprites.MONSTERS[k], cx, base - jump, size, f > 0.8f ? 0.5f : -f * 0.4f,
+                    body, shade(on ? 0.4f : 0.18f), bg, on ? 0xFFFFFFFF : shade(0.3f));
+        }
+        // Tick, gliding between tiles and hopping once per step.
+        float pos = Math.max(0, at), frac = pos - (int) pos;
+        int i = (int) pos % n, j = (i + 1) % n;
+        float go = Math.min(1, Math.max(0, (frac - 0.55f) / 0.45f));
+        float hx = tileX(i, cols, rows) + (tileX(j, cols, rows) - tileX(i, cols, rows)) * go;
+        float hy = tileY(i, cols, rows) + (tileY(j, cols, rows) - tileY(i, cols, rows)) * go;
+        float hop = (float) Math.sin(go * Math.PI) * s * 0.3f;
+        Sprites.tick(c, fill, x0 + (hx + 0.5f) * s, y0 + (hy + 0.85f) * s - hop, s * 1.15f,
+                at >= 0 && frac < 0.2f ? 0.35f : 0, at < 0 ? 0 : i, false, accent, shade(0.6f), 0xFF050506, 0xFFFFFFFF);
+    }
+
+    private static float noise(int n) {
+        n = (n ^ n >>> 13) * 1274126177;
+        n ^= n >>> 16;
+        return (n & 1023) / 1023f;
+    }
+
+    /** Tiles run clockwise from the top left. */
+    private static int tileX(int i, int cols, int rows) {
+        if (i < cols) return i;
+        if (i < cols + rows - 1) return cols - 1;
+        if (i < cols * 2 + rows - 2) return cols * 2 + rows - 3 - i;
+        return 0;
+    }
+
+    private static int tileY(int i, int cols, int rows) {
+        if (i < cols) return 0;
+        if (i < cols + rows - 1) return i - cols + 1;
+        if (i < cols * 2 + rows - 2) return rows - 1;
+        return cols * 2 + rows * 2 - 4 - i;
     }
 
     /** One ring per sound. Hits sit on the ring where they fall in the bar, and the hand sweeps past them. */

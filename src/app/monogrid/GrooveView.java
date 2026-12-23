@@ -32,9 +32,10 @@ final class GrooveView extends View implements Session.Listener {
     }
 
     private static final int T = Project.TRACKS;
-    static final int TAB_STEPS = 0, TAB_SOUND = 1, TAB_FX = 2, TAB_SONG = 3;
-    private static final String[] TABS = {"STEPS", "SOUND", "FX", "SONG"};
-    static final int NONE = 0, KITS = 1, PROJECTS = 2, STEP = 3, GENERATE = 4, EXPORT = 5, HELP = 6, VISUAL = 7;
+    static final int TAB_STEPS = 0, TAB_SOUND = 1, TAB_FX = 2, TAB_SONG = 3, TAB_LIVE = 4;
+    private static final String[] TABS = {"STEPS", "SOUND", "FX", "SONG", "LIVE"};
+    private static final int[] TAB_ORDER = {TAB_STEPS, TAB_SOUND, TAB_FX, TAB_LIVE, TAB_SONG};
+    static final int NONE = 0, KITS = 1, PROJECTS = 2, STEP = 3, GENERATE = 4, EXPORT = 5, HELP = 6, VISUAL = 7, LESSON = 8, QUESTS = 9;
     private static final String[] TRACK_PARAMS = {"VOL", "PITCH", "DECAY", "PAN", "FILT", "DRIVE", "DELAY", "VERB"};
     private static final String[] MASTER_PARAMS = {"VOL", "SWING", "FILT", "DRIVE", "DUCK", "TIME", "FDBK", "ROOM"};
     private static final String[] TIMES = {"1/16", "1/8", "1/8.", "1/4", "1/4."};
@@ -46,7 +47,13 @@ final class GrooveView extends View implements Session.Listener {
             H_PROJECTS = 23, H_UNDO = 24, H_CLOSE = 25, H_USE_KIT = 26, H_DEMO = 27, H_SLOT = 28, H_DELETE = 29,
             H_STEP_VALUE = 30, H_STEP_OFF = 31, H_EUCLID = 32, H_VARY = 33, H_CLEAR_TRACK = 34, H_RENDER = 35,
             H_SHARE = 36, H_CANCEL = 37, H_AUDITION = 38,
-            H_HELP = 39, H_TOUR = 40, H_EXPLAIN = 41, H_CARD_END = 42, H_CARD_NEXT = 43, H_CARD_BACK = 44, H_VISUAL = 45, H_VIS_STYLE = 46;
+            H_HELP = 39, H_TOUR = 40, H_EXPLAIN = 41, H_CARD_END = 42, H_CARD_NEXT = 43, H_CARD_BACK = 44, H_VISUAL = 45, H_VIS_STYLE = 46,
+            H_LIVE = 47, H_TEMPO_TAP = 48, H_LATCH = 49, H_EVOLVE = 50, H_SHIFT = 51, H_HUMANISE = 52, H_NEW_BEAT = 53,
+            H_NEW_TUNE = 54, H_QUESTS = 55, H_QUEST = 56, H_LESSON_GO = 57, H_WHY = 58, H_QUEST_EXIT = 59;
+
+    private static final String[][] LIVE = {{"REPEAT", "1/4"}, {"REPEAT", "1/8"}, {"REPEAT", "1/16"}, {"REPEAT", "1/32"},
+        {"REVERSE", ""}, {"TAPE", "STOP"}, {"CRUSH", ""}, {"ECHO", "OUT"},
+        {"DIVE", ""}, {"RISE", ""}, {"NO", "KICK"}, {"DRUM", "FILL"}};
 
     static final class Hit {
         float l, t, r, b;
@@ -90,6 +97,23 @@ final class GrooveView extends View implements Session.Listener {
     private final Visuals visuals = new Visuals();
     int visual;
     private float playAt = -1;
+
+    // Live screen.
+    private boolean latch, usedLive;
+    private int latched;
+    private final long[] beats = new long[6];
+    private int beatCount;
+
+    // Evolving: each pattern's original, and the version last made from it.
+    boolean evolving;
+    private final Project.Pattern[] seeds = new Project.Pattern[Project.PATTERNS], made = new Project.Pattern[Project.PATTERNS];
+    private Project evolveProject;
+    private int evolvePass, lastStep = -1, lastPattern = -1;
+
+    // Quests. quest: the one being played, or -1.
+    int quest = -1;
+    boolean questWon;
+    private long questWonAt;
 
     // Help. tour: current stop or -1. explaining: taps describe a control instead of using it.
     int tour = -1;
@@ -226,6 +250,8 @@ final class GrooveView extends View implements Session.Listener {
             if (level[t] > 0.01f) animate = true; else level[t] = 0;
         }
         locate();
+        if (quest >= 0) { checkQuest(); animate |= sheet == NONE || questWon; }
+        if (sheet == LESSON) animate = true;
 
         animate |= visuals.update(dt, level) && sheet == VISUAL;
 
@@ -254,9 +280,10 @@ final class GrooveView extends View implements Session.Listener {
                     explained == null ? "Tap any control to find out. Nothing will change while this is open. "
                             + "Tabs still switch, so you can explore every screen." : explained[1], null, null);
         } else if (welcome && sheet == NONE) {
-            card(c, x0 + m, y0 + m, x1 - m, y1 - m, false, "WELCOME TO MONOGRID",
-                    "Make your first beat with a one-minute tour, or dive in. Help is always under the ? button.",
-                    null, "TOUR");
+            card(c, x0 + m, y0 + m, x1 - m, y1 - m, false, "HELLO, I AM TICK",
+                    "I keep time down here. Never made music? I will teach you from zero, one small quest at a time. "
+                            + "If you know your way around, take the tour. You can always find me under ?.",
+                    "TOUR", "TEACH ME");
         } else if (tour >= 0 && sheet == NONE) {
             Object[] stop = Help.TOUR[tour];
             boolean area = (Integer) stop[2] < 0;
@@ -284,16 +311,18 @@ final class GrooveView extends View implements Session.Listener {
         if (sheet == NONE && getHeight() > getWidth()) b -= 103 * u; // keep play and tabs within reach
         l = cx - w / 2;
         r = cx + w / 2;
-        List<String> lines = wrap(body, w - pad * 2);
-        float h = pad + 14 * u + 6 * u + lines.size() * lh + 8 * u + bh + pad;
+        float face = 34 * u;
+        List<String> lines = wrap(body, w - pad * 2 - face);
+        float h = pad + 14 * u + 6 * u + Math.max(2, lines.size()) * lh + 8 * u + bh + pad;
         float y = top ? t : b - h;
         int paper = mix(bg, accent, 0.12f);
         box(c, l, y, r, y + h, paper);
         frame(c, l, y, r, y + h, 0xFFFFFFFF, 1.5f * u);
         hit(l, y, r, y + h, H_BLOCK, 0, 0);
-        print(c, title, l + pad, y + pad + 6 * u, 11, 0xFFFFFFFF, 0);
+        tick(c, l + pad + 13 * u, y + pad + 30 * u, 28 * u);
+        print(c, title, l + pad + face, y + pad + 6 * u, 11, 0xFFFFFFFF, 0);
         for (int i = 0; i < lines.size(); i++) {
-            print(c, lines.get(i), l + pad, y + pad + 14 * u + 6 * u + (i + 0.5f) * lh, 11, shade(0.95f), 0);
+            print(c, lines.get(i), l + pad + face, y + pad + 14 * u + 6 * u + (i + 0.5f) * lh, 11, shade(0.95f), 0);
         }
         float by = y + h - pad - bh, g = 6 * u, bw = (w - pad * 2 - g * 2) / 3;
         button(c, l + pad, by, l + pad + bw, by + bh, next == null ? "CLOSE" : "SKIP", next == null, true, H_CARD_END, 0);
@@ -311,6 +340,156 @@ final class GrooveView extends View implements Session.Listener {
         }
         out.add(row.toString());
         return out;
+    }
+
+    /** Tick, bouncing on the beat and blinking now and then. */
+    private void tick(Canvas c, float cx, float bottom, float size) {
+        boolean on = playStep >= 0;
+        float frac = on ? playAt / 4 - (float) Math.floor(playAt / 4) : 0;
+        float squash = on ? (frac < 0.25f ? 0.3f * (1 - frac * 4) : -0.1f) : 0;
+        boolean blink = on && playStep % 32 == 30;
+        Sprites.tick(c, fill, cx, bottom, size, squash, on ? playStep / 2 : 0, blink, accent, shade(0.6f), 0xFF050506, 0xFFFFFFFF);
+    }
+
+    // ---- quests ----
+
+    void startQuest(int q) {
+        endHelp();
+        host.setPlaying(false);
+        stopEvolving();
+        s.engine.songMode = false;
+        s.openQuest(q);
+        showPattern(0);
+        enterQuest(q);
+    }
+
+    private void enterQuest(int q) {
+        quest = q;
+        questWon = false;
+        usedLive = false;
+        page = 0;
+        tab = Quests.ALL[q].tab;
+        track = Quests.ALL[q].track;
+        s.exportMessage = null;
+        s.exported.clear();
+        if (q < 8 && !s.engine.isPlaying()) showPattern(0);
+        open(LESSON);
+    }
+
+    private void checkQuest() {
+        if (questWon) {
+            if (sheet == NONE && System.nanoTime() - questWonAt > 900000000L) open(LESSON);
+            return;
+        }
+        if (sheet == LESSON || sheet == QUESTS || sheet == HELP) return;
+        for (Finger f : fingers) if (f.down) return;
+        int[] p = Quests.progress(quest, s.project, s.engine, usedLive && s.engine.live == 0,
+                !s.exported.isEmpty() && s.exportProgress < 0);
+        if (p[0] < p[1]) return;
+        questWon = true;
+        questWonAt = System.nanoTime();
+        s.questDone(quest);
+        if (quest == Quests.ALL.length - 1) s.keepCopy();
+        if (sheet == STEP || sheet == EXPORT) closeSheet();
+    }
+
+    private void leaveQuest() {
+        quest = -1;
+        questWon = false;
+        host.setPlaying(false);
+        stopEvolving();
+        s.engine.songMode = false;
+        s.leaveQuests();
+        showPattern(0);
+        page = 0;
+        tab = TAB_STEPS;
+        if (sheet != NONE) open(NONE);
+    }
+
+    /** Replaces the header during a quest: what to do, how far along, and a way out. */
+    private void questBar(Canvas c, float l, float t, float r, float b) {
+        Quests.Quest q = Quests.ALL[quest];
+        boolean tall = b - t > 60 * u;
+        frame(c, l, t, r, b, questWon ? 0xFFFFFFFF : shade(0.8f), 1.5f * u);
+        float g = 5 * u, pad = 8 * u, size = Math.min(b - t - pad, 44 * u);
+        tick(c, l + pad + size / 2, (tall ? t + pad + size : b - pad / 2), size);
+        int[] p = Quests.progress(quest, s.project, s.engine, usedLive, !s.exported.isEmpty());
+        float x = l + pad * 2 + size, bw = tall ? 52 * u : 44 * u, bh = tall ? 26 * u : b - t - 8 * u;
+        float by = b - bh - (tall ? 6 : 4) * u, bx = r - bw * 3 - g * 2 - 6 * u;
+        button(c, bx, by, bx + bw, by + bh, "WHY?", false, true, H_WHY, 0);
+        button(c, bx + bw + g, by, bx + bw * 2 + g, by + bh, "UNDO", false, s.canUndo(), H_UNDO, 0);
+        button(c, bx + bw * 2 + g * 2, by, bx + bw * 3 + g * 2, by + bh, "EXIT", false, true, H_QUEST_EXIT, 0);
+        String goal = questWon ? "Well done!" : q.goal;
+        List<String> lines = wrap(goal, (tall ? r - pad : bx - g) - x);
+        float lh = 14 * u, y = tall ? t + 13 * u : (t + b) / 2 - (lines.size() - 1) * lh / 2;
+        for (int i = 0; i < lines.size() && i < 3; i++) print(c, lines.get(i), x, y + i * lh, 11, shade(1), 0);
+        if (!tall) return;
+        float w = Math.min(14 * u, (bx - g - x) / p[1]); // one box per thing to do
+        for (int i = 0; i < p[1]; i++) {
+            float px = x + i * w;
+            if (i < p[0]) box(c, px, by + 7 * u, px + w - 3 * u, by + 18 * u, shade(1));
+            else frame(c, px, by + 7 * u, px + w - 3 * u, by + 18 * u, shade(0.5f), u);
+        }
+    }
+
+    /** A step the current quest is asking for and that is still empty. */
+    private boolean wanted(int t, int step) {
+        if (quest < 0 || questWon || edit != 0 || t != Quests.ALL[quest].track) return false;
+        for (int k : Quests.ALL[quest].steps) if (k == step) return pattern().vel[t][step] == 0;
+        return false;
+    }
+
+    private float blink() { return 0.55f + 0.45f * (float) Math.sin(System.nanoTime() / 1.6e8); }
+
+    /** Points at the control a quest is about, when it is not a set of steps. */
+    private void questPointer(Canvas c) {
+        Quests.Quest q = Quests.ALL[quest];
+        if (questWon || q.point < 0) return;
+        boolean slider = q.tab == TAB_SOUND || q.tab == TAB_FX;
+        if (tab != q.tab) {
+            Hit h = find(H_TAB, q.tab, -1);
+            if (h != null) frame(c, h.l, h.t, h.r, h.b, mix(accent, 0xFFFFFFFF, blink()), 2.5f * u);
+            return;
+        }
+        if (q.point == H_STEP) return;
+        for (int i = 0; i < hitCount; i++) {
+            Hit h = hits[i];
+            if (slider ? h.kind == H_SLIDER && h.a == q.point : h.kind == q.point && q.point != H_LIVE) {
+                frame(c, h.l - 2 * u, h.t - 2 * u, h.r + 2 * u, h.b + 2 * u, mix(accent, 0xFFFFFFFF, blink()), 2.5f * u);
+            }
+        }
+    }
+
+    // ---- evolving ----
+
+    private void evolve() {
+        if (evolveProject != s.project) {
+            java.util.Arrays.fill(seeds, null);
+            java.util.Arrays.fill(made, null);
+            evolveProject = s.project;
+        }
+        int i = playPattern;
+        Project.Pattern now = s.project.patterns[i];
+        if (seeds[i] == null || !now.same(made[i])) { // first time round, or edited by hand since
+            seeds[i] = new Project.Pattern();
+            seeds[i].copyFrom(now);
+            made[i] = new Project.Pattern();
+        }
+        Generator.evolve(s.project, seeds[i], now, ++evolvePass, random);
+        made[i].copyFrom(now);
+    }
+
+    /** Puts the originals back, unless a pattern was edited since. */
+    void stopEvolving() {
+        for (int i = 0; i < seeds.length; i++) {
+            if (seeds[i] != null && evolveProject == s.project && s.project.patterns[i].same(made[i])) {
+                s.project.patterns[i].copyFrom(seeds[i]);
+            }
+            seeds[i] = made[i] = null;
+        }
+        evolving = false;
+        evolveProject = null;
+        evolvePass = 0;
     }
 
     void startTour() {
@@ -343,7 +522,11 @@ final class GrooveView extends View implements Session.Listener {
     private void locate() {
         playStep = playPattern = playChain = -1;
         playAt = -1;
-        if (!s.engine.isPlaying()) return;
+        if (!s.engine.isPlaying()) {
+            lastStep = -1;
+            latched = 0;
+            return;
+        }
         long frame = host.heardFrame();
         int pos = s.engine.positionAt(frame);
         if (pos < 0) return;
@@ -351,6 +534,10 @@ final class GrooveView extends View implements Session.Listener {
         playChain = s.engine.songMode ? pos >> 8 & 255 : -1;
         playStep = pos & 255;
         playAt = playStep + s.engine.fractionAt(frame);
+        boolean looped = playPattern != lastPattern || playStep < lastStep;
+        if (looped && lastStep >= 0 && evolving) evolve();
+        lastPattern = playPattern;
+        lastStep = playStep;
         if (!follow || sheet == STEP) return;
         for (Finger f : fingers) if (f.down) return; // never move the grid under a finger
         if (s.engine.songMode) edit = playPattern;
@@ -363,7 +550,7 @@ final class GrooveView extends View implements Session.Listener {
         hit(l, t, r, by - g, H_VIS_STYLE, 0, 0);
         Project.Pattern pt = playPattern >= 0 ? s.project.patterns[playPattern] : pattern();
         visuals.draw(c, visual, l, t + 24 * u, r, by - g * 2, u, accent, bg, s.project, pt, playAt,
-                s.engine.scope, s.engine.scopePos);
+                playPattern >= 0 ? playPattern : edit, s.engine.scope, s.engine.scopePos);
         print(c, Kits.NAMES[s.project.kit] + " - " + s.project.bpm + " BPM", l, t + 10 * u, 11, shade(0.9f), 0);
         print(c, "TAP FOR NEXT", r, t + 10 * u, 11, shade(0.4f), 2);
         button(c, l, by, l + w, b, s.engine.isPlaying() ? "STOP" : "PLAY", s.engine.isPlaying(), true, H_PLAY, 1);
@@ -375,14 +562,15 @@ final class GrooveView extends View implements Session.Listener {
 
     private void portrait(Canvas c, float l, float t, float r, float b) {
         float g = 7 * u, y = t;
-        header(c, l, y, r, y + 34 * u);
+        if (quest >= 0) questBar(c, l, y, r, y + 80 * u + g);
+        else header(c, l, y, r, y + 34 * u);
         y += 34 * u + g;
         float transport = b - 54 * u, tabs = transport - g - 40 * u;
         float fixed = 46 * u + 34 * u + 40 * u + g * 4;
         float free = tabs - y - fixed;
         // On tall screens the grid takes its share, capped so rows never look stretched.
         float grid = Math.min(free * 0.5f, 8 * 56 * u);
-        status(c, l, y, r, y + 46 * u);
+        if (quest < 0) status(c, l, y, r, y + 46 * u);
         y += 46 * u + g;
         grid(c, l, y, r, y + grid);
         y += grid + g;
@@ -394,14 +582,18 @@ final class GrooveView extends View implements Session.Listener {
         exclude(y, tabs - g);
         tabs(c, l, tabs, r, tabs + 40 * u);
         transport(c, l, transport, r, b);
+        if (quest >= 0) questPointer(c);
     }
 
     private void landscape(Canvas c, float l, float t, float r, float b) {
         float g = 7 * u, top = t + 38 * u, bottom = b - 36 * u;
         float cx = l + 230 * u;
         transport(c, l, t, cx, top);
-        header(c, r - 290 * u, t, r, top);
-        status(c, cx + g, t, r - 290 * u - g, top);
+        if (quest >= 0) questBar(c, cx + g, t, r, top);
+        else {
+            header(c, r - 290 * u, t, r, top);
+            status(c, cx + g, t, r - 290 * u - g, top);
+        }
         float y0 = top + g, y1 = bottom - g;
         if (tab == TAB_STEPS) {
             grid(c, l, y0, r, y1);
@@ -415,6 +607,7 @@ final class GrooveView extends View implements Session.Listener {
         float half = l + (r - l) * 0.5f;
         tabs(c, l, bottom, half - g / 2, b);
         pages(c, half + g / 2, bottom, r, b);
+        if (quest >= 0) questPointer(c);
     }
 
     /** Asks Android not to read drags on the grid as the back gesture. */
@@ -461,7 +654,8 @@ final class GrooveView extends View implements Session.Listener {
         String mode = s.engine.songMode ? "SONG" : s.engine.queued >= 0 && s.engine.isPlaying()
                 ? "NEXT " + (char) ('A' + s.engine.queued) : "LOOP";
         print(c, mode, x, cy + q, 11, shade(0.5f), 0);
-        float sl = x + 50 * u, sr = r - 10 * u;
+        tick(c, x + 64 * u, b - 9 * u, 28 * u);
+        float sl = x + 86 * u, sr = r - 10 * u;
         hit(l, t, r, b, H_VISUAL, 0, 0);
         if (pressed(H_VISUAL, 0)) frame(c, l, t, r, b, shade(1), 1.5f * u);
         if (sr - sl < 30 * u) return;
@@ -492,7 +686,7 @@ final class GrooveView extends View implements Session.Listener {
     private void grid(Canvas c, float l, float t, float r, float b) {
         Project p = s.project;
         Project.Pattern pt = pattern();
-        float label = 34 * u, rowH = (b - t) / T, x0 = l + label;
+        float label = 40 * u, rowH = (b - t) / T, x0 = l + label;
         boolean direct = tab == TAB_STEPS && (r - x0) / 16 >= 30 * u;
         float right = direct ? r - 64 * u : r;
         float cw = (right - x0) / 16, gap = Math.max(1.5f * u, cw * 0.07f);
@@ -506,8 +700,9 @@ final class GrooveView extends View implements Session.Listener {
             float lit = audible ? Math.min(1, level[k] * 1.6f) : 0;
             if (sel) box(c, l, y + u, l + label - 5 * u, y2 - u, shade(audible ? 1 : 0.45f));
             else if (lit > 0.03f) box(c, l, y + u, l + label - 5 * u, y2 - u, shade(0.4f * lit));
-            print(c, Kits.CODES[p.kit][k], l + (label - 5 * u) / 2, cy, 11,
-                    sel ? bg : shade(audible ? 0.75f : 0.28f), 1);
+            int ink = sel ? bg : shade(audible ? 0.9f : 0.28f);
+            Icons.draw(c, fill, p.kit, k, l + (label - 5 * u) / 2, cy, label - 10 * u, rowH - 5 * u, ink,
+                    mix(sel ? shade(audible ? 1 : 0.45f) : bg, ink, 0.4f));
             hit(l, y, direct ? x0 : right, y2, H_ROW, k, 0);
             float ch = Math.min(rowH - gap, cw * 1.7f);
             for (int i = 0; i < 16; i++) {
@@ -533,6 +728,7 @@ final class GrooveView extends View implements Session.Listener {
             float q = (i % 4 == 0 ? 1.6f : 1) * u;
             fill.setColor(shade(beyond ? 0.12f : head ? 0.8f : sel ? 0.6f : i % 4 == 0 ? 0.42f : 0.28f));
             c.drawRect(cx - q, cy - q, cx + q, cy + q, fill);
+            if (wanted(t, i)) frame(c, l, tp, r, b, mix(bg, 0xFFFFFFFF, blink()), 1.5f * u);
             return;
         }
         float f = (0.42f + 0.58f * v / 100f) * (audible ? 1 : 0.35f);
@@ -581,8 +777,9 @@ final class GrooveView extends View implements Session.Listener {
         float g = 5 * u, bw = 36 * u, gw = 44 * u, wr = r - bw * 2 - gw - g * 3, cy = (t + b) / 2;
         frame(c, l, t, wr, b, shade(pressed(H_AUDITION, 0) ? 0.7f : 0.22f), u);
         String name = Kits.SOUNDS[p.kit][track];
-        print(c, name, l + 9 * u, cy, 11, shade(1), 0);
-        float x0 = l + 9 * u + 8 * 7.6f * u, x1 = wr - 7 * u;
+        Icons.draw(c, fill, p.kit, track, l + 24 * u, cy, 34 * u, b - t - 10 * u, shade(1), shade(0.4f));
+        print(c, name, l + 47 * u, cy, 11, shade(1), 0);
+        float x0 = l + 52 * u + 8 * 7.2f * u, x1 = wr - 7 * u;
         float[] o = s.outline[track];
         int n = Math.min(o.length, (int) ((x1 - x0) / (2.4f * u)));
         float dec = p.track[track][Project.DECAY];
@@ -605,10 +802,11 @@ final class GrooveView extends View implements Session.Listener {
         frame(c, l, t, r, b, shade(0.38f), u);
         for (int i = 0; i < TABS.length; i++) {
             float x = l + i * w;
-            boolean on = i == tab;
-            if (on || pressed(H_TAB, i)) box(c, x, t, x + w, b, shade(on ? 1 : 0.3f));
-            print(c, TABS[i], x + w / 2, (t + b) / 2, 11, on ? bg : shade(0.8f), 1);
-            hit(x, t, x + w, b, H_TAB, i, 0);
+            int k = TAB_ORDER[i];
+            boolean on = k == tab;
+            if (on || pressed(H_TAB, k)) box(c, x, t, x + w, b, shade(on ? 1 : 0.3f));
+            print(c, TABS[k], x + w / 2, (t + b) / 2, 11, on ? bg : shade(0.8f), 1);
+            hit(x, t, x + w, b, H_TAB, k, 0);
         }
     }
 
@@ -646,8 +844,49 @@ final class GrooveView extends View implements Session.Listener {
             case TAB_STEPS: keys(c, l, t, r, b); break;
             case TAB_SOUND: sliders(c, l, t, r, b, 0, TRACK_PARAMS, s.project.track[track]); break;
             case TAB_FX: sliders(c, l, t, r, b, 1, MASTER_PARAMS, s.project.master); break;
+            case TAB_LIVE: live(c, l, t, r, b); break;
             default: song(c, l, t, r, b);
         }
+    }
+
+    /** Effects to play by hand. They act while held, or stay on with LATCH. */
+    private void live(Canvas c, float l, float t, float r, float b) {
+        float g = 5 * u, bottom = Math.min(38 * u, (b - t) * 0.2f), w = (r - l - g * 3) / 4;
+        float h = Math.min((b - t - bottom - g * 3) / 3, 100 * u);
+        for (int i = 0; i < 12; i++) {
+            float x = l + (i % 4) * (w + g), y = t + (i / 4) * (h + g), cx = x + w / 2, cy = y + h / 2;
+            boolean on = (s.engine.live >> i & 1) != 0;
+            box(c, x, y, x + w, y + h, shade(on ? 1 : i / 4 == 1 ? 0.13f : 0.2f));
+            if (!on) frame(c, x, y, x + w, y + h, shade(0.4f), u);
+            int ink = on ? bg : shade(1);
+            if (LIVE[i][1].isEmpty()) print(c, LIVE[i][0], cx, cy, 11, ink, 1);
+            else {
+                print(c, LIVE[i][0], cx, cy - 7 * u, 11, i < 4 && !on ? shade(0.6f) : ink, 1);
+                print(c, LIVE[i][1], cx, cy + 8 * u, 11, ink, 1);
+            }
+            hit(x, y, x + w, y + h, H_LIVE, i, 0);
+        }
+        float y = t + (h + g) * 3, w3 = (r - l - g * 2) / 3;
+        button(c, l, y, l + w3, y + bottom, "TAP TEMPO", false, true, H_TEMPO_TAP, 0);
+        button(c, l + w3 + g, y, r - w3 - g, y + bottom, "LATCH", latch, true, H_LATCH, 0);
+        button(c, r - w3, y, r, y + bottom, "EVOLVE", evolving, true, H_EVOLVE, 0);
+    }
+
+    private void setLive() {
+        int m = latched;
+        for (Finger f : fingers) if (f.down && f.hit.kind == H_LIVE) m |= 1 << f.hit.a;
+        s.engine.live = m;
+    }
+
+    /** Sets the tempo from the average gap between taps. */
+    private void tapTempo(long time) {
+        if (beatCount > 0 && time - beats[(beatCount - 1) % beats.length] > 2000) beatCount = 0;
+        beats[beatCount++ % beats.length] = time;
+        int n = Math.min(beatCount, beats.length);
+        if (n < 3) return;
+        long gap = time - beats[(beatCount - n) % beats.length];
+        s.project.bpm = Math.max(Project.MIN_BPM, Math.min(Project.MAX_BPM, Math.round(60000f * (n - 1) / Math.max(1, gap))));
+        s.touched();
     }
 
     /** Sixteen big keys for the selected track, one beat per row. */
@@ -662,24 +901,26 @@ final class GrooveView extends View implements Session.Listener {
             boolean head = playPattern == edit && playStep == i;
             int ink;
             if (v > 0) {
-                box(c, x, y, x2, y2, shade(0.36f));
-                fill.setColor(head ? mix(accent, 0xFFFFFFFF, 0.6f) : shade(0.5f + 0.5f * v / 100f));
-                float top = y2 - h * v / 100f;
-                if (v >= 97) box(c, x, y, x2, y2, fill.getColor());
-                else c.drawRect(x, top, x2, y2, fill);
-                ink = top < y + 5 * u ? bg : top > y + 17 * u ? shade(1) : 0xFFFFFFFF;
+                box(c, x, y, x2, y2, head ? mix(accent, 0xFFFFFFFF, 0.6f) : shade(0.3f + 0.7f * v / 100f));
+                ink = v > 25 || head ? bg : shade(1);
+                // Level gauge on the right edge.
+                float gx = x2 - 7 * u, g0 = y2 - 5 * u, tall = h - 10 * u;
+                fill.setColor(mix(shade(0.3f + 0.7f * v / 100f), bg, 0.3f));
+                c.drawRect(gx, g0 - tall, gx + 3 * u, g0, fill);
+                fill.setColor(ink);
+                c.drawRect(gx, g0 - tall * v / 100f, gx + 3 * u, g0, fill);
             } else {
                 box(c, x, y, x2, y2, shade(k % 4 == 0 ? 0.15f : 0.08f));
                 ink = shade(beyond ? 0.15f : k % 4 == 0 ? 0.6f : 0.38f);
             }
+            if (wanted(track, i)) frame(c, x, y, x2, y2, mix(bg, 0xFFFFFFFF, blink()), 2.5f * u);
             if (head) frame(c, x, y, x2, y2, mix(accent, 0xFFFFFFFF, 0.6f), 2 * u);
             print(c, two(i + 1), x + 7 * u, y + 11 * u, 11, ink, 0);
             if (v > 0) {
-                int low = h * v / 100f > 16 * u ? bg : shade(1);
-                if (pt.roll[track][i] > 1) print(c, "x" + pt.roll[track][i], x2 - 6 * u, y + 11 * u, 11, ink, 2);
+                if (pt.roll[track][i] > 1) print(c, "x" + pt.roll[track][i], x2 - 11 * u, y + 11 * u, 11, ink, 2);
                 int n = pt.note[track][i];
-                if (n != 0) print(c, (n > 0 ? "+" : "") + n, x + 7 * u, y2 - 10 * u, 11, low, 0);
-                if (pt.chance[track][i] < 100) print(c, pt.chance[track][i] + "%", x2 - 6 * u, y2 - 10 * u, 11, low, 2);
+                if (n != 0) print(c, (n > 0 ? "+" : "") + n, x + 7 * u, y2 - 10 * u, 11, ink, 0);
+                if (pt.chance[track][i] < 100) print(c, pt.chance[track][i] + "%", x2 - 11 * u, y2 - 10 * u, 11, ink, 2);
             }
             if (!beyond) hit(x, y, x2, y2, H_STEP, track, i);
         }
@@ -771,8 +1012,8 @@ final class GrooveView extends View implements Session.Listener {
 
     private void sheet(Canvas c, float l, float t, float r, float b, boolean wide) {
         float w = Math.min(r - l, 400 * u), cx = (l + r) / 2;
-        float want = (sheet == KITS ? 5 * 50 : sheet == PROJECTS ? 8 * 42 : sheet == STEP ? 4 * 48 + 40
-                : sheet == GENERATE ? 2 * 48 + 2 * 46 + 6 : sheet == HELP ? 2 * 50 + 8 * 20 + 12 : 4 * 46 + 26) + 58;
+        float want = (sheet == KITS ? 5 * 50 : sheet == PROJECTS ? 8 * 42 : sheet == STEP ? 5 * 44 + 40 : sheet == LESSON ? 330 : sheet == QUESTS ? 12 * 32 + 26
+                : sheet == GENERATE ? 7 * 46 + 22 : sheet == HELP ? 3 * 48 + 10 * 19 + 12 : 5 * 46 + 26) + 58;
         float h = Math.min(b - t, want * u);
         l = cx - w / 2;
         r = cx + w / 2;
@@ -784,11 +1025,14 @@ final class GrooveView extends View implements Session.Listener {
         box(c, l, top, r, bar, shade(1));
         String code = Kits.SOUNDS[s.project.kit][track];
         String title = sheet == KITS ? "KITS" : sheet == PROJECTS ? "BEATS" : sheet == STEP
-                ? code + " STEP " + two(stepEdit + 1) : sheet == GENERATE ? "GENERATE " + code : sheet == HELP ? "HELP" : "EXPORT WAV";
-        print(c, title, l + 12 * u, (top + bar) / 2, 11, bg, 0);
+                ? code + " STEP " + two(stepEdit + 1) : sheet == GENERATE ? "GENERATE " + code : sheet == HELP ? "HELP" : sheet == QUESTS ? "QUESTS - " + Quests.rank(s.questsDone())
+                : sheet == LESSON ? "QUEST " + (quest + 1) + "/" + Quests.ALL.length + (questWon ? " COMPLETE" : "") : "EXPORT WAV";
+        boolean sound = sheet == STEP || sheet == GENERATE;
+        if (sound) Icons.draw(c, fill, s.project.kit, track, l + 24 * u, (top + bar) / 2, 34 * u, 26 * u, bg, mix(accent, bg, 0.4f));
+        print(c, title, l + (sound ? 46 : 12) * u, (top + bar) / 2, 11, bg, 0);
         print(c, "CLOSE", r - 12 * u, (top + bar) / 2, 11, bg, 2);
         hit(r - 70 * u, top, r, bar, H_CLOSE, 0, 0);
-        if (sheet != HELP) {
+        if (sheet != HELP && sheet != LESSON && sheet != QUESTS) {
             print(c, "?", r - 88 * u, (top + bar) / 2, 11, bg, 1);
             hit(r - 106 * u, top, r - 70 * u, bar, H_EXPLAIN, 0, 0);
         }
@@ -800,6 +1044,8 @@ final class GrooveView extends View implements Session.Listener {
             case STEP: stepSheet(c, l, t, r, b); break;
             case GENERATE: generate(c, l, t, r, b); break;
             case HELP: help(c, l, t, r, b); break;
+            case LESSON: lesson(c, l, t, r, b); break;
+            case QUESTS: quests(c, l, t, r, b); break;
             default: export(c, l, t, r, b);
         }
     }
@@ -849,7 +1095,10 @@ final class GrooveView extends View implements Session.Listener {
                 int now = Math.round(v * cells) - 1, mid = cells / 2;
                 on = i >= Math.min(now, mid) && i <= Math.max(now, mid);
             }
-            fill.setColor(shade(on ? 0.85f : 0.14f));
+            if (index == 7) on = i >= Math.min(cells / 2, Math.round(v * cells) - 1) && i <= Math.max(cells / 2, Math.round(v * cells) - 1);
+            if (index == 6) on = Math.round(v * cells) - 1 == i;
+            boolean off = index == 2 && Generator.tonal(s.project.kit, track) && !Generator.fits(i - 12, s.project.scale);
+            fill.setColor(shade(on ? 0.85f : off ? 0.05f : 0.14f));
             c.drawRect(x0 + i * w + 0.8f * u, t + 9 * u, x0 + (i + 1) * w - 0.8f * u, b - 9 * u, fill);
         }
         hit(x0, t, x1, b, H_STEP_VALUE, index, cells);
@@ -858,30 +1107,40 @@ final class GrooveView extends View implements Session.Listener {
     private void stepSheet(Canvas c, float l, float t, float r, float b) {
         Project.Pattern pt = pattern();
         int i = stepEdit, v = pt.vel[track][i], ch = pt.chance[track][i], ro = Math.max(1, pt.roll[track][i]);
-        int no = pt.note[track][i];
-        float h = (b - t) / 5;
+        int no = pt.note[track][i], ti = pt.time[track][i];
+        float h = (b - t) / 6;
         bar(c, l, t, r, t + h, "LEVEL", String.valueOf(v), v / 100f, 20, 0);
         bar(c, l, t + h, r, t + h * 2, "ROLL", "x" + ro, ro / 4f, 4, 1);
         bar(c, l, t + h * 2, r, t + h * 3, "NOTE", no > 0 ? "+" + no : String.valueOf(no), (no + 13) / 25f, 25, 2);
         bar(c, l, t + h * 3, r, t + h * 4, "CHANCE", ch + "%", ch / 100f, 10, 3);
+        bar(c, l, t + h * 4, r, t + h * 5, "TIMING", ti == 0 ? "ON" : (ti > 0 ? "+" : "") + ti + "%", (ti + 44) / 84f, 21, 7);
         float g = 6 * u, half = (l + r) / 2;
-        button(c, l, t + h * 4 + g, half - g / 2, b, "REMOVE STEP", false, true, H_STEP_OFF, 0);
-        button(c, half + g / 2, t + h * 4 + g, r, b, "DONE", true, true, H_CLOSE, 1);
+        button(c, l, t + h * 5 + g, half - g / 2, b, "REMOVE STEP", false, true, H_STEP_OFF, 0);
+        button(c, half + g / 2, t + h * 5 + g, r, b, "DONE", true, true, H_CLOSE, 1);
     }
 
     private void generate(Canvas c, float l, float t, float r, float b) {
-        float g = 6 * u, h = (b - t - g * 2) / 4, half = (l + r) / 2;
+        float g = 5 * u, h = (b - t - g * 4) / 7, half = (l + r) / 2, w3 = (r - l - g * 2) / 3;
         bar(c, l, t, r, t + h, "HITS", String.valueOf(euclidHits), euclidHits / 16f, 16, 4);
         bar(c, l, t + h, r, t + h * 2, "SHIFT", String.valueOf(euclidShift), (euclidShift + 1) / 16f, 16, 5);
-        float y = t + h * 2 + g;
-        button(c, l, y, half - g / 2, y + h, "VARY", false, !pattern().isEmpty(), H_VARY, 0);
+        float y = t + h * 2;
+        button(c, l, y, l + w3, y + h, "< NUDGE", false, true, H_SHIFT, -1);
+        button(c, l + w3 + g, y, r - w3 - g, y + h, "HUMANISE", false, true, H_HUMANISE, 0);
+        button(c, r - w3, y, r, y + h, "NUDGE >", false, true, H_SHIFT, 1);
+        y += h + g;
+        button(c, l, y, half - g / 2, y + h, "VARY TRACK", false, true, H_VARY, 0);
         button(c, half + g / 2, y, r, y + h, "CLEAR TRACK", false, true, H_CLEAR_TRACK, 0);
         y += h + g;
-        button(c, l, y, r, Math.min(b, y + h), s.engine.isPlaying() ? "STOP" : "LISTEN", s.engine.isPlaying(), true, H_PLAY, 1);
+        bar(c, l, y, r, y + h, "SCALE", Generator.SCALE_NAMES[s.project.scale], (s.project.scale + 1) / 6f, 6, 6);
+        y += h;
+        button(c, l, y, half - g / 2, y + h, "NEW BEAT", true, true, H_NEW_BEAT, 0);
+        button(c, half + g / 2, y, r, y + h, "NEW TUNE", true, true, H_NEW_TUNE, 0);
+        y += h + g;
+        button(c, l, y, r, Math.min(b, y + h), s.engine.isPlaying() ? "STOP" : "LISTEN", false, true, H_PLAY, 1);
     }
 
     private void export(Canvas c, float l, float t, float r, float b) {
-        float g = 6 * u, note = 20 * u, h = (b - t - note - g * 3) / 4;
+        float g = 6 * u, note = 20 * u, h = (b - t - note - g * 4) / 5;
         if (s.exportProgress >= 0) {
             float cy = t + h;
             box(c, l, cy, r, cy + h, shade(0.12f));
@@ -895,22 +1154,30 @@ final class GrooveView extends View implements Session.Listener {
         print(c, msg, l, t + 7 * u, 11, shade(s.exportMessage != null ? 1 : 0.6f), 0);
         t += note;
         float half = (l + r) / 2;
-        button(c, l, t, half - g / 2, t + h, name + " x1", false, true, H_RENDER, 1);
-        button(c, half + g / 2, t, r, t + h, name + " x2", false, true, H_RENDER, 2);
-        t += h + g;
-        button(c, l, t, half - g / 2, t + h, name + " x4", false, true, H_RENDER, 4);
-        button(c, half + g / 2, t, r, t + h, name + " x8", false, true, H_RENDER, 8);
-        t += h + g;
+        for (int i = 0; i < 4; i++) {
+            float x = i % 2 == 0 ? l : half + g / 2, y = t + (i / 2) * (h + g);
+            button(c, x, y, i % 2 == 0 ? half - g / 2 : r, y + h, name + " x" + (1 << i), false, true, H_RENDER, 1 << i);
+        }
+        t += (h + g) * 2;
         int secs = Math.round(s.project.songSteps() * 15f / s.project.bpm);
         button(c, l, t, r, t + h, secs == 0 ? "WHOLE SONG" : "WHOLE SONG  " + secs / 60 + ":" + two(secs % 60),
                 false, secs > 0, H_RENDER, 0);
         t += h + g;
-        button(c, l, t, r, t + h, "SHARE LAST EXPORT", s.exported != null, s.exported != null, H_SHARE, 0);
+        String of = s.engine.songMode && secs > 0 ? " OF SONG" : " OF " + (char) ('A' + edit);
+        button(c, l, t, half - g / 2, t + h, "STEMS" + of, false, true, H_RENDER, Session.STEMS);
+        button(c, half + g / 2, t, r, t + h, "MIDI" + of, false, true, H_RENDER, Session.MIDI);
+        t += h + g;
+        boolean any = !s.exported.isEmpty();
+        button(c, l, t, r, t + h, "SHARE LAST EXPORT", any, any, H_SHARE, 0);
     }
 
     private void help(Canvas c, float l, float t, float r, float b) {
-        float g = 6 * u, h = 44 * u;
-        button(c, l, t, r, t + h, "TOUR: MAKE YOUR FIRST BEAT", true, true, H_TOUR, 0);
+        float g = 6 * u, h = Math.min(42 * u, (b - t) * 0.14f);
+        int done = s.questsDone();
+        button(c, l, t, r, t + h, done == 0 ? "QUESTS: LEARN MUSIC FROM ZERO" : "QUESTS: " + done + " OF "
+                + Quests.ALL.length + " DONE", true, true, H_QUESTS, 0);
+        t += h + g;
+        button(c, l, t, r, t + h, "TOUR: SEE WHAT EVERYTHING IS", false, true, H_TOUR, 0);
         t += h + g;
         button(c, l, t, r, t + h, "EXPLAIN: TAP ANYTHING TO LEARN IT", false, true, H_EXPLAIN, 0);
         t += h + g * 1.5f;
@@ -922,6 +1189,44 @@ final class GrooveView extends View implements Session.Listener {
         }
     }
 
+    private void quests(Canvas c, float l, float t, float r, float b) {
+        int n = Quests.ALL.length, done = s.questsDone();
+        float note = 24 * u, g = 4 * u, h = (b - t - note - g * (n - 1)) / n;
+        tick(c, l + 12 * u, t + 17 * u, 24 * u);
+        print(c, done == n ? "YOU KNOW IT ALL. PLAY!" : "ONE SMALL STEP AT A TIME.", l + 32 * u, t + 6 * u, 11, shade(0.9f), 0);
+        t += note;
+        for (int i = 0; i < n; i++) {
+            float y = t + i * (h + g);
+            boolean next = i == done;
+            box(c, l, y, r, y + h, shade(pressed(H_QUEST, i) ? 0.5f : next ? 1 : i < done ? 0.24f : 0.08f));
+            int ink = next ? bg : shade(i < done ? 0.95f : 0.55f);
+            print(c, two(i + 1) + "  " + Quests.ALL[i].title, l + 10 * u, y + h / 2, 11, ink, 0);
+            print(c, i < done ? "DONE" : next ? "START" : "", r - 10 * u, y + h / 2, 11, ink, 2);
+            hit(l, y, r, y + h, H_QUEST, i, 0);
+        }
+    }
+
+    /** Tick explains a quest before it starts, and what was learned after it is won. */
+    private void lesson(Canvas c, float l, float t, float r, float b) {
+        Quests.Quest q = Quests.ALL[quest];
+        float bh = 42 * u, size = Math.min(76 * u, (b - t) * 0.26f), g = 6 * u;
+        float bounce = (float) Math.abs(Math.sin(System.nanoTime() / (questWon ? 1.4e8 : 4e8)));
+        float cx = l + size / 2;
+        Sprites.tick(c, fill, cx, t + size - bounce * (questWon ? 10 : 3) * u, size, 0, 0, bounce < 0.03f, accent, shade(0.6f),
+                0xFF050506, 0xFFFFFFFF);
+        print(c, q.title, l + size + 14 * u, t + size * 0.36f, 22, shade(1), 0);
+        print(c, questWon ? "RANK: " + Quests.rank(s.questsDone()) : "TICK SAYS", l + size + 14 * u, t + size * 0.36f + 24 * u, 11, shade(0.6f), 0);
+        List<String> lines = wrap(questWon ? q.done : q.lesson, r - l);
+        float y = t + size + 16 * u, lh = Math.min(17 * u, (b - bh - g - y) / Math.max(1, lines.size()));
+        for (int i = 0; i < lines.size(); i++) print(c, lines.get(i), l, y + (i + 0.5f) * lh, 11, shade(0.95f), 0);
+        boolean last = quest == Quests.ALL.length - 1;
+        if (questWon) {
+            float half = (l + r) / 2;
+            button(c, l, b - bh, half - g / 2, b, "LEAVE", false, true, H_QUEST_EXIT, 0);
+            button(c, half + g / 2, b - bh, r, b, last ? "FINISH" : "NEXT QUEST", true, true, H_LESSON_GO, 1);
+        } else button(c, l, b - bh, r, b, "LET ME TRY", true, true, H_LESSON_GO, 0);
+    }
+
     void open(int which) {
         sheet = which;
         confirmDelete = -1;
@@ -931,6 +1236,7 @@ final class GrooveView extends View implements Session.Listener {
     }
 
     boolean closeSheet() {
+        if (sheet == LESSON && questWon) { leaveQuest(); return true; }
         if (explaining || tour >= 0) { endHelp(); invalidate(); return true; }
         if (sheet == NONE) return false;
         open(NONE);
@@ -997,6 +1303,7 @@ final class GrooveView extends View implements Session.Listener {
                 break;
             default:
         }
+        setLive();
         invalidate();
         return true;
     }
@@ -1039,6 +1346,11 @@ final class GrooveView extends View implements Session.Listener {
                 break;
             }
             case H_BPM: s.snapshot(); f.start = p.bpm; break;
+            case H_LIVE:
+                usedLive |= s.engine.isPlaying();
+                if (latch) { latched ^= 1 << h.a; f.down = false; }
+                break;
+            case H_TEMPO_TAP: s.snapshot(); tapTempo(time); break;
             case H_NUDGE: s.snapshot(); nudge(h.a); postDelayed(f, 380); break;
             case H_CHAIN: postDelayed(f, 420); break;
             case H_STEP_VALUE: s.snapshot(); setBar(f, f.x); break;
@@ -1133,12 +1445,16 @@ final class GrooveView extends View implements Session.Listener {
         switch (h.a) {
             case 0: pt.vel[track][i] = (byte) ((cell + 1) * 5); break;
             case 1: pt.roll[track][i] = (byte) (cell + 1); break;
-            case 2:
-                if (pt.note[track][i] != cell - 12) {
-                    pt.note[track][i] = (byte) (cell - 12);
-                    if (!s.engine.isPlaying()) host.tap(track, pt.vel[track][i], cell - 12);
+            case 2: {
+                int n = Generator.tonal(s.project.kit, track) ? Generator.snap(cell - 12, s.project.scale) : cell - 12;
+                if (pt.note[track][i] != n) {
+                    pt.note[track][i] = (byte) n;
+                    if (!s.engine.isPlaying()) host.tap(track, pt.vel[track][i], n);
                 }
                 break;
+            }
+            case 6: s.project.scale = cell; break;
+            case 7: pt.time[track][i] = (byte) ((cell - 10) * 4); break;
             case 3: pt.chance[track][i] = (byte) ((cell + 1) * 10); break;
             case 4: euclidHits = cell + 1; pt.euclid(track, euclidHits, euclidShift); break;
             default: euclidShift = cell; pt.euclid(track, euclidHits, euclidShift);
@@ -1204,6 +1520,7 @@ final class GrooveView extends View implements Session.Listener {
             case H_USE_KIT: if (h.a != p.kit) s.setKit(h.a); break;
             case H_DEMO: s.loadDemo(h.a); page = 0; showPattern(0); closeSheet(); break;
             case H_SLOT:
+                stopEvolving();
                 if (h.a != s.slot) {
                     host.setPlaying(false);
                     s.open(h.a);
@@ -1228,16 +1545,33 @@ final class GrooveView extends View implements Session.Listener {
             case H_RENDER: s.export(edit, h.a); break;
             case H_SHARE: host.share(); break;
             case H_HELP: open(HELP); break;
+            case H_LATCH: latch = !latch; latched = 0; break;
+            case H_EVOLVE: if (evolving) stopEvolving(); else evolving = true; break;
+            case H_SHIFT: s.snapshot(); pt.nudge(track, h.a); s.touched(); break;
+            case H_HUMANISE: s.snapshot(); pt.humanise(track, random); s.touched(); break;
+            case H_NEW_BEAT: s.snapshot(); Generator.beat(p, edit, random); s.touched(); break;
+            case H_NEW_TUNE: s.snapshot(); Generator.tunes(p, edit, random); s.touched(); break;
+            case H_QUESTS: open(QUESTS); break;
+            case H_QUEST: startQuest(h.a); break;
+            case H_WHY: open(LESSON); break;
+            case H_QUEST_EXIT: leaveQuest(); break;
+            case H_LESSON_GO:
+                if (!questWon) closeSheet();
+                else if (quest == Quests.ALL.length - 1) leaveQuest();
+                else enterQuest(quest + 1);
+                break;
             case H_VISUAL: open(VISUAL); break;
             case H_VIS_STYLE: visual = (visual + 1) % Visuals.NAMES.length; break;
             case H_TOUR: startTour(); break;
             case H_EXPLAIN: if (sheet == HELP) closeSheet(); explain(); break;
             case H_CARD_END: endHelp(); break;
             case H_CARD_NEXT:
-                if (welcome) { s.welcomed(); startTour(); }
+                if (welcome) { s.welcomed(); startQuest(0); }
                 else { showStop(tour + 1); if (tour < 0) endHelp(); }
                 break;
-            case H_CARD_BACK: showStop(tour - 1); break;
+            case H_CARD_BACK:
+                if (welcome) { s.welcomed(); startTour(); } else showStop(tour - 1);
+                break;
             case H_CANCEL: s.exportCancel = true; break;
             default:
         }

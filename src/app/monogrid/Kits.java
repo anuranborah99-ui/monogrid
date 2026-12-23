@@ -8,13 +8,6 @@ final class Kits {
     static final int[] COLORS = {0xFF63CCFF, 0xFF9BFF70, 0xFFFF9430, 0xFFFF7ADB, 0xFFF3EFE2};
     static final int[] BPM = {132, 140, 122, 104, 146};
 
-    static final String[][] CODES = {
-        {"BD", "RM", "CP", "CH", "OH", "RD", "ST", "BL"},
-        {"BD", "SN", "CH", "OH", "SB", "WB", "GR", "ZP"},
-        {"BD", "SN", "HS", "SM", "AN", "PI", "GD", "SL"},
-        {"BD", "SN", "CP", "CH", "OH", "TM", "BS", "ST"},
-        {"BD", "88", "SN", "CP", "CH", "OH", "RS", "BE"}};
-
     static final String[][] SOUNDS = {
         {"KICK", "RUMBLE", "CLAP", "HAT", "OPEN HAT", "RIDE", "STAB", "BLIP"},
         {"KICK", "SNARE", "HAT", "OPEN HAT", "SUB", "WOBBLE", "GROWL", "ZAP"},
