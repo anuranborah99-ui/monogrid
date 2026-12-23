@@ -5,7 +5,7 @@ Works offline, asks for no permissions, has no ads or accounts.
 
 ## Install
 
-1. Open `Monogrid-1.0.apk` on the phone and allow installs when asked.
+1. Open `Monogrid-1.1.apk` on the phone and allow installs when asked.
 2. If Samsung's Auto Blocker stops it: Settings > Security and privacy > Auto Blocker, turn it off, install, turn it back on.
 
 Later versions install over this one and keep your beats.
@@ -28,7 +28,7 @@ Tap **?** then **QUESTS**. Twelve short lessons take you from a single kick to a
 | LIVE | Hold pads for repeats, reverse, tape stop, crush, echo out, filter sweeps and fills. Tap tempo and Evolve are here too. |
 | SONG | Patterns A to H, copy and paste, song order, export. |
 | GEN | New beat, new tune, even spread, humanise, nudge, scale. |
-| Waveform | Tap it for full-screen visuals: dungeon, orbit, highway, ripple, scope. |
+| Waveform | Tap it for full-screen visuals: shapes (each sound drawn on a rhythm clock; tap a sound to see it alone), dungeon, orbit, highway, ripple, scope. |
 
 Turn the phone sideways to tap steps straight on the grid.
 

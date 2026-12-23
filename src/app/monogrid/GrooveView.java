@@ -49,7 +49,7 @@ final class GrooveView extends View implements Session.Listener {
             H_SHARE = 36, H_CANCEL = 37, H_AUDITION = 38,
             H_HELP = 39, H_TOUR = 40, H_EXPLAIN = 41, H_CARD_END = 42, H_CARD_NEXT = 43, H_CARD_BACK = 44, H_VISUAL = 45, H_VIS_STYLE = 46,
             H_LIVE = 47, H_TEMPO_TAP = 48, H_LATCH = 49, H_EVOLVE = 50, H_SHIFT = 51, H_HUMANISE = 52, H_NEW_BEAT = 53,
-            H_NEW_TUNE = 54, H_QUESTS = 55, H_QUEST = 56, H_LESSON_GO = 57, H_WHY = 58, H_QUEST_EXIT = 59;
+            H_NEW_TUNE = 54, H_QUESTS = 55, H_QUEST = 56, H_LESSON_GO = 57, H_WHY = 58, H_QUEST_EXIT = 59, H_LAYER = 60;
 
     private static final String[][] LIVE = {{"REPEAT", "1/4"}, {"REPEAT", "1/8"}, {"REPEAT", "1/16"}, {"REPEAT", "1/32"},
         {"REVERSE", ""}, {"TAPE", "STOP"}, {"CRUSH", ""}, {"ECHO", "OUT"},
@@ -94,7 +94,7 @@ final class GrooveView extends View implements Session.Listener {
     private int lastTapHit = -1;
     private final Project[] slotInfo = new Project[Session.SLOTS];
 
-    private final Visuals visuals = new Visuals();
+    private final Visuals visuals;
     int visual;
     private float playAt = -1;
 
@@ -137,6 +137,7 @@ final class GrooveView extends View implements Session.Listener {
         edit = s.engine.pattern;
         accent = Kits.COLORS[s.project.kit];
         text.setTypeface(Typeface.createFromAsset(c.getAssets(), "departure.ttf"));
+        visuals = new Visuals(text.getTypeface());
         text.setAntiAlias(true);
         fill.setAntiAlias(true);
         line.setAntiAlias(true);
@@ -544,7 +545,7 @@ final class GrooveView extends View implements Session.Listener {
         if (edit == playPattern) page = playStep / 16;
     }
 
-    /** Full-screen visuals. Tap the picture for the next style. */
+    /** Full-screen visuals. Tap the picture for the next style, or a sound in SHAPES to see it alone. */
     private void visual(Canvas c, float l, float t, float r, float b) {
         float g = 6 * u, by = b - 44 * u, w = (r - l - g * 2) / 3;
         hit(l, t, r, by - g, H_VIS_STYLE, 0, 0);
@@ -552,7 +553,11 @@ final class GrooveView extends View implements Session.Listener {
         visuals.draw(c, visual, l, t + 24 * u, r, by - g * 2, u, accent, bg, s.project, pt, playAt,
                 playPattern >= 0 ? playPattern : edit, s.engine.scope, s.engine.scopePos);
         print(c, Kits.NAMES[s.project.kit] + " - " + s.project.bpm + " BPM", l, t + 10 * u, 11, shade(0.9f), 0);
-        print(c, "TAP FOR NEXT", r, t + 10 * u, 11, shade(0.4f), 2);
+        print(c, visual == 0 ? "TAP A SOUND" : "TAP FOR NEXT", r, t + 10 * u, 11, shade(0.4f), 2);
+        if (visual == 0) for (int k = 0; k < T; k++) {
+            float y = visuals.rowsT + k * visuals.rowH;
+            hit(visuals.rowsL, y, visuals.rowsR, y + visuals.rowH, H_LAYER, k, 0);
+        }
         button(c, l, by, l + w, b, s.engine.isPlaying() ? "STOP" : "PLAY", s.engine.isPlaying(), true, H_PLAY, 1);
         button(c, l + w + g, by, r - w - g, b, Visuals.NAMES[visual], false, true, H_VIS_STYLE, 1);
         button(c, r - w, by, r, b, "BACK", false, true, H_CLOSE, 0);
@@ -1561,6 +1566,7 @@ final class GrooveView extends View implements Session.Listener {
                 else enterQuest(quest + 1);
                 break;
             case H_VISUAL: open(VISUAL); break;
+            case H_LAYER: visuals.focus = visuals.focus == h.a ? -1 : h.a; break;
             case H_VIS_STYLE: visual = (visual + 1) % Visuals.NAMES.length; break;
             case H_TOUR: startTour(); break;
             case H_EXPLAIN: if (sheet == HELP) closeSheet(); explain(); break;

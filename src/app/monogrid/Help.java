@@ -25,7 +25,7 @@ final class Help {
         {3, GrooveView.H_CHAIN_ADD, 0, "BUILD A SONG",
             "Tap + to add the current pattern to the song. Then switch PLAYS PATTERN to PLAYS SONG."},
         {-1, GrooveView.H_VISUAL, 0, "WATCH YOUR BEAT",
-            "Tap here for full-screen visuals. In the dungeon, I walk your loop and the monsters are your sounds."},
+            "Tap here for full-screen visuals. Every sound draws a shape on a clock, and even rhythms make even shapes. Tap on to visit my dungeon."},
         {-1, GrooveView.H_KITS, 0, "CHANGE THE KIT",
             "Five kits: techno, dubstep, industrial, synthwave and trap. Each has its own demo beat. Tap ? any time for help."}};
 

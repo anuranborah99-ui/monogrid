@@ -117,7 +117,7 @@ public class AppTest {
     for (int k=0;k<5;k++){ s.loadDemo(k); v.track = k==4?4:k==0?6:1; s.engine.start(); run(k==4?.9:.62); wait(900); for(int i=0;i<40;i++){draw();Thread.sleep(8);} run(.01);
       v.tab=k==4?0:k; shot(n+"_"+k); s.engine.stop(); }
     v.tab=4; shot(n+"_live"); v.tab=0; v.open(GrooveView.GENERATE); shot(n+"_gen"); v.open(GrooveView.EXPORT); shot(n+"_export"); v.open(GrooveView.HELP); shot(n+"_help"); v.open(GrooveView.STEP); shot(n+"_stepsheet"); v.open(GrooveView.KITS); shot(n+"_kits"); v.open(GrooveView.PROJECTS); shot(n+"_beats"); v.closeSheet();
-    s.loadDemo(3); s.engine.start(); run(1.3); v.open(GrooveView.VISUAL); wait(900); for(int j=0;j<5;j++){ v.visual=j; for(int i=0;i<10;i++){run(.02);draw();Thread.sleep(8);} shot(n+"_vis"+j);} s.engine.stop(); draw(); v.visual=0; tap(GrooveView.H_VIS_STYLE,1,-1); assertEquals(1,v.visual); tap(GrooveView.H_CLOSE,0,-1); assertEquals(0,v.sheet);
+    s.loadDemo(3); s.engine.start(); run(1.3); v.open(GrooveView.VISUAL); wait(900); for(int j=0;j<6;j++){ v.visual=j; for(int i=0;i<10;i++){run(.02);draw();Thread.sleep(8);} shot(n+"_vis"+j);} s.engine.stop(); draw(); v.visual=0; tap(GrooveView.H_LAYER,6,-1); shot(n+"_layer"); tap(GrooveView.H_LAYER,6,-1); for(int k=0;k<5;k+=4){ s.loadDemo(k); shot(n+"_shape"+k);} tap(GrooveView.H_VIS_STYLE,1,-1); assertEquals(1,v.visual); tap(GrooveView.H_CLOSE,0,-1); assertEquals(0,v.sheet);
     v.startQuest(1); shot(n+"_lesson"); v.closeSheet(); shot(n+"_quest"); v.open(GrooveView.QUESTS); shot(n+"_quests");
   }
   @Test public void portrait() throws Exception { screens("s25"); }

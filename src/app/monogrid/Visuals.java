@@ -7,8 +7,18 @@ import android.graphics.Path;
 
 /** Full-screen visuals. All of them are drawn from the actual pattern and sound, in the kit's colour. */
 final class Visuals {
-    static final String[] NAMES = {"DUNGEON", "ORBIT", "HIGHWAY", "RIPPLE", "SCOPE"};
+    static final String[] NAMES = {"SHAPES", "DUNGEON", "ORBIT", "HIGHWAY", "RIPPLE", "SCOPE"};
     private static final int T = Project.TRACKS;
+
+    /** One colour per sound, so overlapping shapes stay readable. The only place the app leaves its single colour. */
+    private static final int[] INKS = {0xFF5AA2FF, 0xFFB98CFF, 0xFF3FE0C8, 0xFFFFC24D, 0xFFFF7AB8, 0xFFA8F060, 0xFFFF8A4D, 0xFFE8ECF5};
+
+    /** Sound shown alone in SHAPES, or -1 for all of them. */
+    int focus = -1;
+    /** Where SHAPES drew its grid, so rows can be tapped. */
+    float rowsL, rowsT, rowsR, rowH;
+
+    private final Paint label = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
@@ -19,7 +29,9 @@ final class Visuals {
     private int accent, bg;
     private float u;
 
-    Visuals() {
+    Visuals(android.graphics.Typeface font) {
+        label.setTypeface(font);
+        label.setTextAlign(Paint.Align.CENTER);
         line.setStyle(Paint.Style.STROKE);
         for (float[] r : ripples) r[0] = 9;
     }
@@ -66,17 +78,147 @@ final class Visuals {
         this.bg = bg;
         u = unit;
         switch (style) {
-            case 0: dungeon(c, l, t, r, b, p, pt, at, room); break;
-            case 1: orbit(c, l, t, r, b, p, pt, at); break;
-            case 2:
+            case 0: shapes(c, l, t, r, b, p, pt, at); break;
+            case 1: dungeon(c, l, t, r, b, p, pt, at, room); break;
+            case 2: orbit(c, l, t, r, b, p, pt, at); break;
+            case 3:
                 c.save();
                 c.clipRect(l, t, r, b);
                 highway(c, l, t, r, b, p, pt, at);
                 c.restore();
                 break;
-            case 3: ripple(c, l, t, r, b); break;
+            case 4: ripple(c, l, t, r, b); break;
             default: scope(c, l, t, r, b, scope, scopePos);
         }
+    }
+
+    /**
+     * The bar as a clock. Each sound joins its hits into a glowing shape: even rhythms make even shapes, and
+     * lopsided ones show where the groove is. The same 16 steps sit below as a grid.
+     */
+    private void shapes(Canvas c, float l, float t, float r, float b, Project p, Project.Pattern pt, float at) {
+        boolean wide = r - l > (b - t) * 1.15f;
+        int bar = at < 0 ? 0 : (int) at / 16 * 16;
+        float pos = at < 0 ? -1 : at - bar;
+        float gridW = wide ? (r - l) * 0.46f : r - l, room = wide ? b - t : (b - t) * 0.66f;
+        rowH = Math.min(wide ? (b - t) / (T + 1) : ((b - t) * 0.32f) / T, 34 * u);
+        rowsL = wide ? r - gridW : l;
+        rowsR = r;
+        rowsT = wide ? (t + b - rowH * T) / 2 : b - rowH * T;
+        float cx = wide ? l + (r - l - gridW) / 2 : (l + r) / 2, cy = t + room / 2;
+        float rad = Math.min(wide ? (r - l - gridW) / 2 : (r - l) / 2, room / 2) - 24 * u;
+        if (focus >= 0 && !p.audible(focus)) focus = -1;
+
+        // Dial: a ring, sixteen ticks and their step numbers.
+        line.setStrokeWidth(u);
+        line.setColor(shade(0.22f));
+        c.drawCircle(cx, cy, rad, line);
+        for (int i = 0; i < 16; i++) {
+            double a = Math.PI * i / 8;
+            float sx = (float) Math.sin(a), sy = -(float) Math.cos(a);
+            boolean beat = i % 4 == 0;
+            fill.setColor(shade(beat ? 0.8f : 0.35f));
+            c.drawCircle(cx + sx * rad, cy + sy * rad, (beat ? 2.2f : 1.5f) * u, fill);
+            label.setTextSize(Math.max(11, Math.round(11 * u / 11) * 11));
+            label.setColor(pos >= 0 && (int) pos == i ? 0xFFFFFFFF : beat ? shade(0.95f) : shade(0.4f));
+            c.drawText(String.valueOf(i + 1), cx + sx * (rad + 17 * u), cy + sy * (rad + 17 * u) + label.getTextSize() * 0.32f, label);
+        }
+
+        for (int pass = 0; pass < 2; pass++) { // faded shapes first, so a chosen one lies on top
+            for (int k = T - 1; k >= 0; k--) {
+                boolean dim = focus >= 0 && focus != k;
+                if (dim != (pass == 0) || !p.audible(k)) continue;
+                shape(c, pt.vel[k], bar, cx, cy, rad, INKS[k], dim ? 0.12f : 0.6f + 0.4f * flash[k], flash[k]);
+            }
+        }
+        for (int i = 0; i < 16; i++) { // hits, nested when sounds share a step
+            double a = Math.PI * i / 8;
+            float x = cx + (float) Math.sin(a) * rad, y = cy - (float) Math.cos(a) * rad;
+            int n = 0;
+            for (int k = 0; k < T; k++) if (shown(p, pt, k, bar + i)) n++;
+            for (int k = 0; k < T; k++) {
+                if (!shown(p, pt, k, bar + i)) continue;
+                float near = pos < 0 ? 0 : Math.max(0, 1 - ((pos - i) % 16 + 16) % 16 / 1.6f);
+                float size = (3.4f + 2.2f * Math.min(n, 4)) * u * (1 + 0.45f * near);
+                if (near > 0) {
+                    fill.setColor(INKS[k]);
+                    fill.setAlpha((int) (60 * near));
+                    c.drawCircle(x, y, size * 2.3f, fill);
+                }
+                fill.setColor(near > 0.4f ? lighten(INKS[k], near * 0.6f) : INKS[k]);
+                c.drawCircle(x, y, size, fill);
+                n--;
+            }
+        }
+        if (pos >= 0) {
+            double a = Math.PI * pos / 8;
+            float x = cx + (float) Math.sin(a) * rad * 0.94f, y = cy - (float) Math.cos(a) * rad * 0.94f;
+            line.setColor(0x40FFFFFF);
+            line.setStrokeWidth(5 * u);
+            c.drawLine(cx, cy, x, y, line);
+            line.setColor(0xFFFFFFFF);
+            line.setStrokeWidth(1.6f * u);
+            c.drawLine(cx, cy, x, y, line);
+        }
+        fill.setColor(0xFFFFFFFF);
+        c.drawCircle(cx, cy, 3 * u, fill);
+
+        // Grid.
+        float head = 34 * u, cw = (rowsR - rowsL - head) / 16;
+        for (int k = 0; k < T; k++) {
+            float y = rowsT + k * rowH;
+            boolean on = p.audible(k), dim = !on || focus >= 0 && focus != k;
+            int ink = fade(INKS[k], dim ? 0.3f : 1);
+            Icons.draw(c, fill, p.kit, k, rowsL + 14 * u, y + rowH / 2, 28 * u, rowH - 3 * u, ink, fade(INKS[k], dim ? 0.15f : 0.45f));
+            for (int i = 0; i < 16; i++) {
+                float x = rowsL + head + i * cw;
+                boolean hit = pt.vel[k][bar + i] > 0, here = pos >= 0 && (int) pos == i;
+                fill.setColor(hit ? here && !dim ? lighten(ink, 0.6f) : ink : shade(here ? 0.3f : i % 4 == 0 ? 0.14f : 0.08f));
+                c.drawRect(x + u, y + 1.5f * u, x + cw - u, y + rowH - 1.5f * u, fill);
+            }
+        }
+    }
+
+    private boolean shown(Project p, Project.Pattern pt, int k, int step) {
+        return pt.vel[k][step] > 0 && p.audible(k) && (focus < 0 || focus == k);
+    }
+
+    /** Joins the hits of one bar in order. Two hits make a line, three or more a filled shape. */
+    private void shape(Canvas c, byte[] vel, int bar, float cx, float cy, float rad, int ink, float power, float glow) {
+        path.rewind();
+        int n = 0;
+        for (int i = 0; i < 16; i++) {
+            if (vel[bar + i] == 0) continue;
+            double a = Math.PI * i / 8;
+            float x = cx + (float) Math.sin(a) * rad, y = cy - (float) Math.cos(a) * rad;
+            if (n++ == 0) path.moveTo(x, y); else path.lineTo(x, y);
+        }
+        if (n < 2) return;
+        if (n > 2) {
+            path.close();
+            fill.setColor(ink);
+            fill.setAlpha((int) ((14 + 26 * glow) * power));
+            c.drawPath(path, fill);
+        }
+        line.setStrokeJoin(Paint.Join.ROUND);
+        for (int w = 3; w >= 0; w--) { // soft light around a thin bright line
+            line.setColor(w == 0 ? lighten(ink, glow * 0.5f) : ink);
+            line.setAlpha((int) ((w == 0 ? 255 : 34 + 30 * glow) * power));
+            line.setStrokeWidth((1.6f + w * 2.8f) * u);
+            c.drawPath(path, line);
+        }
+        line.setAlpha(255);
+    }
+
+    private static int lighten(int c, float f) {
+        return Color.rgb((int) (Color.red(c) + (255 - Color.red(c)) * f), (int) (Color.green(c) + (255 - Color.green(c)) * f),
+                (int) (Color.blue(c) + (255 - Color.blue(c)) * f));
+    }
+
+    private int fade(int c, float f) {
+        return Color.rgb((int) (Color.red(bg) + (Color.red(c) - Color.red(bg)) * f),
+                (int) (Color.green(bg) + (Color.green(c) - Color.green(bg)) * f),
+                (int) (Color.blue(bg) + (Color.blue(c) - Color.blue(bg)) * f));
     }
 
     /**
