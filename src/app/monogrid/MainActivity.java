@@ -96,6 +96,13 @@ public final class MainActivity extends Activity implements GrooveView.Host {
         audio.wake();
     }
 
+    @Override public void press(int track, int vel, int note) {
+        session.engine.press(track, vel, note);
+        audio.wake();
+    }
+
+    @Override public void letGo(int track, int note) { session.engine.letGo(track, note); }
+
     @Override public long heardFrame() { return audio.heardFrame(); }
 
     @Override public void share() {

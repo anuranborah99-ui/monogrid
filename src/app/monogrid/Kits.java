@@ -7,6 +7,8 @@ final class Kits {
     static final String[] NAMES = {"TECHNO", "DUBSTEP", "INDUSTRIAL", "SYNTHWAVE", "TRAP"};
     static final int[] COLORS = {0xFF63CCFF, 0xFF9BFF70, 0xFFFF9430, 0xFFFF7ADB, 0xFFF3EFE2};
     static final int[] BPM = {132, 140, 122, 104, 146};
+    /** The key each kit's own bass and melody sounds were made in. */
+    static final int[] KEY = {9, 5, 9, 9, 5};
 
     static final String[][] SOUNDS = {
         {"KICK", "RUMBLE", "CLAP", "HAT", "OPEN HAT", "RIDE", "STAB", "BLIP"},
@@ -106,6 +108,8 @@ final class Kits {
         Project p = new Project();
         applyMix(p, kit);
         p.bpm = BPM[kit];
+        p.key = KEY[kit];
+        p.world = kit;
         return p;
     }
 

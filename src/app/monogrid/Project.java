@@ -14,15 +14,21 @@ final class Project {
     static final int M_VOL = 0, M_SWING = 1, M_FILTER = 2, M_DRIVE = 3, M_DUCK = 4, M_TIME = 5, M_FEEDBACK = 6, M_SIZE = 7;
     static final int MIN_BPM = 50, MAX_BPM = 220;
 
-    static final int VEL = 0, ROLL = 1, NOTE = 2, CHANCE = 3, TIME = 4;
+    static final int VEL = 0, ROLL = 1, NOTE = 2, CHANCE = 3, TIME = 4, LEN = 5, LOCK = 6, LANES = 7;
+    static final int D_DENSITY = 0, D_MOTION = 1, D_COLOUR = 2, D_SPACE = 3;
     /** What an empty step holds, and the allowed range, for each lane above. */
-    private static final int[] REST = {0, 1, 0, 100, 0}, LOW = {0, 1, -12, 10, -40}, HIGH = {100, 4, 12, 100, 40};
+    private static final int[] REST = {0, 1, 0, 100, 0, 1, 0}, LOW = {0, 1, -24, 10, -40, 1, 0},
+            HIGH = {100, 4, 24, 100, 40, 16, 101};
 
     static final class Pattern {
         volatile int length = 16;
-        /** [lane][track][step]. Time is a shift in percent of a step, negative for early. */
-        final byte[][][] data = new byte[5][TRACKS][STEPS];
-        final byte[][] vel = data[VEL], roll = data[ROLL], note = data[NOTE], chance = data[CHANCE], time = data[TIME];
+        /**
+         * [lane][track][step]. Time is a shift in percent of a step, negative for early. Len is in steps. Lock is 0
+         * for none, or 1 to 101 for a tone setting that only this step uses.
+         */
+        final byte[][][] data = new byte[LANES][TRACKS][STEPS];
+        final byte[][] vel = data[VEL], roll = data[ROLL], note = data[NOTE], chance = data[CHANCE], time = data[TIME],
+                len = data[LEN], lock = data[LOCK];
 
         void clearStep(int t, int s) { for (int k = 0; k < data.length; k++) data[k][t][s] = (byte) REST[k]; }
 
@@ -113,6 +119,8 @@ final class Project {
     }
 
     volatile int kit;
+    /** Which of {@link Worlds} this began as. It gives the piece its name and colour. */
+    volatile int world;
     volatile int bpm = 120;
     /** Index into {@link Generator#SCALES}. */
     volatile int scale = 1;
@@ -120,6 +128,15 @@ final class Project {
     final float[][] track = new float[TRACKS][8];
     final boolean[] mute = new boolean[TRACKS], solo = new boolean[TRACKS];
     float[] master = new float[8];
+    /** Per track: instrument from {@link Tones}, its preset, four macros, chord type and arpeggio. */
+    final int[] engine = new int[TRACKS], preset = new int[TRACKS], chord = new int[TRACKS], arp = new int[TRACKS];
+    final float[][] tone = new float[TRACKS][4];
+    /** Density, motion, colour and space: four controls over the whole piece. Half is neutral for the first and third. */
+    final float[] dream = {0.5f, 0, 0.5f, 0};
+    /** Home note, 0 for C to 11 for B. */
+    volatile int key = 9;
+    /** Two stored settings of every control, to morph between. Null until set. */
+    final float[][] scene = new float[2][];
     /** Song entries as {pattern, repeats}. The audio thread reads this too. */
     final List<int[]> chain = Collections.synchronizedList(new ArrayList<int[]>());
 
@@ -131,6 +148,32 @@ final class Project {
         if (mute[t]) return false;
         for (boolean s : solo) if (s) return solo[t];
         return true;
+    }
+
+    /** True for tracks that play notes rather than drums. */
+    boolean tonal(int t) { return engine[t] == Tones.KIT ? Generator.tonal(kit, t) : Tones.tonal(engine[t]); }
+
+    /** Name of a track's sound. */
+    String sound(int t) { return engine[t] == Tones.KIT ? Kits.SOUNDS[kit][t] : Tones.NAMES[engine[t]]; }
+
+    /** Every control that a scene stores, in one row. */
+    float[] controls() {
+        float[] f = new float[SCENE];
+        int n = 0;
+        for (float[][] rows : new float[][][]{track, tone, {master}, {dream}}) for (float[] r : rows) for (float v : r) f[n++] = v;
+        return f;
+    }
+
+    private static final int SCENE = TRACKS * 12 + 12;
+
+    /** Sets every control part of the way from scene A to scene B. */
+    void morph(float x) {
+        float[] a = scene[0], b = scene[1];
+        if (a == null || b == null) return;
+        int n = 0;
+        for (float[][] rows : new float[][][]{track, tone, {master}, {dream}}) {
+            for (float[] r : rows) for (int i = 0; i < r.length; i++, n++) r[i] = a[n] + (b[n] - a[n]) * x;
+        }
     }
 
     int[] chainAt(int i) {
@@ -172,12 +215,14 @@ final class Project {
     String save() {
         try {
             JSONObject o = new JSONObject();
-            o.put("v", 2).put("scale", scale).put("kit", kit).put("bpm", bpm).put("master", floats(master));
+            o.put("v", 3).put("scale", scale).put("key", key).put("world", world).put("dream", floats(dream)).put("kit", kit).put("bpm", bpm).put("master", floats(master));
             JSONArray ts = new JSONArray();
             for (int t = 0; t < TRACKS; t++) {
-                ts.put(new JSONObject().put("p", floats(track[t])).put("m", mute[t]).put("s", solo[t]));
+                ts.put(new JSONObject().put("p", floats(track[t])).put("m", mute[t]).put("s", solo[t])
+                        .put("e", engine[t]).put("k", preset[t]).put("t", floats(tone[t])).put("c", chord[t]).put("a", arp[t]));
             }
             o.put("tracks", ts);
+            for (int i = 0; i < 2; i++) if (scene[i] != null) o.put("scene" + i, floats(scene[i]));
             JSONArray ps = new JSONArray();
             for (Pattern p : patterns) {
                 JSONObject j = new JSONObject().put("len", p.length);
@@ -209,15 +254,29 @@ final class Project {
             floats(j.getJSONArray("p"), p.track[t]);
             p.mute[t] = j.optBoolean("m");
             p.solo[t] = j.optBoolean("s");
+            p.engine[t] = Math.max(0, Math.min(Tones.COUNT - 1, j.optInt("e", 0)));
+            p.preset[t] = Math.max(0, Math.min(Tones.PRESETS[p.engine[t]].length - 1, j.optInt("k", 0)));
+            p.chord[t] = Math.max(0, Math.min(Tones.CHORDS.length - 1, j.optInt("c", 0)));
+            p.arp[t] = Math.max(0, Math.min(Tones.ARPS.length - 1, j.optInt("a", 0)));
+            if (j.has("t")) floats(j.getJSONArray("t"), p.tone[t]);
+        }
+        if (o.has("dream")) floats(o.getJSONArray("dream"), p.dream);
+        p.world = Math.max(0, Math.min(Worlds.COUNT - 1, o.optInt("world", p.kit)));
+        p.key = Math.max(0, Math.min(11, o.optInt("key", p.key)));
+        for (int i = 0; i < 2; i++) {
+            if (!o.has("scene" + i)) continue;
+            p.scene[i] = new float[SCENE];
+            floats(o.getJSONArray("scene" + i), p.scene[i]);
         }
         for (int i = 0; i < PATTERNS; i++) {
             JSONObject j = ps.getJSONObject(i);
             p.patterns[i].length = Math.max(1, Math.min(4, j.getInt("len") / 16)) * 16;
             JSONArray rows = j.optJSONArray("rows");
             if (rows == null) continue;
-            boolean old = o.getInt("v") == 1; // version 1 stored rows by track and had no timing lane
+            boolean old = o.getInt("v") == 1; // version 1 stored rows by track, four lanes each
+            int lanes = old ? 4 : rows.length() / TRACKS; // later versions added lanes at the end
             for (int t = 0; t < TRACKS; t++) {
-                for (int k = 0; k < (old ? 4 : 5); k++) {
+                for (int k = 0; k < Math.min(lanes, LANES); k++) {
                     unhex(rows.getString(old ? t * 4 + k : k * TRACKS + t), p.patterns[i].data[k][t], LOW[k], HIGH[k]);
                 }
             }

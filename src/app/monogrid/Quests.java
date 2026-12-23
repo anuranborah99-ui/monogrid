@@ -15,68 +15,68 @@ final class Quests {
     private static final int BD = 0, SN = 1, CH = 3, BS = 6;
 
     static final Quest[] ALL = {
-        new Quest("THE PULSE", GrooveView.TAB_STEPS, BD, new int[]{0, 4, 8, 12}, -1,
-            "Tap the blinking keys to put the KICK on 1, 5, 9 and 13. Then press play.",
-            "Every beat starts with a pulse, the part you nod your head to. This room has 16 tiles. I walk over them "
-                + "in a loop, and whatever stands on a tile plays when I reach it. Four even kicks make the pulse.",
+        new Quest("The pulse", GrooveView.TAB_STEPS, BD, new int[]{0, 4, 8, 12}, -1,
+            "Tap the blinking keys to put the kick on 1, 5, 9 and 13. Then press play.",
+            "Every beat starts with a pulse, the part you nod your head to. The 16 keys are 16 moments in "
+                + "a loop, and whatever you switch on plays when its moment comes. Four even kicks make the pulse.",
             "That is called four on the floor. Techno, house and disco are built on it."),
-        new Quest("THE ANSWER", GrooveView.TAB_STEPS, SN, new int[]{4, 12}, -1,
-            "Put the SNARE on 5 and 13.",
+        new Quest("The answer", GrooveView.TAB_STEPS, SN, new int[]{4, 12}, -1,
+            "Put the snare on 5 and 13.",
             "A kick asks, a snare answers. Count 1, 2, 3, 4 out loud: the snare lands on 2 and 4. Musicians call it "
                 + "the backbeat, and it is where people clap.",
             "Kick, snare, kick, snare. You have just made the most used rhythm in pop music."),
-        new Quest("THE CLOCK", GrooveView.TAB_STEPS, CH, new int[]{0, 2, 4, 6, 8, 10, 12, 14}, -1,
-            "Put the HAT on every odd step: 1, 3, 5 and so on.",
+        new Quest("The clock", GrooveView.TAB_STEPS, CH, new int[]{0, 2, 4, 6, 8, 10, 12, 14}, -1,
+            "Put the hat on every odd step: 1, 3, 5 and so on.",
             "Hats are the ticking clock on top. They fill the gaps and tell people how fast to move. Low sounds carry "
                 + "the weight, high sounds carry the speed.",
             "Low, middle and high are all covered now. That is a full drum beat."),
-        new Quest("LOUD AND SOFT", GrooveView.TAB_STEPS, CH, new int[0], GrooveView.H_STEP,
-            "Drag down on three HAT keys to make them softer, below 60.",
+        new Quest("Loud and soft", GrooveView.TAB_STEPS, CH, new int[0], GrooveView.H_STEP,
+            "Drag down on three hat keys to make them softer, below 60.",
             "Machines hit everything equally hard. People do not. Making some hits softer gives the beat a shape, "
                 + "and that is most of what people mean by groove. Try the hats between the kicks.",
             "Hear it breathe? Producers call the strong hits accents and the quiet ones ghost notes."),
-        new Quest("THE LOW ROAD", GrooveView.TAB_STEPS, BS, new int[0], GrooveView.H_STEP,
-            "Place at least 4 BASS hits. Hold one and change its NOTE.",
+        new Quest("The bass", GrooveView.TAB_STEPS, BS, new int[0], GrooveView.H_STEP,
+            "Place at least 4 bass hits. Hold one and change its note.",
             "The bass joins the drums to the tune. Leave most hits on note 0, which is home. Move one or two, and it "
                 + "feels like a journey away and back. I only allow notes that fit together, so you cannot pick a wrong one.",
-            "The set of notes that fit is called a scale. Yours is minor, the darker sounding one. GEN can change it."),
-        new Quest("THE LIMP", GrooveView.TAB_FX, BS, new int[0], 8 + Project.M_SWING,
-            "Drag SWING to between 20 and 70.",
+            "The set of notes that fit is called a scale. Yours is minor, the darker sounding one. Create can change it."),
+        new Quest("Swing", GrooveView.TAB_FX, BS, new int[0], 8 + Project.M_SWING,
+            "Drag Swing to between 20 and 70.",
             "Straight beats march. Swing makes every second step a little late, like a limp, and suddenly it dances. "
                 + "Hip-hop, house and jazz all lean on this.",
             "A little goes a long way. Most producers stay under 60."),
-        new Quest("THE RATTLE", GrooveView.TAB_STEPS, CH, new int[0], GrooveView.H_STEP,
-            "Hold a HAT key and set ROLL to x2 or more.",
+        new Quest("Rolls", GrooveView.TAB_STEPS, CH, new int[0], GrooveView.H_STEP,
+            "Hold a hat key and set Roll to ×2 or more.",
             "One step can hold up to four quick hits. That rattle is the sound of trap hats, and it is a handy way to "
                 + "pull the ear towards whatever comes next.",
             "Rolls work best just before a big hit, and best of all when there are only a few."),
-        new Quest("THE CAVE", GrooveView.TAB_SOUND, SN, new int[0], Project.REVERB,
-            "Drag VERB on the SNARE above 40.",
-            "Reverb is the sound of a room. A little puts the snare in a hall, a lot puts it in a cave. Keep the kick "
+        new Quest("Space", GrooveView.TAB_SOUND, SN, new int[0], Project.REVERB,
+            "Drag Reverb on the snare above 40.",
+            "Reverb is the sound of a room. A little puts the snare in a hall, a lot puts it in a cathedral. Keep the kick "
                 + "and bass dry, so the low end stays clear.",
             "Close sounds feel dry and distant ones feel wet. You are now placing things in space."),
-        new Quest("THE NEXT ROOM", GrooveView.TAB_SONG, BD, new int[0], GrooveView.H_COPY,
-            "Tap COPY, tap B, tap PASTE. Then change something in B.",
-            "One loop gets tired after a while. Songs move between rooms that are almost alike: a verse, then a chorus "
+        new Quest("A second pattern", GrooveView.TAB_SONG, BD, new int[0], GrooveView.H_COPY,
+            "Tap Copy, tap B, tap Paste. Then change something in B.",
+            "One loop gets tired after a while. Songs move between parts that are almost alike: a verse, then a chorus "
                 + "with something added or taken away. Copy your beat to pattern B and give it a twist.",
             "Change one or two things, not ten. The ear wants to recognise where it is."),
-        new Quest("THE MAP", GrooveView.TAB_SONG, BD, new int[0], GrooveView.H_CHAIN_ADD,
-            "Add A and B to the song. Switch to PLAYS SONG and press play.",
-            "Now draw the map: which room, in what order, how many times. Pick a pattern, then tap + to add it. Tap a "
+        new Quest("The song", GrooveView.TAB_SONG, BD, new int[0], GrooveView.H_CHAIN_ADD,
+            "Add A and B to the song. Tap Plays one pattern to switch to the song, and press play.",
+            "Now decide the order: which part, and how many times. Pick a pattern, then tap plus to add it. Tap a "
                 + "part to repeat it. Things tend to feel right in groups of 4.",
             "That is an arrangement. You have written a song."),
-        new Quest("THE TRAP DOOR", GrooveView.TAB_LIVE, BD, new int[0], GrooveView.H_LIVE,
+        new Quest("The drop", GrooveView.TAB_LIVE, BD, new int[0], GrooveView.H_LIVE,
             "While it plays, hold any effect pad for a moment, then let go.",
-            "Here is the DJ trick. Take something away, let people miss it, then give it all back at once. Hold DIVE "
-                + "or REPEAT for a few beats and let go on step 1.",
+            "Here is the DJ trick. Take something away, let people miss it, then give it all back at once. Hold Dive "
+                + "or Repeat for a few beats and let go on step 1.",
             "That moment is called the drop. Everyone in the room felt it."),
-        new Quest("THE TREASURE", GrooveView.TAB_SONG, BD, new int[0], GrooveView.H_EXPORT,
-            "Tap EXPORT WAV and save your song.",
-            "A song nobody hears is just treasure in a chest. Export turns it into a sound file that you can send to "
+        new Quest("Share it", GrooveView.TAB_SONG, BD, new int[0], GrooveView.H_EXPORT,
+            "Tap Export and save your song.",
+            "A song nobody hears is only half finished. Export turns it into a sound file that you can send to "
                 + "anyone.",
-            "You came in knowing nothing and you leave with a song. I put a copy in your BEATS list.")};
+            "You came in knowing nothing and you leave with a song. I put a copy in My beats.")};
 
-    static final String[] RANKS = {"WANDERER", "SQUIRE", "BARD", "BEAT KNIGHT", "DUNGEON MASTER"};
+    static final String[] RANKS = {"Listener", "Tapper", "Groover", "Beatmaker", "Producer"};
 
     static String rank(int done) { return RANKS[done >= ALL.length ? 4 : done >= 9 ? 3 : done >= 5 ? 2 : done >= 2 ? 1 : 0]; }
 

@@ -42,7 +42,11 @@ final class Midi {
     }
 
     private static ByteArrayOutputStream track(Project p, int t, List<Integer> order) {
-        int root = NOTES[p.kit][t], channel = root > 0 ? 9 : t;
+        int engine = p.engine[t], shift = ((p.key - Kits.KEY[p.kit]) % 12 + 18) % 12 - 6;
+        int root = Tones.tonal(engine) ? -Tones.root(engine, p.key) : engine == Tones.KICK ? 36 : engine == Tones.BREAK ? 38 : NOTES[p.kit][t];
+        if (root < 0 && engine == Tones.KIT && Generator.tonal(p.kit, t)) root -= shift;
+        int[] chord = new int[8];
+        int channel = root > 0 ? 9 : t;
         List<int[]> events = new ArrayList<>(); // {tick, on, note, velocity}
         int start = 0;
         for (int which : order) {
@@ -53,11 +57,16 @@ final class Midi {
                 int rolls = Math.max(1, pt.roll[t][s]);
                 double swing = (s & 1) == 1 ? p.master[Project.M_SWING] * 0.5 * STEP : 0;
                 double at = start + s * STEP + swing + STEP * pt.time[t][s] / 100.0;
-                int n = root > 0 ? root : Math.max(0, Math.min(127, -root + pt.note[t][s]));
                 for (int r = 0; r < rolls; r++) {
                     int on = Math.max(0, (int) Math.round(at + (STEP - swing) * r / rolls));
-                    events.add(new int[]{on, 1, n, Math.max(1, v * 127 / 100)});
-                    events.add(new int[]{on + Math.max(10, STEP / rolls - 10), 0, n, 0});
+                    int notes = Tones.tonal(engine) ? Tones.chord(p.chord[t], pt.note[t][s], p.scale, chord) : 1;
+                    if (!Tones.tonal(engine)) chord[0] = pt.note[t][s];
+                    int len = Tones.tonal(engine) && rolls == 1 ? STEP * pt.len[t][s] - 10 : STEP / rolls - 10;
+                    for (int c = 0; c < notes; c++) {
+                        int n = root > 0 ? root : Math.max(0, Math.min(127, -root + chord[c]));
+                        events.add(new int[]{on, 1, n, Math.max(1, v * 127 / 100)});
+                        events.add(new int[]{on + Math.max(10, len), 0, n, 0});
+                    }
                 }
             }
             start += pt.length * STEP;
@@ -66,7 +75,7 @@ final class Midi {
             @Override public int compare(int[] a, int[] b) { return a[0] != b[0] ? a[0] - b[0] : a[1] - b[1]; }
         });
         ByteArrayOutputStream o = new ByteArrayOutputStream();
-        String name = Kits.SOUNDS[p.kit][t];
+        String name = p.sound(t);
         o.write(0);
         num(o, 0xFF03, 2);
         o.write(name.length());

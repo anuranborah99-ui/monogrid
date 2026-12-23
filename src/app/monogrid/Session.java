@@ -61,6 +61,7 @@ final class Session {
         project = p;
         engine = new Engine(p, sounds(p.kit), System.nanoTime());
         makeOutline();
+        new Thread("breaks") { @Override public void run() { Tones.prepare(); } }.start();
     }
 
     private float[][] sounds(int kit) {
@@ -132,12 +133,26 @@ final class Session {
         snapshot();
         Project p = copy();
         Kits.applyMix(p, kit);
+        p.world = kit;
         use(p);
     }
 
-    void loadDemo(int kit) {
+    void loadDemo(int world) {
         snapshot();
-        use(Kits.demo(kit));
+        use(Worlds.make(world));
+    }
+
+    void surprise(java.util.Random r) {
+        snapshot();
+        use(Worlds.surprise(r));
+    }
+
+    /** True when the app takes its colours from the phone's wallpaper. */
+    boolean wallpaper() { return prefs.getBoolean("wallpaper", false); }
+
+    void setWallpaper(boolean on) {
+        prefs.edit().putBoolean("wallpaper", on).apply();
+        if (listener != null) listener.changed();
     }
 
     Project copy() {
@@ -279,11 +294,11 @@ final class Session {
         exported.clear();
         exportMessage = null;
         String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
-        final String name = "Monogrid-" + Kits.NAMES[p.kit].toLowerCase(Locale.US) + "-" + p.bpm + "bpm-" + stamp;
+        final String name = "Monogrid-" + Worlds.NAMES[p.world].toLowerCase(Locale.US).replace(' ', '-') + "-" + p.bpm + "bpm-" + stamp;
         new Thread("export") {
             @Override public void run() {
                 final ArrayList<Uri> done = new ArrayList<>();
-                String message = "SAVED TO MUSIC/MONOGRID";
+                String message = "Saved to Music/Monogrid";
                 try {
                     if (what == MIDI) {
                         done.add(file(name + ".mid", "audio/midi", new Body() {
@@ -298,7 +313,7 @@ final class Session {
                             final int n = i;
                             if (what == STEMS && silent(p, pattern, repeats, i)) continue;
                             String part = what == STEMS ? "-" + (i + 1) + "-"
-                                    + Kits.SOUNDS[p.kit][i].toLowerCase(Locale.US).replace(' ', '-') : "";
+                                    + p.sound(i).toLowerCase(Locale.US).replace(' ', '-') : "";
                             Uri u = file(name + part + ".wav", "audio/x-wav", new Body() {
                                 public boolean write(OutputStream o) throws IOException {
                                     return Wav.write(p, s, pattern, repeats, what == STEMS ? n : -1, o, new Wav.Progress() {
@@ -312,11 +327,11 @@ final class Session {
                             if (u != null) done.add(u);
                         }
                     }
-                    if (exportCancel) message = "CANCELLED";
-                    else if (done.isEmpty()) message = "NOTHING TO EXPORT YET";
+                    if (exportCancel) message = "Cancelled";
+                    else if (done.isEmpty()) message = "Nothing to export yet";
                 } catch (IOException | RuntimeException e) {
                     Log.e("Monogrid", "export", e);
-                    message = "EXPORT FAILED";
+                    message = "The export failed";
                 }
                 final String text = message;
                 main.post(new Runnable() {

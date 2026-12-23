@@ -47,8 +47,8 @@ final class Generator {
     /** Nearest note offset that is in the scale. */
     static int snap(int note, int scale) {
         for (int d = 0; d < 12; d++) {
-            if (fits(note - d, scale)) return Math.max(-12, note - d);
-            if (fits(note + d, scale)) return Math.min(12, note + d);
+            if (fits(note - d, scale)) return Math.max(-24, note - d);
+            if (fits(note + d, scale)) return Math.min(24, note + d);
         }
         return note;
     }
@@ -86,7 +86,8 @@ final class Generator {
             }
         }
         if (length > 16 || r.nextBoolean()) fill(p, pt, r);
-        for (int t : TONAL[p.kit]) tune(p, pt, t, r);
+        for (int t = 0; t < Project.TRACKS; t++) if (p.tonal(t)) tune(p, pt, t, r);
+        for (int t = 0; t < Project.TRACKS; t++) stretch(p, pt, t, r);
     }
 
     /** A short build-up on the last beat. */
@@ -103,7 +104,8 @@ final class Generator {
     /** New notes for every melodic track, keeping the rhythm. Tracks with no hits get a rhythm first. */
     static void tunes(Project p, int pattern, Random r) {
         Project.Pattern pt = p.patterns[pattern];
-        for (int t : TONAL[p.kit]) {
+        for (int t = 0; t < Project.TRACKS; t++) {
+            if (!p.tonal(t)) continue;
             boolean any = false;
             for (int s = 0; s < pt.length; s++) any |= pt.vel[t][s] > 0;
             for (int s = 0; !any && s < pt.length; s++) {
@@ -111,6 +113,7 @@ final class Generator {
                 if (c != '.' && r.nextInt(10) <= c - '0') pt.vel[t][s] = (byte) (60 + r.nextInt(30));
             }
             tune(p, pt, t, r);
+            stretch(p, pt, t, r);
         }
     }
 
@@ -137,6 +140,28 @@ final class Generator {
         }
     }
 
+    /** Steps a new note lasts on an instrument. */
+    static int length(int engine) {
+        switch (engine) {
+            case Tones.POLY: case Tones.ORGAN: case Tones.VOICE: return 4;
+            case Tones.DRONE: return 8;
+            default: return 1;
+        }
+    }
+
+    /** Sustained instruments hold each note until the next. Acid gets an occasional slide. */
+    static void stretch(Project p, Project.Pattern pt, int t, Random r) {
+        int e = p.engine[t];
+        for (int s = 0; s < pt.length; s++) {
+            if (pt.vel[t][s] == 0) continue;
+            int gap = 1;
+            while (gap < 16 && pt.vel[t][(s + gap) % pt.length] == 0) gap++;
+            if (length(e) > 1) pt.len[t][s] = (byte) gap;
+            else if (e == Tones.ACID || e == Tones.MONO) pt.len[t][s] = (byte) (gap < 3 && r.nextInt(3) == 0 ? gap + 1 : 1);
+            else pt.len[t][s] = 1;
+        }
+    }
+
     /** Scale degree to semitones; degrees run past the octave in both directions. */
     static int pitch(int[] scale, int degree) {
         int octave = (int) Math.floor(degree / (double) scale.length);
@@ -157,7 +182,7 @@ final class Generator {
                 for (int s = 0; s < next.length; s++) used |= next.vel[t][s] > 0;
                 if (!used) continue;
                 next.vary(t, r);
-                if (tonal(p.kit, t)) {
+                if (p.tonal(t)) {
                     for (int s = 0; s < next.length; s++) next.note[t][s] = (byte) snap(next.note[t][s], p.scale);
                 }
             }

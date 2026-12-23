@@ -45,7 +45,7 @@ public class AppTest {
     GrooveView.Hit n=h(GrooveView.H_STEP_VALUE,2,-1); ev(0,n.r-5,cy(n)); ev(1,n.r-5,cy(n)); assertEquals(12,p.note[7][7]);
     n=h(GrooveView.H_STEP_VALUE,1,-1); ev(0,n.r-5,cy(n)); ev(1,n.r-5,cy(n)); assertEquals(4,p.roll[7][7]);
     n=h(GrooveView.H_STEP_VALUE,3,-1); ev(0,cx(n),cy(n)); ev(1,cx(n),cy(n)); assertEquals(60,p.chance[7][7]);
-    shot("p_step"); tap(GrooveView.H_CLOSE,1,-1); assertEquals(0,v.sheet);
+    shot("p_step"); tap(GrooveView.H_CLOSE,0,-1); assertEquals(0,v.sheet);
     tap(GrooveView.H_UNDO,0,-1); assertNotEquals(60,s.project.patterns[0].chance[7][7]);
     tap(GrooveView.H_LEN,0,-1); assertEquals(32,s.project.patterns[0].length);
     tap(GrooveView.H_PAGE,3,-1); assertEquals(64,s.project.patterns[0].length); assertEquals(3,v.page);
@@ -62,7 +62,7 @@ public class AppTest {
     hold(GrooveView.H_CHAIN,2,-1); assertEquals(2,s.project.chain.size());
     tap(GrooveView.H_BANK,0,-1); tap(GrooveView.H_COPY,0,-1); tap(GrooveView.H_BANK,3,-1); tap(GrooveView.H_PASTE,0,-1); assertFalse(s.project.patterns[3].isEmpty());
     tap(GrooveView.H_MODE,0,-1); assertTrue(s.engine.songMode); tap(GrooveView.H_MODE,0,-1);
-    tap(GrooveView.H_KITS,0,-1); shot("p_kits"); tap(GrooveView.H_USE_KIT,4,-1); assertEquals(4,s.project.kit); shot("p_kits2"); tap(GrooveView.H_DEMO,3,-1); assertEquals(3,s.project.kit); assertEquals(0,v.sheet);
+    tap(GrooveView.H_KITS,0,-1); shot("p_kits"); tap(GrooveView.H_KITMODE,1,-1); tap(GrooveView.H_USE_KIT,4,-1); assertEquals(4,s.project.kit); shot("p_kits2"); tap(GrooveView.H_KITMODE,0,-1); tap(GrooveView.H_DEMO,3,-1); assertEquals(3,s.project.kit); assertEquals(0,v.sheet);
     tap(GrooveView.H_PROJECTS,0,-1); shot("p_beats"); tap(GrooveView.H_SLOT,2,-1); assertEquals(2,s.slot); assertTrue(s.project.patterns[0].isEmpty());
     tap(GrooveView.H_PROJECTS,0,-1); tap(GrooveView.H_SLOT,0,-1); assertEquals(3,s.project.kit); assertFalse(s.project.patterns[0].isEmpty());
     s.project.bpm=99; ctl.pause().stop().destroy(); launch(); assertEquals(99,s.project.bpm); assertEquals(3,s.project.kit);
@@ -76,7 +76,7 @@ public class AppTest {
     go(); for(int k:new int[]{4,12}) tap(GrooveView.H_STEP,1,k); won(1);
     go(); for(int k=0;k<16;k+=2) tap(GrooveView.H_STEP,3,k); won(2);
     go(); for(int k=2;k<12;k+=4) drag(GrooveView.H_STEP,3,k,0,180); won(3);
-    go(); for(int k=0;k<8;k+=2) tap(GrooveView.H_STEP,6,k); assertFalse(v.questWon); hold(GrooveView.H_STEP,6,4); GrooveView.Hit n=h(GrooveView.H_STEP_VALUE,2,-1); float x=n.l+(n.r-n.l)*16.5f/25; ev(0,x,cy(n)); ev(1,x,cy(n)); assertEquals(3,s.project.patterns[0].note[6][4]); won(4);
+    go(); for(int k=0;k<8;k+=2) tap(GrooveView.H_STEP,6,k); assertFalse(v.questWon); hold(GrooveView.H_STEP,6,4); GrooveView.Hit n=h(GrooveView.H_STEP_VALUE,2,-1); float pad=10*uu(); float x=n.l+pad+(n.r-n.l-2*pad)*15f/24; ev(0,x,cy(n)); ev(1,x,cy(n)); assertEquals(3,s.project.patterns[0].note[6][4]); won(4);
     go(); shot("q_5"); drag(GrooveView.H_SLIDER,9,-1,0,-250); won(5);
     go(); hold(GrooveView.H_STEP,3,14); n=h(GrooveView.H_STEP_VALUE,1,-1); ev(0,cx(n)+20,cy(n)); ev(1,cx(n)+20,cy(n)); won(6);
     go(); drag(GrooveView.H_SLIDER,7,-1,0,-300); won(7);
@@ -91,12 +91,29 @@ public class AppTest {
     launch(); takeAudio(); welcomeOff(); String orig=s.project.save();
     tap(GrooveView.H_GEN,0,-1); shot("p_gen"); tap(GrooveView.H_NEW_BEAT,0,-1); assertNotEquals(orig,s.project.save()); tap(GrooveView.H_NEW_TUNE,0,-1); tap(GrooveView.H_HUMANISE,0,-1); tap(GrooveView.H_SHIFT,1,-1); tap(GrooveView.H_CLOSE,0,-1);
     for(int i=0;i<4;i++) tap(GrooveView.H_UNDO,0,-1); assertEquals(orig,s.project.save());
-    tap(GrooveView.H_TAB,4,-1); tap(GrooveView.H_LATCH,0,-1); tap(GrooveView.H_PLAY,0,-1); tap(GrooveView.H_LIVE,2,-1); assertEquals(4,s.engine.live); shot("p_live"); tap(GrooveView.H_LIVE,2,-1); assertEquals(0,s.engine.live);
+    tap(GrooveView.H_TAB,4,-1); tap(GrooveView.H_PLAYMODE,1,-1); tap(GrooveView.H_LATCH,0,-1); tap(GrooveView.H_PLAY,0,-1); tap(GrooveView.H_LIVE,2,-1); assertEquals(4,s.engine.live); shot("p_live"); tap(GrooveView.H_LIVE,2,-1); assertEquals(0,s.engine.live);
     GrooveView.Hit h=h(GrooveView.H_TEMPO_TAP,0,-1); for(int i=0;i<5;i++){ev(0,cx(h),cy(h));wait(100);ev(1,cx(h),cy(h));wait(500);} assertEquals(100,s.project.bpm,1);
     tap(GrooveView.H_EVOLVE,0,-1); String clean=s.project.save(); boolean moved=false; for(int i=0;i<2000&&!moved;i++){run(.05);draw();moved=!clean.equals(s.project.save());} assertTrue("evolves",moved); tap(GrooveView.H_EVOLVE,0,-1); assertEquals(clean,s.project.save()); tap(GrooveView.H_PLAY,0,-1);
-    for(int k: new int[]{Session.STEMS,Session.MIDI}){ v.open(GrooveView.EXPORT); if(k==100) shot("p_export"); tap(GrooveView.H_RENDER,k,-1); for(int i=0;i<300&&s.exportProgress>=0;i++){Thread.sleep(20);wait(5);} System.out.println("EXPORT "+s.exportMessage+" "+s.exported.size()); assertEquals("SAVED TO MUSIC/MONOGRID",s.exportMessage); }
+    for(int k: new int[]{Session.STEMS,Session.MIDI}){ v.open(GrooveView.EXPORT); if(k==100) shot("p_export"); tap(GrooveView.H_RENDER,k,-1); for(int i=0;i<300&&s.exportProgress>=0;i++){Thread.sleep(20);wait(5);} System.out.println("EXPORT "+s.exportMessage+" "+s.exported.size()); assertEquals("Saved to Music/Monogrid",s.exportMessage); }
     assertEquals(1,s.exported.size());
     tap(GrooveView.H_SHARE,0,-1); assertNotNull(org.robolectric.Shadows.shadowOf(ctl.get()).getNextStartedActivity());
+  }
+  @Test public void instruments() throws Exception {
+    launch(); takeAudio(); welcomeOff();
+    tap(GrooveView.H_TAB,1,-1); tap(GrooveView.H_ROW,7,-1); tap(GrooveView.H_ENGINE,0,-1); tap(GrooveView.H_USE_ENGINE,Tones.POLY,-1); Project p=s.project; assertEquals(Tones.POLY,p.engine[7]); assertEquals(0,v.sheet);
+    tap(GrooveView.H_PRESET,-1,-1); assertEquals(4,p.preset[7]); tap(GrooveView.H_PRESET,1,-1); assertEquals(0,p.preset[7]);
+    float a=p.tone[7][1]; drag(GrooveView.H_SLIDER,25,-1,0,-150); assertTrue(p.tone[7][1]>a); GrooveView.Hit h=h(GrooveView.H_SLIDER,25,-1); for(int i=0;i<2;i++){ev(0,cx(h),cy(h));wait(30);ev(1,cx(h),cy(h));wait(60);} assertEquals(a,p.tone[7][1],0);
+    tap(GrooveView.H_CHORD,0,-1); assertEquals(1,p.chord[7]); tap(GrooveView.H_ARP,0,-1); assertEquals(1,p.arp[7]); shot("i_sound");
+    tap(GrooveView.H_TAB,4,-1); tap(GrooveView.H_PLAYMODE,0,-1);
+    for(int t=0;t<16;t++) p.patterns[0].clearStep(7,t);
+    tap(GrooveView.H_REC,0,-1); assertTrue(v.recording&&s.engine.isPlaying()); run(.5); draw(); h=h(GrooveView.H_KEY,7,-1); ev(0,cx(h),cy(h)); run(.4); shot("i_keys"); ev(1,cx(h),cy(h)); wait(300); int n=0; for(int i=0;i<16;i++) if(p.patterns[0].vel[7][i]>0){ n++; assertEquals(7,p.patterns[0].note[7][i]); assertTrue(p.patterns[0].len[7][i]>=2);} assertEquals(1,n);
+    tap(GrooveView.H_REC,0,-1); assertFalse(v.recording); tap(GrooveView.H_ROOT,0,-1); assertEquals(10,p.key); tap(GrooveView.H_SCALE,0,-1); assertEquals(2,p.scale);
+    tap(GrooveView.H_PLAYMODE,1,-1); tap(GrooveView.H_SCENE,0,-1); p.dream[3]=1; p.tone[7][0]=1; tap(GrooveView.H_SCENE,1,-1); h=h(GrooveView.H_MORPH,0,-1); ev(0,h.l+2,cy(h)); ev(1,h.l+2,cy(h)); assertEquals(0,p.dream[3],0.001); drag(GrooveView.H_MORPH,0,-1,3000,0); assertEquals(1,p.dream[3],0.001);
+    tap(GrooveView.H_TAB,2,-1); drag(GrooveView.H_SLIDER,28,-1,-300,0); assertTrue(p.dream[0]<.5f); tap(GrooveView.H_MIXMODE,1,-1); a=p.track[3][0]; drag(GrooveView.H_SLIDER,19,-1,0,200); assertTrue(p.track[3][0]<a);
+    tap(GrooveView.H_TAB,4,-1); tap(GrooveView.H_PLAYMODE,0,-1); tap(GrooveView.H_ROW,0,-1); tap(GrooveView.H_PAD,3,-1); assertEquals(3,v.track);
+    tap(GrooveView.H_KITS,0,-1); tap(GrooveView.H_DEMO,Worlds.COUNT,-1); assertEquals(GrooveView.KITS,v.sheet); tap(GrooveView.H_CLOSE,0,-1);
+    tap(GrooveView.H_HELP,0,-1); tap(GrooveView.H_COLOURS,0,-1); assertTrue(s.wallpaper()); shot("i_wall");
+    String keep=s.project.save(); assertEquals(keep,Project.load(keep).save());
   }
   @Test public void exporting() throws Exception {
     launch(); welcomeOff(); v.open(GrooveView.EXPORT); tap(GrooveView.H_RENDER,1,-1);
@@ -108,16 +125,18 @@ public class AppTest {
     for (int i=1;i<Help.TOUR.length;i++){ draw(); Object[] st=Help.TOUR[i]; assertNotNull("tour target "+i, v.find((Integer)st[1],(Integer)st[2],-1)==null&&(Integer)st[2]<0? any((Integer)st[1]) : v.find((Integer)st[1],(Integer)st[2],-1)); shot("p_tour"+(i+1)); tap(GrooveView.H_CARD_NEXT,0,-1);} 
     assertEquals(-1,v.tour);
     tap(GrooveView.H_HELP,0,-1); shot("p_help"); tap(GrooveView.H_EXPLAIN,0,-1); assertTrue(v.explaining);
-    String before=s.project.save(); tap(GrooveView.H_TAB,2,-1); assertEquals(2,v.tab); tap(GrooveView.H_SLIDER,12,-1); assertEquals("DUCK",v.explained[0]); shot("p_explain"); assertEquals(before,s.project.save());
+    String before=s.project.save(); tap(GrooveView.H_TAB,2,-1); assertEquals(2,v.tab); tap(GrooveView.H_SLIDER,12,-1); assertEquals("Duck",v.explained[0]); shot("p_explain"); assertEquals(before,s.project.save());
     tap(GrooveView.H_CARD_END,0,-1); assertFalse(v.explaining); assertEquals(0,v.sheet);
   }
+  float uu() throws Exception { java.lang.reflect.Field f=GrooveView.class.getDeclaredField("u"); f.setAccessible(true); return f.getFloat(v); }
   Object any(int kind){ for(int a=0;a<16;a++) if(v.find(kind,a,-1)!=null) return a; return null; }
   void screens(String n) throws Exception {
     launch(); takeAudio(); welcomeOff();
-    for (int k=0;k<5;k++){ s.loadDemo(k); v.track = k==4?4:k==0?6:1; s.engine.start(); run(k==4?.9:.62); wait(900); for(int i=0;i<40;i++){draw();Thread.sleep(8);} run(.01);
-      v.tab=k==4?0:k; shot(n+"_"+k); s.engine.stop(); }
-    v.tab=4; shot(n+"_live"); v.tab=0; v.open(GrooveView.GENERATE); shot(n+"_gen"); v.open(GrooveView.EXPORT); shot(n+"_export"); v.open(GrooveView.HELP); shot(n+"_help"); v.open(GrooveView.STEP); shot(n+"_stepsheet"); v.open(GrooveView.KITS); shot(n+"_kits"); v.open(GrooveView.PROJECTS); shot(n+"_beats"); v.closeSheet();
-    s.loadDemo(3); s.engine.start(); run(1.3); v.open(GrooveView.VISUAL); wait(900); for(int j=0;j<6;j++){ v.visual=j; for(int i=0;i<10;i++){run(.02);draw();Thread.sleep(8);} shot(n+"_vis"+j);} s.engine.stop(); draw(); v.visual=0; tap(GrooveView.H_LAYER,6,-1); shot(n+"_layer"); tap(GrooveView.H_LAYER,6,-1); for(int k=0;k<5;k+=4){ s.loadDemo(k); shot(n+"_shape"+k);} tap(GrooveView.H_VIS_STYLE,1,-1); assertEquals(1,v.visual); tap(GrooveView.H_CLOSE,0,-1); assertEquals(0,v.sheet);
+    int[] w={0,5,8,11,12}, tr={6,6,7,7,5}, tb={0,1,4,2,3};
+    for (int k=0;k<5;k++){ s.loadDemo(w[k]); v.track=tr[k]; v.playMode=0; s.engine.start(); run(.62); wait(900); for(int i=0;i<40;i++){draw();Thread.sleep(6);} run(.01); v.tab=tb[k]; shot(n+"_"+k); s.engine.stop(); }
+    s.loadDemo(0); v.tab=1; v.track=0; shot(n+"_kitsound"); v.tab=4; shot(n+"_pads"); v.playMode=1; shot(n+"_live"); v.tab=2; v.mixMode=1; shot(n+"_levels"); v.tab=0; s.loadDemo(7); v.track=1;
+    v.open(GrooveView.GENERATE); shot(n+"_gen"); v.open(GrooveView.EXPORT); shot(n+"_export"); v.open(GrooveView.HELP); shot(n+"_help"); v.open(GrooveView.STEP); shot(n+"_stepsheet"); v.open(GrooveView.KITS); shot(n+"_kits"); v.kitMode=1; shot(n+"_kits2"); v.kitMode=0; v.open(GrooveView.PROJECTS); shot(n+"_beats"); v.open(GrooveView.ENGINE); shot(n+"_engines"); v.closeSheet();
+    s.loadDemo(9); s.engine.start(); run(1.3); v.open(GrooveView.VISUAL); wait(900); for(int j=0;j<Visuals.NAMES.length;j++){ v.visual=j; for(int i=0;i<10;i++){run(.02);draw();Thread.sleep(6);} shot(n+"_vis"+j);} s.engine.stop(); draw(); v.visual=0; tap(GrooveView.H_LAYER,6,-1); shot(n+"_layer"); tap(GrooveView.H_LAYER,6,-1); tap(GrooveView.H_VIS_STYLE,1,-1); assertEquals(1,v.visual); tap(GrooveView.H_CLOSE,0,-1); assertEquals(0,v.sheet);
     v.startQuest(1); shot(n+"_lesson"); v.closeSheet(); shot(n+"_quest"); v.open(GrooveView.QUESTS); shot(n+"_quests");
   }
   @Test public void portrait() throws Exception { screens("s25"); }

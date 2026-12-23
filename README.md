@@ -1,42 +1,20 @@
 # Monogrid
 
-A step-grid drum machine for Android phones, with a pixel dungeon guide called Tick who teaches music from zero.
-Works offline, asks for no permissions, has no ads or accounts.
+Native Android drum machine and groovebox. Plain Java, no libraries, one custom view, every sound calculated on the phone.
+
+- Eight tracks, up to 64 steps, eight patterns, song chain. Rolls, notes, length, chance, timing and tone per step.
+- Any track can swap its kit sound for one of 12 live instruments: hard kick, break slicer, acid, mono, poly, FM, organ, string, bell, voice, drone, chip. 60 presets, chords and arpeggios.
+- Play screen: in-key keyboard, drum pads, recording into the pattern, 16 live effects, morphing between two stored mixes.
+- Density, Motion, Colour and Space over the whole piece. 13 worlds to start from, plus random new ones.
+- Eight full-screen visuals, 12 lessons for beginners, a tour, and an explanation for every control.
+- Exports WAV, stems and MIDI to Music/Monogrid. Reads beats saved by every earlier version.
 
 ## Install
+Open `Monogrid-2.0.apk` on the phone. It installs over earlier versions. If Samsung blocks it: Settings, Security and privacy, Auto Blocker, off.
 
-1. Open `Monogrid-1.1.apk` on the phone and allow installs when asked.
-2. If Samsung's Auto Blocker stops it: Settings > Security and privacy > Auto Blocker, turn it off, install, turn it back on.
+## Build
+See the top of `build.sh`. Updates must be signed with the same key. Raise versionCode in `AndroidManifest.xml` each time.
 
-Later versions install over this one and keep your beats.
-
-## New to music?
-
-Tap **?** then **QUESTS**. Twelve short lessons take you from a single kick to a finished, exported song.
-**TOUR** shows where everything is. **EXPLAIN** describes any control you tap, without changing anything.
-
-## The screen
-
-| Part | What it does |
-|---|---|
-| Grid | Eight sounds by 16 steps. Tap a picture to select that sound, hold it to mute. |
-| Keys | Tap to add or remove a hit, drag across to paint, drag up or down for level, hold for more. |
-| Hold a step | Level, roll, note, chance and timing. |
-| 1 / + / + / + | Pages of 16 steps, up to 64. |
-| SOUND | Volume, pitch, decay, pan, filter, drive, delay and reverb per sound. |
-| FX | Swing, filter, drive, duck (sidechain), delay and room for the whole mix. |
-| LIVE | Hold pads for repeats, reverse, tape stop, crush, echo out, filter sweeps and fills. Tap tempo and Evolve are here too. |
-| SONG | Patterns A to H, copy and paste, song order, export. |
-| GEN | New beat, new tune, even spread, humanise, nudge, scale. |
-| Waveform | Tap it for full-screen visuals: shapes (each sound drawn on a rhythm clock; tap a sound to see it alone), dungeon, orbit, highway, ripple, scope. |
-
-Turn the phone sideways to tap steps straight on the grid.
-
-## Export
-
-WAV (48 kHz, 16-bit stereo), stems (one WAV per sound) or MIDI, saved to Music/Monogrid and shareable.
-
-## Building
-
-`build.sh` lists what it needs. Every sound is synthesised in `Synth.java`; there are no samples. Sign updates with the
-same key or they will not install over the old app. Font: Departure Mono, SIL Open Font License.
+## Credits
+Ideas, not code, from FM-1 community firmwares: Felucca, SLOOP, Skiff, JIANT FM, FMini-1, OberVave, X0X, LOAF BREAKER, CoralFlower, h1, AMB-1, FRASIL, Mutable Dreams, Guru-600.
+The hand picture is adapted from Lucide (ISC licence).
