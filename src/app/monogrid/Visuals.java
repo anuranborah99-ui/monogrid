@@ -1,0 +1,249 @@
+package app.monogrid;
+
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
+
+/** Full-screen visuals. All of them are drawn from the actual pattern and sound, in the kit's colour. */
+final class Visuals {
+    static final String[] NAMES = {"ORBIT", "HIGHWAY", "RIPPLE", "SCOPE"};
+    private static final int T = Project.TRACKS;
+
+    private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path path = new Path();
+    private final float[] before = new float[T], flash = new float[T];
+    private final float[][] ripples = new float[24][3]; // age, track, strength
+    private int next;
+    private float spin;
+    private int accent, bg;
+    private float u;
+
+    Visuals() {
+        line.setStyle(Paint.Style.STROKE);
+        for (float[] r : ripples) r[0] = 9;
+    }
+
+    private int shade(float f) {
+        f = Math.max(0, Math.min(1, f));
+        return Color.rgb((int) (Color.red(bg) + (Color.red(accent) - Color.red(bg)) * f),
+                (int) (Color.green(bg) + (Color.green(accent) - Color.green(bg)) * f),
+                (int) (Color.blue(bg) + (Color.blue(accent) - Color.blue(bg)) * f));
+    }
+
+    /** Brighter than the accent, for the instant of a hit. */
+    private int hot(float f) {
+        f = Math.max(0, Math.min(1, f)) * 0.75f;
+        return Color.rgb((int) (Color.red(accent) + (255 - Color.red(accent)) * f),
+                (int) (Color.green(accent) + (255 - Color.green(accent)) * f),
+                (int) (Color.blue(accent) + (255 - Color.blue(accent)) * f));
+    }
+
+    /** Returns true while something is still moving. */
+    boolean update(float dt, float[] level) {
+        boolean moving = false;
+        for (int t = 0; t < T; t++) {
+            if (level[t] > before[t] + 0.03f) {
+                flash[t] = 1;
+                float[] r = ripples[next = (next + 1) % ripples.length];
+                r[0] = 0;
+                r[1] = t;
+                r[2] = Math.min(1, 0.35f + level[t]);
+            }
+            before[t] = level[t];
+            flash[t] = Math.max(0, flash[t] - dt * 3.5f);
+            moving |= flash[t] > 0;
+        }
+        for (float[] r : ripples) { r[0] += dt; moving |= r[0] < 1.6f; }
+        spin += dt * 0.12f;
+        return moving;
+    }
+
+    /** @param at position in the pattern in steps, with its fraction, or -1 when stopped. */
+    void draw(Canvas c, int style, float l, float t, float r, float b, float unit, int accent, int bg,
+              Project p, Project.Pattern pt, float at, float[] scope, int scopePos) {
+        this.accent = accent;
+        this.bg = bg;
+        u = unit;
+        switch (style) {
+            case 0: orbit(c, l, t, r, b, p, pt, at); break;
+            case 1:
+                c.save();
+                c.clipRect(l, t, r, b);
+                highway(c, l, t, r, b, p, pt, at);
+                c.restore();
+                break;
+            case 2: ripple(c, l, t, r, b); break;
+            default: scope(c, l, t, r, b, scope, scopePos);
+        }
+    }
+
+    /** One ring per sound. Hits sit on the ring where they fall in the bar, and the hand sweeps past them. */
+    private void orbit(Canvas c, float l, float t, float r, float b, Project p, Project.Pattern pt, float at) {
+        float cx = (l + r) / 2, cy = (t + b) / 2, max = Math.min(r - l, b - t) / 2 - 14 * u;
+        float inner = max * 0.2f, gap = (max - inner) / (T - 0.5f);
+        int n = pt.length;
+        double turn = Math.PI * 2 / n;
+        fill.setColor(shade(0.25f));
+        for (int k = 0; k < T; k++) {
+            float rad = max - k * gap;
+            int dots = Math.max(16, (int) (rad * 6.28f / (6 * u)));
+            fill.setColor(shade(0.2f + 0.7f * flash[k]));
+            for (int i = 0; i < dots; i++) {
+                double a = Math.PI * 2 * i / dots;
+                c.drawCircle(cx + (float) Math.sin(a) * rad, cy - (float) Math.cos(a) * rad, 0.8f * u, fill);
+            }
+        }
+        if (at >= 0) {
+            for (int i = 0; i < 14; i++) { // hand with a fading trail
+                double a = (at - i * n / 220.0) * turn;
+                line.setColor(shade(0.75f * (1 - i / 14f)));
+                line.setStrokeWidth((i == 0 ? 1.6f : 2.4f) * u);
+                c.drawLine(cx + (float) Math.sin(a) * inner, cy - (float) Math.cos(a) * inner,
+                        cx + (float) Math.sin(a) * max, cy - (float) Math.cos(a) * max, line);
+            }
+        }
+        for (int k = 0; k < T; k++) {
+            float rad = max - k * gap;
+            boolean on = p.audible(k);
+            for (int i = 0; i < n; i++) {
+                int v = pt.vel[k][i];
+                if (v == 0) continue;
+                double a = i * turn;
+                float x = cx + (float) Math.sin(a) * rad, y = cy - (float) Math.cos(a) * rad;
+                float since = at < 0 ? 99 : ((at - i) % n + n) % n;
+                float pop = since < 3 ? 1 - since / 3 : 0;
+                float size = Math.min(gap * 0.42f, (1.8f + 2.6f * v / 100f) * u) * (1 + pop * 0.9f);
+                if (pop > 0 && on) {
+                    line.setStrokeWidth(1.2f * u);
+                    line.setColor(shade(pop));
+                    c.drawCircle(x, y, size + (1 - pop) * 16 * u, line);
+                }
+                fill.setColor(!on ? shade(0.25f) : pop > 0 ? hot(pop) : shade(0.85f));
+                c.drawCircle(x, y, size, fill);
+            }
+        }
+        fill.setColor(flash[0] > 0 ? hot(flash[0]) : shade(0.9f));
+        c.drawCircle(cx, cy, inner * (0.42f + 0.4f * flash[0]), fill);
+    }
+
+    /** Eight lanes to the horizon. The pattern rolls towards you and each hit lands as you hear it. */
+    private void highway(Canvas c, float l, float t, float r, float b, Project p, Project.Pattern pt, float at) {
+        float cx = (l + r) / 2, horizon = t + (b - t) * 0.3f, land = b - (b - t) * 0.1f;
+        float half = Math.min((r - l) / 2, (b - t) * 0.7f) - 6 * u;
+        float pos = Math.max(0, at);
+        int n = pt.length;
+        // Sun that breathes with the kick.
+        float sun = Math.min(r - l, b - t) * (0.14f + 0.025f * flash[0]);
+        c.save();
+        c.clipRect(l, t, r, horizon);
+        fill.setColor(shade(0.65f + 0.35f * flash[0]));
+        c.drawCircle(cx, horizon - sun * 0.35f, sun, fill);
+        fill.setColor(bg);
+        for (int i = 0; i < 6; i++) {
+            float y = horizon - sun * 0.05f - i * sun * 0.2f;
+            c.drawRect(l, y - (6 - i) * 0.7f * u, r, y, fill);
+        }
+        c.restore();
+        line.setStrokeWidth(u);
+        for (int k = 0; k <= T; k++) {
+            float side = (k - T / 2f) / (T / 2f);
+            line.setColor(shade(0.35f));
+            c.drawLine(cx + side * half * 0.06f, horizon, cx + side * half * depth(-1.2f), y(horizon, land, -1.2f), line);
+        }
+        int seen = 20;
+        for (int i = (int) Math.ceil(pos - 1); i < pos + seen; i++) {
+            if (i % 4 != 0) continue;
+            float d = i - pos, w = half * depth(d);
+            line.setColor(shade(0.45f * (1 - d / seen)));
+            c.drawLine(cx - w, y(horizon, land, d), cx + w, y(horizon, land, d), line);
+        }
+        line.setColor(shade(0.9f));
+        line.setStrokeWidth(1.6f * u);
+        c.drawLine(cx - half, land, cx + half, land, line);
+        for (int i = (int) pos + seen; i >= pos - 0.4f && i >= 0; i--) {
+            float d = i - pos;
+            int s = i % n;
+            for (int k = 0; k < T; k++) {
+                int v = pt.vel[k][s];
+                if (v == 0 || !p.audible(k)) continue;
+                float near = depth(d - 0.32f), far = depth(d + 0.32f);
+                float a = (k - T / 2f + 0.1f) / (T / 2f) * half, z = (k - T / 2f + 0.9f) / (T / 2f) * half;
+                path.rewind();
+                path.moveTo(cx + a * far, y(horizon, land, d + 0.32f));
+                path.lineTo(cx + z * far, y(horizon, land, d + 0.32f));
+                path.lineTo(cx + z * near, y(horizon, land, d - 0.32f));
+                path.lineTo(cx + a * near, y(horizon, land, d - 0.32f));
+                path.close();
+                fill.setColor(d < 0.3f ? hot(1) : shade((0.35f + 0.6f * v / 100f) * (1 - 0.8f * d / seen)));
+                c.drawPath(path, fill);
+            }
+        }
+        for (int k = 0; k < T; k++) { // light beam where a hit landed
+            if (flash[k] <= 0) continue;
+            float a = cx + (k - T / 2f + 0.1f) / (T / 2f) * half, z = cx + (k - T / 2f + 0.9f) / (T / 2f) * half;
+            float h = (b - t) * 0.3f * flash[k];
+            for (int i = 0; i < 8; i++) {
+                fill.setColor(hot(flash[k]));
+                fill.setAlpha((int) (70 * flash[k] * (1 - i / 8f)));
+                c.drawRect(a, land - h * (i + 1) / 8, z, land - h * i / 8, fill);
+            }
+        }
+    }
+
+    private static float depth(float d) { return 1 / (1 + Math.max(-2.4f, d) * 0.3f); }
+
+    private static float y(float horizon, float land, float d) { return horizon + (land - horizon) * depth(d); }
+
+    /** A field of pixels. Every hit drops a stone in it, each sound in its own place. */
+    private void ripple(Canvas c, float l, float t, float r, float b) {
+        float cell = Math.max(9 * u, Math.max(r - l, b - t) / 64);
+        int cols = Math.max(1, (int) ((r - l) / cell)), rows = Math.max(1, (int) ((b - t) / cell));
+        float cx = (l + r) / 2, cy = (t + b) / 2, reach = Math.min(r - l, b - t);
+        for (int y = 0; y < rows; y++) {
+            for (int x = 0; x < cols; x++) {
+                float px = l + (r - l - cols * cell) / 2 + (x + 0.5f) * cell;
+                float py = t + (b - t - rows * cell) / 2 + (y + 0.5f) * cell, v = 0.07f;
+                for (float[] w : ripples) {
+                    if (w[0] > 1.6f) continue;
+                    double a = w[1] * Math.PI / 4 + spin;
+                    float far = w[1] == 0 ? 0 : reach * 0.3f; // the kick is always the centre
+                    float dx = px - cx - (float) Math.sin(a) * far, dy = py - cy + (float) Math.cos(a) * far;
+                    float d = (float) Math.sqrt(dx * dx + dy * dy) - w[0] * reach * 0.75f;
+                    float width = (w[1] == 0 ? 3.2f : 1.7f) * cell;
+                    if (Math.abs(d) < width) v += (1 - Math.abs(d) / width) * w[2] * (1 - w[0] / 1.6f);
+                }
+                float s = cell * (0.1f + 0.34f * Math.min(1, v));
+                fill.setColor(v > 0.9f ? hot(v - 0.9f) : shade(0.12f + v));
+                c.drawRect(px - s, py - s, px + s, py + s, fill);
+            }
+        }
+    }
+
+    /** The live waveform wrapped into a ring, over level bars for each sound. */
+    private void scope(Canvas c, float l, float t, float r, float b, float[] wave, int pos) {
+        float cx = (l + r) / 2, cy = (t + b) / 2, rad = Math.min(r - l, b - t) * 0.3f;
+        for (int e = 2; e >= 0; e--) {
+            path.rewind();
+            int n = 256;
+            for (int i = 0; i <= n; i++) {
+                int k = i % n;
+                float v = wave[(pos - 1 - k * 3 - e * 90 + 6144) & 2047];
+                float join = Math.min(1, Math.min(k, n - k) / 24f); // meet cleanly where the ring closes
+                double a = Math.PI * 2 * i / n;
+                float q = rad * (1 + e * 0.16f + flash[0] * 0.08f + v * join * 0.75f);
+                float x = cx + (float) Math.sin(a) * q, y = cy - (float) Math.cos(a) * q;
+                if (i == 0) path.moveTo(x, y); else path.lineTo(x, y);
+            }
+            line.setStrokeWidth((e == 0 ? 2.4f : 1.2f) * u);
+            line.setColor(shade(e == 0 ? 1 : 0.5f - e * 0.13f));
+            c.drawPath(path, line);
+        }
+        float w = rad * 1.1f / T;
+        for (int k = 0; k < T; k++) {
+            float x = cx + (k - T / 2f) * w, h = rad * (0.03f + 0.5f * Math.min(1, before[k] * 1.4f));
+            fill.setColor(flash[k] > 0 ? hot(flash[k]) : shade(0.6f));
+            c.drawRect(x + w * 0.18f, cy - h, x + w * 0.82f, cy + h, fill);
+        }
+    }
+}
