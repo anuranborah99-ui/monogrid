@@ -25,7 +25,7 @@ final class Look {
             highest = tone(hue, 0.11f * s, 0.215f);
             on = tone(hue, 0.03f * s, 0.91f);
             soft = tone(hue, 0.06f * s, 0.78f);
-            faint = tone(hue, 0.07f * s, 0.58f);
+            faint = tone(hue, 0.07f * s, 0.63f);
             line = tone(hue, 0.10f * s, 0.29f);
             primary = tone(hue, 0.34f * s, 0.90f);
             onPrimary = tone(hue, 0.70f * s, 0.20f);
@@ -43,7 +43,7 @@ final class Look {
             highest = tone(hue, 0.055f * s, 0.90f);
             on = tone(hue, 0.10f * s, 0.12f);
             soft = tone(hue, 0.12f * s, 0.30f);
-            faint = tone(hue, 0.10f * s, 0.48f);
+            faint = tone(hue, 0.10f * s, 0.44f);
             line = tone(hue, 0.06f * s, 0.79f);
             primary = tone(hue, 0.72f * s, 0.55f);
             onPrimary = 0xFFFFFFFF;

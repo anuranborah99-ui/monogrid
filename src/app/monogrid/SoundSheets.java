@@ -364,16 +364,17 @@ final class TargetSheet extends Screen {
     }
 }
 
-/** Sound of one drum pad: every drum there is, by kit, narrowed down by kind. */
+/** Sound of one drum pad: every drum there is, by kit, narrowed down by kind, and the person's recordings. */
 final class PadSheet extends Screen {
-    static final int CHIP = 1, ROW = 2;
-    private static final String[] KINDS = {"All", "Kicks", "Snares", "Claps", "Hats", "Open hats", "Percussion", "Notes and tones"};
+    static final int CHIP = 1, ROW = 2, RECORD = 3;
+    private static final int OWN = 8, HEAD = 34, LINE = 48;
+    private static final String[] KINDS = {"All", "Kicks", "Snares", "Claps", "Hats", "Open hats", "Percussion", "Notes and tones", "Your recordings"};
     private final int pad;
     private int kind, seen = -1;
     private boolean changed;
     private int[] list;
 
-    PadSheet(int pad) { this.pad = pad; fill(); }
+    PadSheet(int pad) { this.pad = pad; }
 
     @Override String title() { return "Sound for pad " + (pad + 1); }
 
@@ -385,10 +386,13 @@ final class PadSheet extends Screen {
 
     /** Sounds, with -1 - kit where a heading goes. */
     private void fill() {
-        int[] a = new int[Drums.NAMES.length + 40];
+        List<Library.Item> own = v.s.library.list();
+        int[] a = new int[Drums.NAMES.length + 40 + own.size()];
         int n = 0, was = -1;
+        if (kind == OWN || !own.isEmpty()) a[n++] = MINE;
+        for (Library.Item i : own) if (kind == 0 || kind == OWN || i.role == kind - 1) a[n++] = i.id;
         for (int i = 0; i < Drums.NAMES.length; i++) {
-            if (kind > 0 && Drums.ROLE[i] != kind - 1) continue;
+            if (kind > 0 && Drums.role(i) != kind - 1) continue;
             int kit = Math.min(Drums.KITS.length, i / 8);
             if (kit != was) a[n++] = -1 - kit;
             was = kit;
@@ -397,9 +401,14 @@ final class PadSheet extends Screen {
         list = java.util.Arrays.copyOf(a, n);
     }
 
-    private float y(int place) { float y = 0; for (int i = 0; i < place; i++) y += list[i] < 0 ? 34 : 48; return y; }
+    /** Stands for the heading of the recordings. */
+    private static final int MINE = -100;
 
-    @Override void shown() { reveal(); }
+    private static int high(int k) { return k < 0 ? HEAD : LINE; }
+
+    private float y(int place) { float y = 0; for (int i = 0; i < place; i++) y += high(list[i]); return y; }
+
+    @Override void shown() { fill(); reveal(); }
 
     private void reveal() {
         Ui.Scroll s = v.u.scroll("drum sounds");
@@ -409,28 +418,37 @@ final class PadSheet extends Screen {
         for (int i = 0; i < list.length; i++) if (list[i] == now) s.to(0, y(i) - 130);
     }
 
-    @Override void hidden() { if (changed) v.sayUndo("Pad " + (pad + 1) + ": " + Drums.NAMES[Math.round(v.track().p[param()])]); }
+    @Override void hidden() { if (changed) v.sayUndo("Pad " + (pad + 1) + ": " + Drums.name(Math.round(v.track().p[param()]))); }
 
     @Override void draw(Ui u, float l, float t, float r, float b) {
-        float w = 24;
+        float w = 32 + u.chipWidth("Record a sound", "mic");
         for (String s : KINDS) w += u.chipWidth(s, null) + 8;
         Ui.Scroll s = u.scroll("drum chips", l, t, r, t + 44, w, 44, -1);
         float x = l + 16 - s.x;
-        for (int i = 0; i < KINDS.length; i++) x = u.chip(CHIP, i, x, t + 4, KINDS[i], null, i == kind);
+        x = u.chip(RECORD, 0, x, t + 4, "Record a sound", "mic", false);
+        for (int n = 0; n < KINDS.length; n++) { // the recordings come right after everything
+            int i = n == 0 ? 0 : n == 1 ? OWN : n - 1;
+            x = u.chip(CHIP, i, x, t + 4, KINDS[i], null, i == kind);
+        }
         u.endScroll();
         t += 48;
+        if (kind == OWN && list.length == 1) {
+            u.paragraph("Nothing recorded yet. Record a note of a synth, a clip, your voice or anything around you, and it waits here for every pad.", l + 20, t + 12, r - l - 40, Ui.BODY, u.k.soft);
+            return;
+        }
         s = u.scroll("drum sounds", l, t, r, b, r - l, y(list.length) + 12, -1);
         int now = Math.round(v.track().p[param()]);
         float y = t - s.y;
         for (int k : list) {
-            float h = k < 0 ? 34 : 48;
+            float h = high(k);
             if (y > t - 60 && y < b) {
-                if (k < 0) u.text(-1 - k < Drums.KITS.length ? Drums.KITS[-1 - k] : "More", l + 20, y + 21, Ui.SMALL, u.k.faint, Ui.LEFT);
+                if (k == MINE) u.text("Your recordings", l + 20, y + 21, Ui.SMALL, u.k.faint, Ui.LEFT);
+                else if (k < 0) u.text(-1 - k < Drums.KITS.length ? Drums.KITS[-1 - k] : "More", l + 20, y + 21, Ui.SMALL, u.k.faint, Ui.LEFT);
                 else {
                     boolean on = k == now;
                     if (on || u.hot(ROW, k, 0)) u.round(l + 8, y + 1, r - 8, y + 47, 12, on ? u.k.second : u.k.high);
-                    u.icon(Drums.PICTURES[k], l + 34, y + 24, 22, on ? u.k.onSecond : u.k.soft);
-                    u.text(SoundScreen.drum(k), l + 60, y + 24, Ui.BODY, on ? u.k.onSecond : u.k.on, Ui.LEFT, r - l - 80);
+                    u.icon(Drums.picture(k), l + 34, y + 24, 22, on ? u.k.onSecond : u.k.soft);
+                    u.text(Drums.label(k), l + 60, y + 24, Ui.BODY, on ? u.k.onSecond : u.k.on, Ui.LEFT, r - l - 80);
                     u.hit(ROW, k, 0, l, y, r, y + 48);
                 }
             }
@@ -441,6 +459,7 @@ final class PadSheet extends Screen {
 
     @Override void tap(int id, final int a, int b, float x, float y) {
         if (id == CHIP) { kind = a; fill(); reveal(); v.invalidate(); return; }
+        if (id == RECORD) { v.open(new RecordSheet(pad)); return; }
         if (!changed) v.s.snapshot();
         changed = true;
         seen = a;

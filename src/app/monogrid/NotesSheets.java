@@ -121,7 +121,7 @@ final class NoteSheet extends NotesForm {
         boolean drums = k.drums();
         Project.Note n = notes.get(0);
         int[] where = {n.at / T / 16 + 1, n.at / T % 16 + 1};
-        u.text((drums ? NotesScreen.sound(NotesScreen.soundOf(k, n.key)) : NotesScreen.key(n.key)) + ", bar " + where[0] + ", step " + where[1] + (notes.size() > 1 ? " and more" : ""),
+        u.text((drums ? Drums.label(Drums.on(k, n.key)) : NotesScreen.key(n.key)) + ", bar " + where[0] + ", step " + where[1] + (notes.size() > 1 ? " and more" : ""),
                 l, t + 14, Ui.BODY, u.k.soft, Ui.LEFT, r - l - 180);
         u.button(HEAR, 0, r - 84, t - 2, r, t + 30, "Hear it", "play", Ui.TONAL, true);
         u.button(DELETE, 0, r - 172, t - 2, r - 90, t + 30, "Delete", null, Ui.PLAIN, true);
@@ -259,14 +259,14 @@ final class NotesPadSheet extends NotesForm {
     @Override float form(Ui u, float l, float t, float r) {
         Project.Track k = v.track();
         if (!k.drums()) return t + 300;
-        int s = NotesScreen.soundOf(k, pad);
+        int s = Drums.on(k, pad);
         float level = k.p[Params.pad(pad, Params.P_LEVEL)];
         boolean off = level <= 0.001f;
         float mid = r - 96;
         u.round(l, t, mid, t + 48, 12, u.hot(CHANGE, 0, 0) ? u.k.highest : u.k.high);
-        u.icon(Drums.PICTURES[s], l + 24, t + 24, 22, u.k.track(v.track));
+        u.icon(Drums.picture(s), l + 24, t + 24, 22, u.k.track(v.track));
         u.text("Sound", l + 46, t + 15, Ui.TINY, u.k.faint, Ui.LEFT);
-        u.text(Drums.NAMES[s], l + 46, t + 33, Ui.LABEL, u.k.on, Ui.LEFT, mid - l - 72);
+        u.text(Drums.name(s), l + 46, t + 33, Ui.LABEL, u.k.on, Ui.LEFT, mid - l - 72);
         u.icon("down", mid - 16, t + 24, 16, u.k.soft);
         u.hit(CHANGE, 0, 0, l, t, mid, t + 48);
         u.iconButton(HEAR, 0, r - 66, t + 24, "play", false, true);
@@ -309,7 +309,7 @@ final class NotesPadSheet extends NotesForm {
 
     @Override void tap(int id, int a, int b, float x, float y) {
         final int level = Params.pad(pad, Params.P_LEVEL);
-        if (id == CHANGE) v.open(new NotesSoundSheet(pad));
+        if (id == CHANGE) v.open(new PadSheet(pad));
         else if (id == HEAR) v.preview(v.track, pad, 0.8f);
         else if (id == MUTE) {
             String key = v.s.file + v.track + "/" + pad;
@@ -326,81 +326,6 @@ final class NotesPadSheet extends NotesForm {
             v.s.touched();
             v.sayUndo("Row cleared");
         }
-    }
-}
-
-/** Every drum sound there is, kit by kit. A tap plays it and puts it on the pad. */
-final class NotesSoundSheet extends Screen {
-    private final int pad;
-    private boolean saved;
-    private final float[] top = new float[Drums.KITS.length + 1];
-
-    NotesSoundSheet(int pad) { this.pad = pad; }
-
-    @Override String title() { return "Choose a sound"; }
-
-    @Override boolean scrolls() { return true; }
-
-    @Override float height(float width) { return 1200; }
-
-    private int columns(float w) { return w > 480 ? 4 : 2; }
-
-    @Override void shown() {
-        Ui.Scroll s = v.u.scroll("drum sounds");
-        s.maxY = 1e6f;
-        s.to(0, Math.min(Drums.KITS.length, NotesScreen.soundOf(v.track(), pad) / 8) * (30 + 4 * 46));
-        float x = 0;
-        for (int k = 0; k < NotesScreen.soundOf(v.track(), pad) / 8 - 1 && k < Drums.KITS.length; k++) x += v.u.chipWidth(Drums.KITS[k], null) + 8;
-        s = v.u.scroll("drum kits");
-        s.maxX = 1e6f;
-        s.to(x, 0);
-    }
-
-    @Override void draw(Ui u, float l, float t, float r, float b) {
-        int n = columns(r - l), now = v.track().drums() ? NotesScreen.soundOf(v.track(), pad) : -1, kits = Drums.KITS.length;
-        // Jump to a kit.
-        float all = 32;
-        for (int k = 0; k <= kits; k++) all += u.chipWidth(k < kits ? Drums.KITS[k] : "More", null) + 8;
-        Ui.Scroll h = u.scroll("drum kits", l, t, r, t + 40, all, 40, -1), s = u.scroll("drum sounds");
-        float x = l + 16 - h.x;
-        for (int k = 0; k <= kits; k++) x = u.chip(2, k, x, t + 2, k < kits ? Drums.KITS[k] : "More", null, s.y >= top[k] - 2 && (k == kits || s.y < top[k + 1] - 2));
-        u.endScroll();
-        t += 46;
-        float tall = 12;
-        for (int k = 0; k <= kits; k++) { top[k] = tall - 12; tall += 30 + ((count(k) + n - 1) / n) * 46; }
-        u.scroll("drum sounds", l, t, r, b, r - l, tall, -1);
-        float w = (r - l - 32 - (n - 1) * 6) / n;
-        for (int k = 0; k <= kits; k++) {
-            float y = t + top[k] + 6 - s.y;
-            if (y > b || y + 30 + 8 * 46 < t) continue;
-            u.text(k < kits ? Drums.KITS[k] : "More sounds", l + 16, y + 10, Ui.SMALL, u.k.faint, Ui.LEFT);
-            y += 24;
-            for (int i = 0; i < count(k); i++) {
-                int id = k * 8 + i;
-                float a = l + 16 + i % n * (w + 6), q = y + i / n * 46;
-                boolean on = id == now;
-                u.round(a, q, a + w, q + 42, 10, on ? u.k.second : u.hot(1, id, 0) ? u.k.highest : u.k.container);
-                u.icon(Drums.PICTURES[id], a + 20, q + 21, 19, on ? u.k.onSecond : u.k.soft);
-                u.text(NotesScreen.sound(id), a + 38, q + 21, Ui.BODY, on ? u.k.onSecond : u.k.on, Ui.LEFT, w - 44);
-                u.hit(1, id, 0, a, q, a + w, q + 42);
-            }
-        }
-        u.endScroll();
-    }
-
-    private static int count(int kit) { return kit < Drums.KITS.length ? 8 : Drums.NAMES.length - Drums.KITS.length * 8; }
-
-    @Override void tap(int id, final int a, int b, float x, float y) {
-        if (id == 2) { v.u.scroll("drum sounds").to(0, top[a]); return; }
-        if (!saved) { v.s.snapshot(); saved = true; }
-        final int track = v.track;
-        v.setParam(track, Params.pad(pad, Params.P_SOUND), a);
-        v.s.work.execute(new Runnable() {
-            @Override public void run() {
-                Drums.need(a);
-                v.post(new Runnable() { @Override public void run() { if (v.track == track && NotesScreen.soundOf(v.track(), pad) == a) v.preview(track, pad, 0.8f); } });
-            }
-        });
     }
 }
 
@@ -424,7 +349,7 @@ final class NotesLaneSheet extends Screen {
     private int of(int p) {
         boolean drums = v.track().drums();
         if (p < 0) return -1;
-        if (p >= Params.PAD) return 0;
+        if (p >= Params.PAD) return 0; // pads and recordings
         if (p >= Params.PATCH_END) return drums ? 2 : 3;
         if (p >= Params.FX) return drums ? 1 : 2;
         return !drums && p >= Params.FILTER && p < Params.ENV ? 1 : 0;
@@ -781,7 +706,7 @@ final class NotesBeatSheet extends Screen {
         int[] want = {Drums.KICK, Drums.SNARE, Drums.HAT};
         for (int i = 0; i < 3; i++) {
             pads[i] = i;
-            for (int p = 7; p >= 0; p--) if (Drums.role(NotesScreen.soundOf(v.track(), p)) == want[i]) pads[i] = p;
+            for (int p = 7; p >= 0; p--) if (Drums.role(Drums.on(v.track(), p)) == want[i]) pads[i] = p;
         }
     }
 
@@ -794,7 +719,7 @@ final class NotesBeatSheet extends Screen {
         for (int i = 0; i < 3; i++) {
             float x = l + i * (w + 8), glow = Math.max(0, 1 - (now - hit[i]) / 260f);
             u.round(x, t, x + w, t + 88, 16, Look.mix(u.k.high, u.k.track(v.track), glow * 0.7f));
-            u.icon(Drums.PICTURES[NotesScreen.soundOf(v.track(), pads[i])], x + w / 2, t + 36, 26, u.k.on);
+            u.icon(Drums.picture(Drums.on(v.track(), pads[i])), x + w / 2, t + 36, 26, u.k.on);
             u.text(NAMES[i], x + w / 2, t + 68, Ui.SMALL, u.k.soft, Ui.CENTRE);
             u.dragArea(1, i, 0, x, t, x + w, t + 88);
         }

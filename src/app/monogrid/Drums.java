@@ -101,11 +101,36 @@ final class Drums {
     private Drums() {}
 
     /** Finished mono sound, or null if it is not rendered yet. Safe on the audio thread. */
-    static float[] get(int sound) { return sound >= 0 && sound < NAMES.length ? READY.get(sound) : null; }
+    static float[] get(int sound) {
+        return builtIn(sound) ? READY.get(sound) : Samples.pad(sound);
+    }
+
+    private static boolean builtIn(int sound) { return sound >= 0 && sound < NAMES.length; }
+
+    /** Full name, with the kit. */
+    static String name(int sound) {
+        if (builtIn(sound)) return NAMES[sound];
+        Samples.Info i = Samples.info(sound);
+        return i != null ? i.name : Samples.is(sound) ? "Missing recording" : "Sound";
+    }
+
+    /** Name without its kit: "Open hat". */
+    static String label(int sound) {
+        String n = name(sound);
+        if (builtIn(sound) && sound < KIT_SOUNDS) n = sound / 8 == BREAKS / 8 ? "Slice " + (sound % 8 + 1) : n.substring(KITS[sound / 8].length() + 1);
+        return n.isEmpty() ? n : Character.toUpperCase(n.charAt(0)) + n.substring(1);
+    }
+
+    /** Sound number of a pad. */
+    static int on(Project.Track t, int pad) { return Math.round(t.p[Params.pad(pad, Params.P_SOUND)]); }
+
+    /** Picture for {@link Icons}. */
+    static String picture(int sound) { return builtIn(sound) ? PICTURES[sound] : "wave"; }
 
     /** Renders a sound if it is missing. Not on the audio thread. */
     static void need(int sound) {
-        if (sound < 0 || sound >= NAMES.length || READY.get(sound) != null) return;
+        if (Samples.is(sound)) { Samples.need(sound, false); return; }
+        if (!builtIn(sound) || READY.get(sound) != null) return;
         if (sound / 8 == BREAKS / 8) {
             float[][] s = slices();
             for (int i = 0; i < 8; i++) READY.compareAndSet(BREAKS + i, null, s[i]);
@@ -130,7 +155,11 @@ final class Drums {
         t.patch = KITS[kit];
     }
 
-    static int role(int sound) { return sound >= 0 && sound < ROLE.length ? ROLE[sound] : PERC; }
+    static int role(int sound) {
+        if (builtIn(sound)) return ROLE[sound];
+        Samples.Info i = Samples.info(sound);
+        return i != null ? i.role : PERC;
+    }
 
     /** MIDI note a tonal sound is tuned to, or -1. Lets melodies on pads stay in key. */
     static int note(int sound) {

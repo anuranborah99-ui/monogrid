@@ -385,7 +385,6 @@ final class Maker {
         boolean answer = q.nextInt(3) > 0;
         List<Project.Note> out = new ArrayList<>();
         Project.Note held = null;
-        int heldFrom = 0;
         Project.Chord heldChord = null;
         for (int s = 0; s < steps; s++) {
             boolean lastBar = steps >= 64 && s >= steps - 16;

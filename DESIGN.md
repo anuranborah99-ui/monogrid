@@ -1,6 +1,6 @@
-# Monogrid 3: how it fits together
+# Monogrid 4: how it fits together
 
-A groovebox, synth and small studio for one phone (Galaxy S25, 360 x 780 dp). All sound is calculated: no samples, no libraries, no network.
+A groovebox, synth and small studio for any Android screen. All sound is calculated or recorded by its owner: no samples included, no libraries, no network.
 Somebody with no music knowledge must get great music out of it; a professional must not hit a ceiling. Calm Google-app look, never cartoonish.
 
 ## Rules for all code
@@ -85,3 +85,14 @@ Three places: Song, Track, Mix. `TrackScreen` joins small versions of NotesScree
 ## 3.2: no Ideas sheet, everything explained
 `IdeasSheet` is gone. Its actions stand where they belong: the clip panel in Song, a row on the Track page (`SongScreen.ideas`), dice in the sound header, Export in the timeline tools. `NextStep` is the suggestion beside Add track. `SongScreen.append` puts a whole scene at the end of the timeline.
 `Tour` is an overlay drawn over the page: pages mark places with `Ui.spot(name, box)` while they draw, `Tour.steps()` has the texts per page, built from the open song. The lit place stays usable; when the page changes, the tour follows. Pref `toured`. Words: track, clip, scene, block (a clip placed on the timeline), section. Never "part" for a clip.
+
+## 4.0: recordings, connections, every screen
+**Recordings.** `Samples` holds recordings in memory for the engine, `Library` keeps them as files in `samples/`, `Tape` records the app itself (faster than real time, or live), `Mic` records outside sound, `RecordSheets` has the pages. A recording has a number of its own; drum pads and synth oscillators refer to that number. `Session.prepare` loads what a song needs before the engine plays it.
+
+**Connections.** `MidiLink` owns every device in both directions: notes, learned knobs, channels, clock. `MidiParser` turns bytes into messages, one parser per device. `MidiClock` turns incoming ticks into a tempo and a small correction (`Engine.follow`). `MidiDoor` is the MIDI device other apps see. The audio thread books outgoing events in `Engine.Outbox` with their exact frame; a sender thread adds the time at which that frame is heard and passes them on.
+
+**Files.** `AudioFile` reads and writes sound through the phone's own codecs, `MidiFile` reads MIDI, `SongFile` reads and writes `.monogrid`, a zip with the song and its recordings. `Imports` receives files from the picker and from other apps. Everything from outside is untrusted: sizes, counts, numbers and names are limited before use.
+
+**Background.** `Background` is a media playback service. It runs only while something plays or a MIDI connection needs it, and only when switched on.
+
+**Screen sizes.** A page asks how much room it has, never which device it is on. Check new pages with `SizesTest` (text that collides or is cut, touch boxes that are too small) and `DeepTest` (every sheet, large text).

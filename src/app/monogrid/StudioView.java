@@ -5,6 +5,7 @@ import android.graphics.Canvas;
 import android.graphics.Insets;
 import android.os.Build;
 import android.os.SystemClock;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowInsets;
@@ -28,7 +29,13 @@ final class StudioView extends View implements Session.Listener {
         void ask(String title, String start, Answer a);
         /** Runs the action once the app may use the microphone. */
         void withMicrophone(Runnable then);
+        /** Lets the person choose a file: PICK_SOUND and so on. */
+        void pick(int what);
+        /** Asks to show a notification while the app sounds in the background. */
+        void allowNotice();
     }
+
+    static final int PICK_SOUND = 1, PICK_SONG = 2;
 
     interface Answer { void text(String s); }
 
@@ -45,6 +52,10 @@ final class StudioView extends View implements Session.Listener {
     final Look look = new Look();
     final Ui u = new Ui(look);
     final Random random = new Random();
+    /** Other devices, or null in tests. */
+    MidiLink midi;
+    /** The app is out of sight. */
+    volatile boolean away;
     final Recorder recorder = new Recorder(this);
     /** Selected track and scene, shared by all pages. */
     int track, scene;
@@ -55,6 +66,7 @@ final class StudioView extends View implements Session.Listener {
     Screen full;
 
     private float dp = 1, width, height, insetL, insetT, insetR, insetB;
+    private final int[] inset = new int[4];
     private double tick = -1;
     private boolean drawing;
     private String said, saidAction;
@@ -68,7 +80,6 @@ final class StudioView extends View implements Session.Listener {
         s = session;
         host = h;
         s.listener = this;
-        dp = getResources().getDisplayMetrics().density;
         pages[SONG] = new SongScreen();
         pages[NOTES] = new NotesScreen();
         pages[PLAY] = new PlayScreen();
@@ -79,6 +90,9 @@ final class StudioView extends View implements Session.Listener {
         for (int i = 0; i < Project.SCENES; i++) if (Session.filled(s.project, i) > Session.filled(s.project, scene)) scene = i;
         colours();
         setFocusable(true);
+        setFocusableInTouchMode(true);
+        setDefaultFocusHighlightEnabled(false);
+        requestFocus();
         post(new Runnable() { @Override public void run() { Learn.welcome(StudioView.this); } });
     }
 
@@ -94,7 +108,10 @@ final class StudioView extends View implements Session.Listener {
     /** Song position being heard, in ticks, or -1. The same for a whole frame. */
     double tick() { return drawing ? tick : s.engine.tickAt(host.heardFrame()); }
 
-    boolean wide() { return width > height; }
+    boolean wide() { return width > height * 1.1f; }
+
+    /** Upright but short, as in a split screen: the frame shrinks to two rows and pages leave out what has a page of its own. */
+    boolean low() { return !wide() && height - insetT - insetB < 470; }
 
     boolean playing() { return s.engine.isPlaying(); }
 
@@ -112,6 +129,7 @@ final class StudioView extends View implements Session.Listener {
     }
 
     void go(int page) {
+        if (page != SONG && s.project.tracks.length == 0) { say("Add a track first"); return; }
         if (page == tab) return;
         pages[tab].hidden();
         grow = null;
@@ -158,6 +176,8 @@ final class StudioView extends View implements Session.Listener {
 
     @Override public void changed() { check(); invalidate(); }
 
+    @Override public void shared(boolean fine) { if (fine) host.share(); else say("The file could not be written. Is the phone full?"); }
+
     // ---- playing ----
 
     /** Finger on a key or pad: heard at once, and recorded when recording is on. key: MIDI note or pad number. */
@@ -165,6 +185,13 @@ final class StudioView extends View implements Session.Listener {
         s.engine.press(t, key, vel, y);
         host.wake();
         recorder.down(t, key, vel);
+        invalidate();
+    }
+
+    /** A note another device played, which sounds already: it is only recorded and shown. Velocity 0 is its end. */
+    void heard(int t, int key, float vel) {
+        if (t >= project().tracks.length) return;
+        if (vel > 0) recorder.down(t, key, vel); else recorder.up(t, key);
         invalidate();
     }
 
@@ -180,7 +207,16 @@ final class StudioView extends View implements Session.Listener {
         postDelayed(new Runnable() { @Override public void run() { s.engine.lift(t, key); } }, 220);
     }
 
+    /** Tempo to show: that of another device while it leads. */
+    private String bpm() {
+        double f = midi == null ? 0 : midi.following();
+        return "" + (f > 0 ? Math.round(f) : project().bpm);
+    }
+
+    private String bpmLabel() { return midi != null && midi.following() > 0 ? "follows" : "tempo"; }
+
     void setPlaying(boolean on) {
+        if (on && s.engine.song && project().songBars() == 0) s.engine.song = false; // the timeline was emptied
         if (on && !s.engine.song) { // nothing chosen yet: play the selected scene
             boolean any = false;
             for (int t = 0; t < project().tracks.length; t++) any |= s.engine.sceneOf(t) >= 0 || s.engine.queuedOf(t) >= 0;
@@ -189,6 +225,16 @@ final class StudioView extends View implements Session.Listener {
         host.setPlaying(on);
         invalidate();
     }
+
+    /** Called when the app goes out of sight. */
+    void leave() {
+        away = true;
+        Hands h = ((PlayScreen) pages[PLAY]).hands;
+        if (h != null) h.release();
+    }
+
+    /** Is the app in sight, so that it may listen and play on its own? Any thread. */
+    boolean seen() { return !away && getWindowVisibility() == VISIBLE; }
 
     void setRecording(boolean on) {
         recorder.on = on;
@@ -360,27 +406,65 @@ final class StudioView extends View implements Session.Listener {
 
     // ---- drawing ----
 
-    @Override protected void onSizeChanged(int w, int h, int ow, int oh) { dp = getResources().getDisplayMetrics().density; width = w / dp; height = h / dp; }
+    /** Pixels per unit the pages are drawn in. */
+    float scale() { return dp; }
+
+    /** Names and factors of the size setting. */
+    static final String[] SIZES = {"Small", "Automatic", "Large", "Largest"};
+    private static final float[] SIZE = {0.87f, 1, 1.15f, 1.32f};
+
+    /**
+     * How much larger than a dp one unit is. Big windows are looked at from further away, so everything grows with the shorter side.
+     * The phone's own font size and the size setting come on top, as far as the pages still fit. w, h: the window in dp.
+     */
+    static float zoom(float w, float h, float font, int size) {
+        float side = Math.min(w, h), k = 1 + Math.max(0, Math.min(900, side - 360)) * 0.0006f;
+        k *= Math.max(0.85f, Math.min(1.5f, font)) * SIZE[Project.range(size, 0, SIZE.length - 1)];
+        float most = h >= w ? w / 312 : Math.min(h / 312, w / 560); // the least room a page needs
+        return Math.max(0.86f, Math.min(k, most));
+    }
+
+    /** Works out the size of a unit again, after the window or a setting changed. */
+    void fit() {
+        float d = getResources().getDisplayMetrics().density;
+        if (getWidth() == 0 || getHeight() == 0) { dp = d; return; }
+        dp = d * zoom(getWidth() / d, getHeight() / d, getResources().getConfiguration().fontScale, s.prefs.getInt("size", 1));
+        width = getWidth() / dp; height = getHeight() / dp;
+        insetL = inset[0] / dp; insetT = inset[1] / dp; insetR = inset[2] / dp; insetB = inset[3] / dp;
+        stripTrack = -1;
+        invalidate();
+    }
+
+    /** Takes all fingers off, so that no note hangs when the window changes under them. */
+    private void letGo() {
+        removeCallbacks(holdCheck);
+        for (int i = 0; i < fingers.length; i++) if (fingers[i] != null) up(i, fingers[i], true);
+        pinching = false;
+        roll = null;
+    }
+
+    @Override protected void onSizeChanged(int w, int h, int ow, int oh) { letGo(); grow = null; fit(); }
 
     @Override public WindowInsets onApplyWindowInsets(WindowInsets in) {
         if (Build.VERSION.SDK_INT >= 30) {
             Insets i = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-            insetL = i.left / dp; insetT = i.top / dp; insetR = i.right / dp; insetB = i.bottom / dp;
+            inset[0] = i.left; inset[1] = i.top; inset[2] = i.right; inset[3] = i.bottom;
         } else {
-            insetL = in.getSystemWindowInsetLeft() / dp; insetT = in.getSystemWindowInsetTop() / dp;
-            insetR = in.getSystemWindowInsetRight() / dp; insetB = in.getSystemWindowInsetBottom() / dp;
+            inset[0] = in.getSystemWindowInsetLeft(); inset[1] = in.getSystemWindowInsetTop();
+            inset[2] = in.getSystemWindowInsetRight(); inset[3] = in.getSystemWindowInsetBottom();
         }
-        invalidate();
+        fit();
         return in;
     }
 
-    @Override protected void onConfigurationChanged(android.content.res.Configuration c) { super.onConfigurationChanged(c); colours(); invalidate(); }
+    @Override protected void onConfigurationChanged(android.content.res.Configuration c) { super.onConfigurationChanged(c); colours(); fit(); }
 
     private static final int S_PLAY = 1, S_RECORD = 2, S_TEMPO = 3, S_TAB = 5, S_TITLE = 6, S_UNDO = 7, S_REDO = 8, S_MORE = 9, S_MODE = 10,
-            S_CLOSE = 11, S_SCRIM = 12, S_HELP = 13, S_SAID = 14, S_GRIP = 15, S_NOTHING = 16, S_GUIDE = 17, S_TRACK = 18, S_ADD = 19, S_BACK = 20;
+            S_CLOSE = 11, S_SCRIM = 12, S_HELP = 13, S_SAID = 14, S_GRIP = 15, S_NOTHING = 16, S_GUIDE = 17, S_TRACK = 18, S_ADD = 19, S_BACK = 20, S_TAPE = 21;
 
     @Override protected void onDraw(Canvas canvas) {
         check();
+        if (s.project.tracks.length == 0 && tab != SONG) { closeSheets(); go(SONG); }
         colours();
         long now = SystemClock.uptimeMillis();
         glide(now);
@@ -395,6 +479,7 @@ final class StudioView extends View implements Session.Listener {
             full.draw(u, insetL, insetT, width - insetR, height - insetB);
         } else if (wide()) drawWide(); else drawTall();
         if (tour != null && full == null && sheets.isEmpty()) { u.owner(tour); tour.draw(u, insetL, insetT, width - insetR, height - insetB); }
+        while (topSheet() != null && topSheet().stale()) closeSheet();
         drawSheets(now);
         drawSaid(now);
         canvas.restore();
@@ -408,10 +493,20 @@ final class StudioView extends View implements Session.Listener {
     }
 
     private void drawTall() {
-        float l = insetL, r = width - insetR, b = height - insetB, nav = b - 60, bar = nav - 52;
+        float l = insetL, r = width - insetR, b = height - insetB, nav = b - 60, bar = nav - 52, t = insetT + 50;
+        boolean one = tab == TRACK || part(tab);
+        if (low()) {
+            bar = b - 52;
+            if (one && !saying()) { strip(l, insetT + 2, r - 44); u.iconButton(S_MORE, 0, r - 24, insetT + 25, "more", false, true); u.spot("more", r - 44, insetT + 5, r - 4, insetT + 45); } else top(l, insetT, r);
+            page(l, t, r, bar);
+            u.owner(shell);
+            u.fill.setColor(look.container);
+            u.c.drawRect(0, bar, width, height, u.fill);
+            lowBar(l + 10, bar, r - 8);
+            return;
+        }
         top(l, insetT, r);
-        float t = insetT + 50;
-        if (tab == TRACK || part(tab)) { strip(l, t, r); t += 46; }
+        if (one) { strip(l, t, r); t += 46; }
         page(l, t, r, bar);
         u.owner(shell);
         u.fill.setColor(look.container);
@@ -420,6 +515,35 @@ final class StudioView extends View implements Session.Listener {
         float w = (r - l) / TABS.length;
         for (int i = 0; i < TABS.length; i++) tabItem(i, l + w * (i + 0.5f), nav, w);
     }
+
+    /** Transport and navigation in one row, for short windows. */
+    private void lowBar(float l, float t, float r) {
+        float cy = t + 26, x = l + 52;
+        boolean on = playing();
+        u.round(l, cy - 19, l + 48, cy + 19, on ? 12 : 19, look.primary);
+        u.icon(on ? "stop" : "play", l + 24, cy, 21, look.onPrimary);
+        u.hit(S_PLAY, 0, 0, l - 4, t, l + 50, t + 52);
+        if (recorder.on) u.round(x, cy - 18, x + 36, cy + 18, 18, look.error);
+        u.dot(x + 18, cy, 6.5f, recorder.on ? look.onError : look.error);
+        u.hit(S_RECORD, 0, 0, x - 2, t, x + 38, t + 52);
+        u.iconButton(S_GUIDE, 0, r - 16, cy, "help", tour != null, true);
+        u.text(bpm(), r - 54, cy - 7, Ui.HEAD, look.on, Ui.CENTRE);
+        u.text(bpmLabel(), r - 54, cy + 11, Ui.TINY, look.faint, Ui.CENTRE);
+        u.hit(S_TEMPO, 0, 0, r - 74, t, r - 36, t + 52);
+        u.spot("bar", l - 4, t + 2, r, t + 50);
+        x += 38;
+        float w = (r - 76 - x) / TABS.length;
+        for (int i = 0; i < TABS.length; i++) {
+            float cx = x + w * (i + 0.5f);
+            boolean here = TAB_PAGE[i] == tab || i == 1 && part(tab);
+            if (here) u.round(cx - 21, cy - 21, cx + 21, cy + 21, 14, look.second);
+            u.icon(TAB_ICONS[i], cx, cy - 6, 19, here ? look.onSecond : look.soft);
+            u.text(TABS[i], cx, cy + 12, Ui.TINY, here ? look.on : look.soft, Ui.CENTRE);
+            u.hit(S_TAB, i, 0, cx - w / 2, t, cx + w / 2, t + 52);
+        }
+    }
+
+    private boolean saying() { return tape != null || said != null && u.now - saidAt <= 4500 && sheets.isEmpty(); }
 
     private void tabItem(int i, float cx, float t, float w) {
         boolean on = TAB_PAGE[i] == tab || i == 1 && part(tab);
@@ -435,9 +559,9 @@ final class StudioView extends View implements Session.Listener {
         u.owner(shell);
         u.fill.setColor(look.container);
         u.c.drawRect(0, 0, rail, height, u.fill);
-        float h = (b - insetT) / TABS.length;
-        for (int i = 0; i < TABS.length; i++) tabItem(i, l + 32, insetT + h * i + (h - 52) / 2, 64);
-        float mid = Math.max(rail + 200, r - 430);
+        float h = Math.min(100, (b - insetT) / TABS.length), y = (insetT + b - h * TABS.length) / 2;
+        for (int i = 0; i < TABS.length; i++) tabItem(i, l + 32, y + h * i + (h - 52) / 2, 64);
+        float mid = r - Math.max(268, Math.min(430, (r - rail) * 0.5f));
         top(rail, insetT, mid);
         transport(mid + 4, insetT, r - 12);
         if (tab == TRACK || part(tab)) { column(rail, insetT + 52, b); rail += 56; }
@@ -513,12 +637,14 @@ final class StudioView extends View implements Session.Listener {
 
     private void top(float l, float t, float r) {
         u.owner(shell);
-        float cy = t + 25, x = r - 24;
-        if (said != null && u.now - saidAt <= 4500 && sheets.isEmpty()) { message(l + 8, t + 3, r - 8, t + 47); return; }
+        float cy = t + 25, x = r - 24, gap = r - l < 260 ? 36 : 42;
+        if (tape != null) { taping(l + 8, t + 3, r - 8, t + 47); return; }
+        if (saying()) { message(l + 8, t + 3, r - 8, t + 47); return; }
         u.iconButton(S_MORE, 0, x, cy, "more", false, true);
-        u.iconButton(S_REDO, 0, x - 42, cy, "redo", false, s.canRedo());
-        u.iconButton(S_UNDO, 0, x - 84, cy, "undo", false, s.canUndo());
-        float room = x - 84 - 24 - l - 16 - 22;
+        u.spot("more", x - 20, cy - 20, x + 20, cy + 20);
+        u.iconButton(S_REDO, 0, x - gap, cy, "redo", false, s.canRedo());
+        u.iconButton(S_UNDO, 0, x - gap * 2, cy, "undo", false, s.canUndo());
+        float room = x - gap * 2 - 20 - l - 16 - 22;
         String title = project().title;
         if (u.hot(S_TITLE, 0, 0)) u.round(l + 6, cy - 19, l + 16 + Math.min(room, u.width(title, Ui.HEAD)) + 28, cy + 19, 12, look.high);
         u.text(title, l + 16, cy, Ui.HEAD, look.on, Ui.LEFT, room);
@@ -533,28 +659,29 @@ final class StudioView extends View implements Session.Listener {
         u.round(l, cy - 20, l + 60, cy + 20, on ? 12 : 20, u.hot(S_PLAY, 0, 0) ? Look.mix(look.primary, look.onPrimary, 0.12f) : look.primary);
         u.icon(on ? "stop" : "play", l + 30, cy, 22, look.onPrimary);
         u.hit(S_PLAY, 0, 0, l - 4, t, l + 64, t + 52);
-        float x = l + 86;
+        boolean tight = r - l < 300; // cover screens: every bit of room goes to the name
+        float x = l + (tight ? 80 : 86);
         if (recorder.on) u.round(x - 19, cy - 19, x + 19, cy + 19, 19, look.error);
         u.dot(x, cy, 6.5f, recorder.on ? look.onError : look.error);
         u.hit(S_RECORD, 0, 0, x - 22, t, x + 22, t + 52);
-        x += 30;
+        x += tight ? 24 : 30;
         boolean song = s.engine.song;
         String where = "1.1";
         if (tick >= 0) where = (int) (tick / Project.BAR) + 1 + "." + ((int) (tick / 96) % 4 + 1);
         else if (song) where = s.engine.startBar + 1 + ".1";
-        float room = r - 44 - 66 - x - 14;
+        float room = r - (tight ? 38 : 44) - (tight ? 40 : 66) - x - (tight ? 4 : 14);
         String name = heardName();
         if (u.hot(S_MODE, 0, 0)) u.round(x - 8, cy - 21, x + room + 12, cy + 21, 10, look.highest);
         u.text(name, x, cy - 8, Ui.LABEL, look.on, Ui.LEFT, room - 14);
         u.icon("down", x + Math.min(room - 14, u.width(name, Ui.LABEL)) + 9, cy - 7, 13, look.soft);
         String line = (song ? "Song, bar " : "Scene, bar ") + where;
-        u.text(u.width(line, Ui.TINY) > room + 8 ? "Bar " + where : line, x, cy + 11, Ui.TINY, look.faint, Ui.LEFT, room + 8);
+        u.text(u.width(line, Ui.TINY) > room ? u.width("Bar " + where, Ui.TINY) > room ? where : "Bar " + where : line, x, cy + 11, Ui.TINY, look.faint, Ui.LEFT, room);
         u.hit(S_MODE, 0, 0, x - 8, t, x + room + 12, t + 52);
         u.iconButton(S_GUIDE, 0, r - 18, cy, "help", tour != null, true);
         u.spot("bar", l - 4, t + 2, r, t + 50);
-        x = r - 44;
-        u.text("" + project().bpm, x - 10, cy - 7, Ui.HEAD, look.on, Ui.RIGHT);
-        u.text("tempo", x - 10, cy + 11, Ui.TINY, look.faint, Ui.RIGHT);
+        x = r - (tight ? 34 : 44);
+        u.text(bpm(), x - 10, cy - 7, Ui.HEAD, look.on, Ui.RIGHT);
+        u.text(bpmLabel(), x - 10, cy + 11, Ui.TINY, look.faint, Ui.RIGHT);
         u.hit(S_TEMPO, 0, 0, x - 56, t, x + 2, t + 52);
     }
 
@@ -585,6 +712,64 @@ final class StudioView extends View implements Session.Listener {
         });
     }
 
+    // ---- recording what plays ----
+
+    /** Runs while sound is being caught, or null. */
+    private Tape tape;
+    private int tapePad;
+
+    /** Catches a track, or everything for -1, until the button at the top is pressed. */
+    void startTape(int track, int pad) {
+        if (tape != null) stopTape();
+        tapePad = pad;
+        tape = new Tape(track, Samples.MOST * Samples.SR);
+        s.engine.tape = tape;
+        host.wake();
+        invalidate();
+    }
+
+    boolean taping() { return tape != null; }
+
+    void stopTape() {
+        final Tape t = tape;
+        if (t == null) return;
+        s.engine.tape = tape = null;
+        final String name = t.track < 0 || t.track >= project().tracks.length ? "Everything" : project().tracks[t.track].name;
+        final int pad = tapePad;
+        s.work.execute(new Runnable() {
+            @Override public void run() {
+                Samples.Take q = null;
+                int n = 0;
+                try {
+                    q = t.take(Library.name(name + " live"));
+                    if (q != null) { double at = Samples.pitch(q); if (at == at) q.root = at; n = s.library.add(q); }
+                } catch (java.io.IOException | RuntimeException | OutOfMemoryError e) { android.util.Log.e("Monogrid", "tape", e); }
+                final Samples.Take done = q;
+                final int id = n;
+                s.main.post(new Runnable() { @Override public void run() { if (id == 0) say(done == null ? "Nothing was heard" : "The recording could not be kept"); else StudioView.this.open(new TrimSheet(id, done, pad)); } });
+            }
+        });
+        invalidate();
+    }
+
+    /** The bar at the top while sound is being caught. */
+    private void taping(float l, float t, float r, float b) {
+        u.owner(shell);
+        float cy = (t + b) / 2;
+        int sec = tape.length / Samples.SR;
+        u.round(l, t, r, b, 12, look.error);
+        float q = level(tape.level);
+        tape.level *= 0.86f;
+        u.dot(l + 20, cy, 5 + 5 * q, look.onError);
+        String name = tape.track < 0 || tape.track >= project().tracks.length ? "everything" : project().tracks[tape.track].name;
+        u.text("Recording " + name, l + 38, cy - 8, Ui.LABEL, look.onError, Ui.LEFT, r - l - 130);
+        u.text(sec == 0 && tape.level < 0.001f ? "Play something" : String.format(java.util.Locale.US, "%d:%02d of 1:00", sec / 60, sec % 60), l + 38, cy + 10, Ui.TINY, look.onError, Ui.LEFT);
+        u.text("Stop", r - 16, cy, Ui.LABEL, look.onError, Ui.RIGHT);
+        u.hit(S_TAPE, 0, 0, l, t, r, b);
+        postInvalidateOnAnimation();
+        if (tape.full()) stopTape();
+    }
+
     // ---- the tour ----
 
     /** Explains the page that is open, or null. Waits while a sheet is open. */
@@ -613,7 +798,7 @@ final class StudioView extends View implements Session.Listener {
         u.c.drawRect(0, 0, width, height, u.fill);
         u.hit(S_SCRIM, 0, 0, 0, 0, width, height);
         float w = Math.min(width - insetL - insetR, 600), l = (insetL + width - insetR - w) / 2, r = l + w;
-        float full = top.height(w) + 58 + insetB, h = Math.min(full, height - insetT - (wide() ? 4 : 28));
+        float full = top.height(w) + 58 + insetB, h = Math.min(full, height - insetT - (height < 480 ? 4 : 28));
         sheetY = height - h * e + sheetDrop;
         u.sheet(l, sheetY, r, height + 40, 28, look.low);
         u.hit(S_NOTHING, 0, 0, l, sheetY, r, height);
@@ -638,6 +823,7 @@ final class StudioView extends View implements Session.Listener {
         if (now - saidAt > 4500) { said = null; return; }
         if (full == null && sheets.isEmpty()) return; // shown in the top bar, where it covers nothing
         float l = insetL + 16, r = width - insetR - 16, b = height - insetB - (full != null || wide() || !sheets.isEmpty() ? 16 : 124);
+        if (full != null) { r -= 48; b = insetT + 60; } // beside the close button, clear of the bar below
         if (r - l > 420) l = r - 420;
         if (full == null && sheetY > insetT + 58) b = insetT + 52; // above the sheet, where it covers no buttons
         message(l, b - 48, r, b);
@@ -670,6 +856,7 @@ final class StudioView extends View implements Session.Listener {
                 case S_TRACK: if (a == track) StudioView.this.open(new TrackSheet(a)); else select(a, -1); break;
                 case S_ADD: ((SongScreen) pages[SONG]).addTrack(); break;
                 case S_BACK: go(TRACK); break;
+                case S_TAPE: stopTape(); break;
                 case S_TAB: go(TAB_PAGE[a]); break;
                 case S_TITLE: StudioView.this.open(new SongsSheet()); break;
                 case S_UNDO: s.undo(); break;
@@ -677,7 +864,7 @@ final class StudioView extends View implements Session.Listener {
                 case S_MORE: StudioView.this.open(new MoreSheet()); break;
                 case S_MODE: chooseHeard(); break;
                 case S_CLOSE: case S_SCRIM: closeSheet(); break;
-                case S_HELP: StudioView.this.open(new HelpSheet(topSheet().help())); break;
+                case S_HELP: if (topSheet() != null && topSheet().help() != null) StudioView.this.open(new HelpSheet(topSheet().help())); break;
                 case S_SAID: { Runnable d = saidDo; said = null; if (d != null) d.run(); break; }
                 default:
             }
@@ -721,6 +908,8 @@ final class StudioView extends View implements Session.Listener {
         long at, last;
     }
 
+    /** The system took the touch away: whatever it held must not stay. */
+    boolean cancelled;
     private final Finger[] fingers = new Finger[12];
     private boolean rolling;
     private Ui.Scroll roll;
@@ -752,7 +941,45 @@ final class StudioView extends View implements Session.Listener {
             }
             pinch();
         } else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_POINTER_UP) { if (id < fingers.length && fingers[id] != null) up(id, fingers[id], false); }
-        else if (act == MotionEvent.ACTION_CANCEL) for (int k = 0; k < fingers.length; k++) if (fingers[k] != null) up(k, fingers[k], true);
+        else if (act == MotionEvent.ACTION_CANCEL) {
+            cancelled = true;
+            for (int k = 0; k < fingers.length; k++) if (fingers[k] != null) up(k, fingers[k], true);
+            cancelled = false;
+        }
+        invalidate();
+        return true;
+    }
+
+    // ---- mouse and keyboard, for tablets, desks and folded-out phones on a stand ----
+
+    @Override public boolean onGenericMotionEvent(MotionEvent e) {
+        if (e.getActionMasked() != MotionEvent.ACTION_SCROLL) return super.onGenericMotionEvent(e);
+        float x = e.getX() / dp, y = e.getY() / dp, up = e.getAxisValue(MotionEvent.AXIS_VSCROLL), side = e.getAxisValue(MotionEvent.AXIS_HSCROLL);
+        boolean shift = (e.getMetaState() & KeyEvent.META_SHIFT_ON) != 0, zoom = (e.getMetaState() & KeyEvent.META_CTRL_ON) != 0;
+        for (int i = u.hits.size() - 1; i >= 0; i--) {
+            Ui.Hit h = u.hits.get(i);
+            if (x < h.l || x >= h.r || y < h.t || y >= h.bottom) continue;
+            if (h.scroll == null) { if (h.screen == shell && (h.id == S_NOTHING || h.id == S_SCRIM)) return true; continue; }
+            if (zoom) { if (h.zoom < 0) continue; h.screen.zoom(h.zoom, up > 0 ? 1.15f : 0.87f, 1, x, y); }
+            else {
+                boolean flat = shift || h.scroll.maxY <= 0; // a row that only moves sideways follows the plain wheel
+                h.scroll.to(h.scroll.x - (flat ? up : 0) * 56 + side * 56, h.scroll.y - (flat ? 0 : up) * 56);
+            }
+            invalidate();
+            return true;
+        }
+        return true;
+    }
+
+    @Override public boolean onKeyDown(int code, KeyEvent e) {
+        boolean ctrl = e.isCtrlPressed();
+        if (e.getRepeatCount() > 0) return super.onKeyDown(code, e);
+        if (code == KeyEvent.KEYCODE_SPACE || code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) { setPlaying(!playing()); if (!playing()) recorder.on = false; }
+        else if (code == KeyEvent.KEYCODE_ESCAPE) { if (!back()) return super.onKeyDown(code, e); }
+        else if (ctrl && code == KeyEvent.KEYCODE_Z) { if (e.isShiftPressed()) s.redo(); else s.undo(); }
+        else if (ctrl && code == KeyEvent.KEYCODE_Y) s.redo();
+        else if (!ctrl && code >= KeyEvent.KEYCODE_1 && code <= KeyEvent.KEYCODE_3 && sheets.isEmpty() && full == null) go(TAB_PAGE[code - KeyEvent.KEYCODE_1]);
+        else return super.onKeyDown(code, e);
         invalidate();
         return true;
     }

@@ -17,9 +17,9 @@ import java.util.Map;
 final class Ui {
     // ---- type: size, weight ----
 
-    /** Screen titles 22, section titles 16 and 14, body 14 and 12, labels 14, 12 and 11. */
+    /** Screen titles 22, section titles 17 and 15, body 14.5 and 13, labels 14.5, 13 and 12. Nothing is smaller than 12. */
     static final int TITLE = 0, HEAD = 1, SUBHEAD = 2, BODY = 3, NOTE = 4, LABEL = 5, SMALL = 6, TINY = 7, NUMBER = 8;
-    private static final float[] SIZE = {22, 16, 14, 14, 12, 14, 12, 11, 20};
+    private static final float[] SIZE = {22, 17, 15, 14.5f, 13, 14.5f, 13, 12, 20};
     private static final int[] WEIGHT = {0, 1, 1, 0, 0, 1, 1, 1, 0};
     static final int LEFT = 0, CENTRE = 1, RIGHT = 2;
     /** Button looks. At most one FILLED per screen. */
@@ -189,6 +189,13 @@ final class Ui {
 
     /** One line that is shortened with an ellipsis when it does not fit. */
     void text(String s, float x, float y, int style, int color, int align, float room) {
+        float full = width(s, style);
+        if (full > room && full * 0.88f <= room) { // a little too long: narrower letters keep the word whole
+            text.setTextScaleX(room / full);
+            text(s, x, y, style, color, align);
+            text.setTextScaleX(1);
+            return;
+        }
         if (width(s, style) > room) {
             int n = s.length();
             while (n > 1 && width(s.substring(0, n) + "\u2026", style) > room) n--;

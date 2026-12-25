@@ -41,29 +41,53 @@ final class ChoiceSheet extends Screen {
 final class ControlSheet extends Screen {
     private final int track, param;
 
+    private static final int KNOB = 6;
+
+    /** Is there a device with knobs? */
+    private boolean knobs() { return v.midi != null && v.midi.connected(); }
+
+    private int number() { return track < 0 ? MidiLink.MASTER + param : param; }
+
+    @Override void hidden() { if (v.midi != null) v.midi.learn(null); }
+
     ControlSheet(int track, int param) { this.track = track; this.param = param; }
 
     @Override String title() { return v.name(track, param); }
+
+    @Override boolean stale() { return track >= v.project().tracks.length; }
 
     private boolean modulated() { return track >= 0 && param < Params.PATCH_END && (param < Params.MACRO || param >= Params.FX) && !Params.stepped(param); }
 
     private int wires() { int n = 0; if (modulated()) for (Project.Mod m : v.project().tracks[track].mods) if (m.target == param) n++; return n; }
 
     @Override float height(float width) {
-        return 24 + v.u.wrap(Help.control(track, param), width - 40, Ui.BODY).size() * 20 + 60 + 56 + (modulated() ? 40 + wires() * 52 : 0);
+        return 24 + v.u.wrap(Help.control(track, param), width - 40, Ui.BODY).size() * 20 + 60 + 56 + (split(width) ? 40 : 0) + (modulated() ? 40 + wires() * 52 : 0);
+    }
+
+    private String knob() { int n = v.midi.knob(number()); return v.midi.learning() ? "Move a knob now" : n >= 0 ? "Knob " + n : "Use a knob"; }
+
+    private boolean automatic() { return track >= 0 && !Params.stepped(param) && v.project().tracks[track].clips[v.scene] != null; }
+
+    private String automate() { return v.project().tracks[track].clips[v.scene].lane(param) != null ? "Automated here" : "Automate"; }
+
+    /** Do the chips need two rows? */
+    private boolean split(float width) {
+        return knobs() && automatic() && v.u.chipWidth("Reset", "undo") + v.u.chipWidth(knob(), "link") + v.u.chipWidth(automate(), "wave") + 16 > width - 40;
     }
 
     @Override void draw(Ui u, float l, float t, float r, float b) {
+        boolean split = split(r - l);
         l += 20;
         r -= 20;
         t = u.paragraph(Help.control(track, param), l, t, r - l, Ui.BODY, u.k.soft) + 12;
         v.slider(track, param, l, t, r);
         t += 56;
         float x = u.chip(1, 0, l, t, "Reset", "undo", false);
-        if (track >= 0 && !Params.stepped(param) && v.project().tracks[track].clips[v.scene] != null) {
-            boolean has = v.project().tracks[track].clips[v.scene].lane(param) != null;
-            x = u.chip(2, 0, x, t, has ? "Automated in this clip" : "Automate", "wave", has);
+        if (knobs()) {
+            x = u.chip(KNOB, 0, x, t, knob(), "link", v.midi.learning() || v.midi.knob(number()) >= 0);
         }
+        if (split) { x = l; t += 40; }
+        if (automatic()) u.chip(2, 0, x, t, automate(), "wave", v.project().tracks[track].clips[v.scene].lane(param) != null);
         t += 48;
         if (!modulated()) return;
         u.text("Moved by", l, t + 8, Ui.SUBHEAD, u.k.soft, Ui.LEFT);
@@ -97,7 +121,13 @@ final class ControlSheet extends Screen {
 
     @Override void tap(int id, int a, int b, float x, float y) {
         final Project.Track k = track < 0 ? null : v.project().tracks[track];
-        if (id == 1) {
+        if (id == KNOB) {
+            if (v.midi.learning()) v.midi.learn(null);
+            else if (v.midi.knob(number()) >= 0) { v.midi.assign(-1, number()); v.say("The knob is free again"); }
+            else v.midi.learn(new StudioView.Pick() {
+                @Override public void picked(int i) { v.midi.assign(i, number()); v.say("Knob " + i + " now moves " + title()); }
+            });
+        } else if (id == 1) {
             v.s.snapshot();
             v.setParam(track, param, track < 0 ? Params.MASTER_START[param] : Params.START[param]);
         } else if (id == 2) {
@@ -109,6 +139,7 @@ final class ControlSheet extends Screen {
                 l.smooth = true;
                 for (int i = 0; i < c.steps; i++) l.v[i] = k.p[param];
                 v.closeSheet();
+                v.select(track, -1);
                 v.go(StudioView.NOTES);
                 ((NotesScreen) v.pages[StudioView.NOTES]).showLane(param);
             }

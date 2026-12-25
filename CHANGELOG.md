@@ -2,6 +2,19 @@
 
 Every version installs over the ones before it and opens their songs. Android does not install an older version over a newer one.
 
+## 4.0
+
+26 December 2026
+
+- **Every screen size.** Phones, folds, tablets, split screen, sideways and desktop windows each get a layout that fits, also with large system text.
+- **Record any sound.** Record a note, a clip, the whole mix, the microphone or a sound file. Trim it, reverse it, loop it, then play it on the keys or put it on a drum pad.
+- **Connections.** One page for everything outside the app. Notes go to and come from MIDI gear over USB and Bluetooth, and other music apps on the phone. Knobs can be learned.
+- **In time with other gear.** Send a MIDI clock, follow one, or send a sync pulse on the left side of the headphone output.
+- **More files.** Export M4A as well as WAV, share a whole song with its recordings as one `.monogrid` file, and open MIDI and sound files.
+- **Background.** Music and MIDI can go on while another app is open. Off until you switch it on.
+- **Fixes.** Undo during a recording, hanging notes, songs that were silent with an empty timeline, damaged files that closed the app, and more.
+- **Privacy.** Still no internet permission. Recordings stay on the phone and out of cloud backups.
+
 ## 3.2.1
 
 25 December 2026

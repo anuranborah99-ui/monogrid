@@ -13,6 +13,9 @@ final class Midi {
 
     private Midi() {}
 
+    /** Drum note that other devices know for a pad. */
+    static int drum(Project.Track k, int pad) { return GM[Drums.role(Drums.on(k, Math.min(Params.PADS - 1, pad)))]; }
+
     /** @param scene scene to write once round, or -1 for the song. */
     static byte[] write(Project p, int scene) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -69,7 +72,7 @@ final class Midi {
                 double at = start + (pass * len + n.at + swing) / speed, each = n.len / speed / n.roll;
                 if (at < from || at >= to) continue;
                 int note = n.key;
-                if (k.drums()) note = GM[Drums.role((int) k.p[Params.pad(Math.min(7, n.key), Params.P_SOUND)])];
+                if (k.drums()) note = drum(k, n.key);
                 for (int r = 0; r < n.roll; r++) {
                     double v = n.vel;
                     if (n.roll > 1) { double f = r / (n.roll - 1.0), q = n.ramp / 100.0; v *= q > 0 ? 1 - q * (1 - f) : 1 + q * f; }

@@ -8,7 +8,7 @@ import java.util.Locale;
 
 /** The songs on this phone: open, copy, delete, or begin another. */
 final class SongsSheet extends Screen {
-    private static final int H_NEW = 1, H_RENAME = 2, H_OPEN = 3, H_MORE = 4, H_COPY = 5;
+    private static final int H_NEW = 1, H_RENAME = 2, H_OPEN = 3, H_MORE = 4, H_COPY = 5, H_FILE = 6;
     private List<Session.Entry> songs = new ArrayList<>();
 
     @Override String title() { return "Songs"; }
@@ -49,7 +49,8 @@ final class SongsSheet extends Screen {
         u.text(style(p.style) + ", " + p.bpm + " bpm", l + 56, t + 44, Ui.NOTE, u.k.faint, Ui.LEFT, r - l - 184);
         u.iconButton(H_COPY, 0, r - 84, t + 32, "copy", false, true);
         u.iconButton(H_RENAME, 0, r - 42, t + 32, "edit", false, true);
-        u.button(H_NEW, 0, l + 16, t + 76, r - 16, t + 116, "New song", "plus", Ui.FILLED, true);
+        u.button(H_NEW, 0, l + 16, t + 76, (l + r) / 2 - 4, t + 116, "New song", "plus", Ui.FILLED, true);
+        u.button(H_FILE, 0, (l + r) / 2 + 4, t + 76, r - 16, t + 116, "Open a file", "folder", Ui.TONAL, true);
         float y = t + 130;
         u.text("Other songs", l + 20, y + 10, Ui.SUBHEAD, u.k.soft, Ui.LEFT);
         y += 26;
@@ -123,15 +124,18 @@ final class SongsSheet extends Screen {
         return v.s.file;
     }
 
+    static void remove(StudioView v, String file) { remove(v, file, null); }
+
     /** Removes a song file once everything still being written is on disk. */
-    static void remove(final StudioView v, final String file) {
+    static void remove(final StudioView v, final String file, final Runnable then) {
         v.s.work.execute(new Runnable() {
-            @Override public void run() { v.s.main.post(new Runnable() { @Override public void run() { v.s.delete(file); } }); }
+            @Override public void run() { v.s.main.post(new Runnable() { @Override public void run() { v.s.delete(file); if (then != null) then.run(); } }); }
         });
     }
 
     @Override void tap(int id, int a, int b, float x, float y) {
         if (id == H_NEW) v.open(new NewSongSheet());
+        else if (id == H_FILE) v.host.pick(StudioView.PICK_SONG);
         else if (id == H_RENAME) v.host.ask("Song name", v.project().title, new StudioView.Answer() {
             @Override public void text(String s) { v.s.snapshot(); v.project().title = s; v.s.touched(); }
         });
@@ -164,9 +168,7 @@ final class SongsSheet extends Screen {
             v.say("Working on the copy now");
         } else v.open(new DeleteSheet(e.title, new Runnable() {
             @Override public void run() {
-                v.s.delete(e.file);
-                refresh();
-                v.say(e.title + " deleted");
+                remove(v, e.file, new Runnable() { @Override public void run() { refresh(); v.say(e.title + " deleted"); } });
             }
         }));
     }

@@ -333,6 +333,8 @@ final class TrackSheet extends Screen {
 
     @Override String title() { return k().name; }
 
+    @Override boolean stale() { return t >= v.project().tracks.length; }
+
     @Override float height(float width) { return 58 * 3 + 48 * 5 + 16; }
 
     @Override void draw(Ui u, float l, float t, float r, float b) {
@@ -516,7 +518,7 @@ final class ClipSheet extends Screen {
         SongScreen page = (SongScreen) v.pages[StudioView.SONG];
         if (id == 1) { v.s.snapshot(); c.resize(STEPS[a]); v.s.touched(); }
         else if (id == 2) v.choose("Speed", Project.SPEED_NAMES, null, null, c.speed, new StudioView.Pick() {
-            @Override public void picked(int i) { v.s.snapshot(); c().speed = i; v.s.touched(); }
+            @Override public void picked(int i) { if (c() == null) return; v.s.snapshot(); c().speed = i; v.s.touched(); }
         });
         else if (id == 3) { v.s.snapshot(); c.follow = !c.follow; v.s.touched(); }
         else if (id == 4) { v.closeSheet(); v.select(t, s); v.go(StudioView.TRACK); }

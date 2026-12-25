@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Recordings may hold voices, so they never go to a cloud backup. They do move along to a new phone. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="samples/" />
+    </cloud-backup>
+</data-extraction-rules>

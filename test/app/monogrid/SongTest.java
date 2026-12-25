@@ -14,7 +14,7 @@ public class SongTest extends Phone {
   String notes(int t, int sc) throws Exception { return Project.clip(p().tracks[t].clips[sc]).toString(); }
   /** Taps a chip, scrolling its row if it is out of sight. */
   void act(int a) { Ui.Hit h = find(S, ACT, a, 0); for (String n : new String[]{"song acts", "song empty", "song block", "song curve"}) for (int x = 0; h == null && x < 900; x += 90) { v.u.scroll(n).x = x; h = find(S, ACT, a, 0); } assertNotNull("chip " + a, h); tapAt(cx(h), cy(h)); }
-  void pinch(float x, float y, float from, float to) { float d = v.getResources().getDisplayMetrics().density; long t = SystemClock.uptimeMillis();
+  void pinch(float x, float y, float from, float to) { float d = v.scale(); long t = SystemClock.uptimeMillis();
     MotionEvent.PointerProperties[] pp = {new MotionEvent.PointerProperties(), new MotionEvent.PointerProperties()}; pp[0].id = 0; pp[1].id = 1;
     for (int i = -2; i <= 12; i++) { float w = from + (to - from) * Math.max(0, Math.min(10, i)) / 10f; MotionEvent.PointerCoords[] c = {new MotionEvent.PointerCoords(), new MotionEvent.PointerCoords()};
       c[0].x = (x - w / 2) * d; c[1].x = (x + w / 2) * d; c[0].y = c[1].y = y * d; int n = i == -2 || i == 12 ? 1 : 2, act = i == -2 ? 0 : i == -1 ? 5 | 1 << 8 : i == 11 ? 6 | 1 << 8 : i == 12 ? 1 : 2;

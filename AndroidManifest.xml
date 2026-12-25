@@ -1,18 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.monogrid"
-    android:versionCode="8" android:versionName="3.2.1">
+    android:versionCode="9" android:versionName="4.0">
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Only used when "Keep sounding in the background" is switched on. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.software.midi" android:required="false" />
     <application android:label="Monogrid" android:icon="@mipmap/ic_launcher" android:theme="@style/App"
-        android:allowBackup="true" android:largeHeap="true" android:appCategory="audio">
+        android:allowBackup="true" android:dataExtractionRules="@xml/backup" android:fullBackupContent="@xml/backup_old" android:largeHeap="true" android:appCategory="audio">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|fontScale|fontWeightAdjustment|layoutDirection|locale|colorMode|touchscreen|keyboard|keyboardHidden|navigation|uiMode"
             android:resizeableActivity="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="audio/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:mimeType="audio/midi" />
+                <data android:scheme="content" android:mimeType="audio/x-midi" />
+                <data android:scheme="content" android:mimeType="audio/mid" />
+            </intent-filter>
         </activity>
+        <service android:name=".Background" android:exported="false" android:foregroundServiceType="mediaPlayback" />
+        <!-- Other music apps reach Monogrid through the system's MIDI service, which alone holds this permission. -->
+        <service android:name=".MidiDoor" android:exported="true" android:permission="android.permission.BIND_MIDI_DEVICE_SERVICE">
+            <intent-filter>
+                <action android:name="android.media.midi.MidiDeviceService" />
+            </intent-filter>
+            <meta-data android:name="android.media.midi.MidiDeviceService" android:resource="@xml/midi" />
+        </service>
     </application>
 </manifest>

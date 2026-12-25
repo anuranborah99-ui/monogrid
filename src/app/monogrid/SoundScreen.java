@@ -14,7 +14,7 @@ final class SoundScreen extends Screen {
 
     // Touch ids.
     static final int T_NAME = 2, T_STEP_SOUND = 3, T_SAVE = 4, T_DICE = 5, T_TAB = 6, T_KEY = 7, T_STEP = 8, T_GO = 9, T_PICK = 10, T_WAVES = 11,
-            G_TABLE = 12, G_FILTER = 13, G_ENV = 14, G_LFO = 15, T_SHAPE = 16, T_GRID = 17, T_PRESET = 18, T_DRAW = 19, W_ADD = 20, W_SOURCE = 21, W_TARGET = 22,
+            G_TABLE = 12, G_FILTER = 13, G_ENV = 14, G_LFO = 15, T_SHAPE = 16, T_GRID = 17, T_PRESET = 18, T_DRAW = 19, T_RECORD = 60, W_ADD = 20, W_SOURCE = 21, W_TARGET = 22,
             W_AMOUNT = 23, W_REMOVE = 24, X_OPEN = 25, X_GRIP = 26, X_MOVE = 27, P_PAD = 28, P_CHOOSE = 29, P_STEP = 30, W_TRY = 31;
 
     private int tab = SIMPLE, drumTab = PADS;
@@ -60,9 +60,9 @@ final class SoundScreen extends Screen {
         p = k.p;
         color = u.k.track(t);
         effectsSwitched();
-        split = r - l >= 560 && r - l > (b - top) * 1.2f;
+        split = r - l >= 560 && r - l > (b - top) * 1.2f && (r - l >= 640 || b - top < 330);
         int now = tab();
-        boolean grown = now == OSC && (split ? r - l >= 900 && b - top > 420 : r - l >= 620);
+        boolean grown = now == OSC && (split ? r - l >= 860 && b - top > 420 : r - l >= 620);
         if (split) {
             header(l + 16, top, l + 16 + Math.min(330, (r - l) * 0.46f));
             tabs(l + 24 + Math.min(330, (r - l) * 0.46f), top, r);
@@ -162,7 +162,7 @@ final class SoundScreen extends Screen {
             if (k.drums()) {
                 back = Look.mix(u.k.high, color, Math.min(1, v.s.engine.padPeaks(t)[i] * 1.6f));
                 u.round(x, top, x + w, top + 38, 10, back);
-                u.icon(Drums.PICTURES[sound(i)], x + w / 2, top + 19, 20, down ? u.k.onTrack(t) : u.k.soft);
+                u.icon(Drums.picture(sound(i)), x + w / 2, top + 19, 20, down ? u.k.onTrack(t) : u.k.soft);
                 continue;
             }
             u.round(x, top, x + w, top + 38, 10, back);
@@ -273,7 +273,7 @@ final class SoundScreen extends Screen {
         y = u.paragraph(about.replace("..", "."), l + 4, y, r - l - 8, Ui.BODY, u.k.soft) + 8;
         card(l, y, r, y + 88);
         knobs(l + 8, y + 10, r - 8, new int[]{Params.MACRO, Params.MACRO + 1, Params.MACRO + 2, Params.MACRO + 3}, null, 4, 22);
-        u.text("Turn these first: each one moves several things at once", (l + r) / 2, y + 101, Ui.TINY, u.k.faint, Ui.CENTRE, r - l);
+        u.text("Start with these four", (l + r) / 2, y + 101, Ui.TINY, u.k.faint, Ui.CENTRE, r - l);
         y += 118;
         if (!split) {
             u.text("What this sound is made of", l + 4, y + 8, Ui.SUBHEAD, u.k.soft, Ui.LEFT);
@@ -292,6 +292,7 @@ final class SoundScreen extends Screen {
         stepper(Params.V_VOICES, x + w + 8, z, x + 2 * w + 8);
         stepper(Params.V_PITCH, x + 2 * w + 16, z, x + 3 * w + 16);
         y += 212;
+        y = recording(l, y, r);
         if (!split) y = wiresShort(l, y, r);
         return y;
     }
@@ -469,7 +470,7 @@ final class SoundScreen extends Screen {
             y += 214;
         }
         y = voice(osc, l, y, r);
-        return below(l, y + 8, r, 0);
+        return recording(l, below(l, y + 8, r, 0), r);
     }
 
     /** Everything about one oscillator except its picture and position. 252 high. */
@@ -518,10 +519,62 @@ final class SoundScreen extends Screen {
             v.slider(t, at(o, Params.O_FRAME), x + 4, z + 214, x + w - 4);
             voice(o, x, z + 264, x + w);
         }
-        if (n == 2) { below(l + w + 12, y + 528 + 40, r, 0); return y + 1056; }
+        if (n == 2) { recording(l + w + 12, below(l + w + 12, y + 528 + 40, r, 0), r); return y + 1056; }
         float h = (r - l - 12) / 2;
         below(l, y + 528, l + h, 1);
-        return below(l + h + 12, y + 528, r, 2);
+        return recording(l, below(l + h + 12, y + 528, r, 2), r);
+    }
+
+    /** The recording this sound plays, or the two ways to one. */
+    private float recording(float l, float y, float r) {
+        int id = Samples.of(k);
+        u.spot("recording", l, y, r, y + 78);
+        card(l, y, r, y + (id > 0 ? 128 : 78));
+        if (id == 0) {
+            u.text("Recording", l + 14, y + 19, Ui.SUBHEAD, u.k.on, Ui.LEFT);
+            String[] n = {"Record this sound", "Use a recording"};
+            float x = l + 10;
+            for (int i = 0; i < 2; i++) x = u.chip(T_RECORD, i, x, y + 37, n[i], i == 0 ? "mic" : "wave", false);
+            return y + 86;
+        }
+        Library.Item it = v.s.library.find(id);
+        u.text(it == null ? "Missing recording" : it.name, l + 14, y + 21, Ui.SUBHEAD, u.k.on, Ui.LEFT, r - l - 190);
+        float x = r - 12 - u.chipWidth("Remove", null);
+        u.chip(T_RECORD, 2, x, y + 6, "Remove", null, false);
+        if (it != null) u.chip(T_RECORD, 3, x - 8 - u.chipWidth("Edit", null), y + 6, "Edit", null, false);
+        float w = (r - l - 20) / 3;
+        knobs(l + 10, y + 52, l + 10 + 2 * w, new int[]{Params.REC + Params.R_LEVEL, Params.REC + Params.R_START}, new String[]{"Level", "Start"}, 2, 18);
+        stepper(Params.REC + Params.R_OCTAVE, l + 14 + 2 * w, y + 58, r - 10);
+        return y + 136;
+    }
+
+    private void recording(int what) {
+        int id = Samples.of(k);
+        if (what == 0) { v.open(new RecordSheet(-1)); return; }
+        if (what == 1) { choose(); return; }
+        if (what == 2) {
+            v.s.snapshot();
+            v.setParam(t, Params.REC + Params.R_SOUND, 0);
+            v.sayUndo("Recording removed");
+        } else RecordSheet.edit(v, id);
+    }
+
+    /** Puts one of the recordings beside the oscillators. */
+    private void choose() {
+        final List<Library.Item> own = v.s.library.list();
+        if (own.isEmpty()) { v.open(new RecordSheet(-1)); return; }
+        String[] names = new String[own.size()], more = new String[names.length];
+        for (int i = 0; i < names.length; i++) { names[i] = own.get(i).name; more[i] = RecordSheet.time(own.get(i).seconds); }
+        final int track = t;
+        v.choose("Which recording?", names, more, null, -1, new StudioView.Pick() {
+            @Override public void picked(int i) {
+                v.s.snapshot();
+                v.setParam(track, Params.REC + Params.R_SOUND, own.get(i).id);
+                v.s.prepare(v.project());
+                v.s.work.execute(new Runnable() { @Override public void run() { v.post(new Runnable() { @Override public void run() { hear(v); } }); } });
+                v.sayUndo("Added " + own.get(i).name);
+            }
+        });
     }
 
     // ---- filters ----
@@ -906,7 +959,7 @@ final class SoundScreen extends Screen {
         float ml = l + 136, mr = r - 72;
         float m = v.shown(t, a + 5);
         boolean hot = v.moving(t, a + 5);
-        u.text("Mix", ml, y + 14, Ui.TINY, u.k.faint, Ui.LEFT);
+        if (mr - ml > 64) u.text("Mix", ml, y + 14, Ui.TINY, u.k.faint, Ui.LEFT);
         u.text(Math.round(m * 100) + "%", mr, y + 14, Ui.TINY, on ? u.k.soft : u.k.faint, Ui.RIGHT);
         u.track(ml, y + 31, mr, m, 0, on ? color : u.k.faint, hot);
         Ui.Hit h = u.dragArea(-2, a + 5, t, ml - 6, y, mr + 6, y + 48);
@@ -947,7 +1000,7 @@ final class SoundScreen extends Screen {
             u.text(Params.FX_NAMES[fx], l + 4, y + 10, Ui.HEAD, u.k.on, Ui.LEFT);
             return effectPanel(fx, l, y + 28, r, true);
         }
-        u.text("The sound runs through these from top to bottom", l + 4, y + 8, Ui.NOTE, u.k.faint, Ui.LEFT, r - l - 8);
+        u.text("The sound runs from top to bottom", l + 4, y + 8, Ui.NOTE, u.k.faint, Ui.LEFT, r - l - 8);
         y += 24;
         for (int fx : k.order) {
             boolean big = fx == open && lift < 0;
@@ -986,15 +1039,8 @@ final class SoundScreen extends Screen {
 
     // ---- drums ----
 
-    /** Sound number of a pad, safe to look up. */
-    private int sound(int d) { return Math.max(0, Math.min(Drums.NAMES.length - 1, Math.round(p[Params.pad(d, Params.P_SOUND)]))); }
-
-    /** Name of a drum without its kit: "Open hat". */
-    static String drum(int s) {
-        String n = Drums.NAMES[s];
-        if (s / 8 < Drums.KITS.length) n = s / 8 == 15 ? n.substring(6) : n.substring(Drums.KITS[s / 8].length() + 1);
-        return Character.toUpperCase(n.charAt(0)) + n.substring(1);
-    }
+    /** Sound number of a pad. */
+    private int sound(int d) { return Math.round(p[Params.pad(d, Params.P_SOUND)]); }
 
     private void pads(float l, float top, float r, float b) {
         float w = (r - l - 3 * 6) / 4, h = (b - top - 6) / 2;
@@ -1004,8 +1050,8 @@ final class SoundScreen extends Screen {
             float hit = Math.min(1, v.s.engine.padPeaks(t)[i] * 1.6f);
             u.round(x, y, x + w, y + h, 12, Look.mix(on ? u.k.trackBox(t) : u.k.container, color, hit * 0.8f));
             int ink = hit > 0.55f ? u.k.onTrack(t) : on ? u.k.onTrackBox(t) : u.k.soft;
-            u.icon(Drums.PICTURES[sound(i)], x + w / 2, c - 9, 22, ink);
-            u.text(drum(sound(i)), x + w / 2, c + 14, Ui.TINY, ink, Ui.CENTRE, w - 8);
+            u.icon(Drums.picture(sound(i)), x + w / 2, c - 9, 22, ink);
+            u.text(Drums.label(sound(i)), x + w / 2, c + 14, Ui.TINY, ink, Ui.CENTRE, w - 8);
             u.dragArea(P_PAD, i, 0, x - 3, y - 3, x + w + 3, y + h + 3);
         }
     }
@@ -1022,10 +1068,10 @@ final class SoundScreen extends Screen {
         u.round(l + 10, y + 10, r - 10, y + 54, 12, u.hot(P_CHOOSE, 0, 0) ? u.k.highest : u.k.high);
         u.icon("left", l + 26, y + 32, 18, u.k.soft);
         u.icon("right", r - 26, y + 32, 18, u.k.soft);
-        String name = drum(s);
+        String name = Drums.label(s);
         float mid = (l + r) / 2, room = r - l - 120, w = Math.min(room, u.width(name, Ui.SUBHEAD));
         u.text(name, mid + 13, y + 25, Ui.SUBHEAD, u.k.on, Ui.CENTRE, room);
-        u.icon(Drums.PICTURES[s], mid + 13 - w / 2 - 16, y + 25, 20, color);
+        u.icon(Drums.picture(s), mid + 13 - w / 2 - 16, y + 25, 20, color);
         u.text(s / 8 < Drums.KITS.length ? "Pad " + (pad + 1) + ", from the " + Drums.KITS[s / 8] + " kit" : "Pad " + (pad + 1), mid, y + 43, Ui.TINY, u.k.faint, Ui.CENTRE, room);
         u.hit(P_CHOOSE, 0, 0, l + 48, y + 6, r - 48, y + 58);
         u.hit(P_STEP, -1, 0, l, y + 6, l + 48, y + 58);
@@ -1034,8 +1080,10 @@ final class SoundScreen extends Screen {
         float x0 = l + 10, x1 = r - 10, t0 = y + 62, t1 = y + 142;
         u.round(x0, t0, x1, t1, 10, u.k.surface);
         float[] d = Drums.get(s);
-        if (d == null) v.postInvalidateDelayed(200);
-        SynthViews.drum(u, d, p[a + Params.P_DECAY], x0 + 12, t0 + 14, x1 - 12, t1 - 12, color);
+        boolean gone = Samples.is(s) && Samples.info(s) == null;
+        if (d == null && !gone) v.postInvalidateDelayed(200);
+        if (gone) u.text("This recording was deleted", (x0 + x1) / 2, (t0 + t1) / 2, Ui.NOTE, u.k.faint, Ui.CENTRE);
+        else SynthViews.drum(u, d, p[a + Params.P_DECAY], x0 + 12, t0 + 14, x1 - 12, t1 - 12, color);
         float f = p[a + Params.P_FILTER] - 0.5f;
         if (Math.abs(f) > 0.004f) {
             double hz = f > 0 ? 22 * Math.pow(400, 2 * f) : 19000 * Math.pow(1 / 260.0, -2 * f);
@@ -1218,7 +1266,7 @@ final class SoundScreen extends Screen {
                 if (place < 7 && y > rackBottom[k.order[place + 1]] - 34) move(a, 1);
                 else if (place > 0 && y < rackTop[k.order[place - 1]] + 34) move(a, -1);
                 if (!split && y > strip[1] - 40) page.to(0, page.y + 6);
-                else if (!split && y < strip[1] - (v.getHeight() / v.getResources().getDisplayMetrics().density) * 0.5f && page.y > 0) page.to(0, page.y - 6);
+                else if (!split && y < strip[1] - (v.getHeight() / v.scale()) * 0.5f && page.y > 0) page.to(0, page.y - 6);
                 break;
             }
             default:
@@ -1316,10 +1364,12 @@ final class SoundScreen extends Screen {
             }
             case X_OPEN: open = open == a && !split ? -1 : a; break;
             case X_MOVE: v.s.snapshot(); move(a, b); break;
+            case T_RECORD: recording(a); break;
             case P_CHOOSE: v.open(new PadSheet(pad)); break;
             case P_STEP: {
-                int s = sound(pad), n = Drums.NAMES.length, role = Drums.ROLE[s];
-                do s = (s + a + n) % n; while (Drums.ROLE[s] != role);
+                int s = sound(pad), n = Drums.NAMES.length, role = Drums.role(s);
+                if (s >= n) s = a > 0 ? n - 1 : 0; // from a recording back to the drums
+                do s = (s + a + n) % n; while (Drums.role(s) != role);
                 v.s.snapshot();
                 v.setParam(t, Params.pad(pad, Params.P_SOUND), s);
                 final int d = pad, track = t;
@@ -1359,8 +1409,8 @@ final class SoundScreen extends Screen {
         if (k.drums()) {
             v.s.snapshot();
             for (int d = 0; d < Params.PADS; d++) {
-                int role = Drums.ROLE[sound(d)], s;
-                do s = v.random.nextInt(Drums.NAMES.length); while (Drums.ROLE[s] != role);
+                int role = Drums.role(sound(d)), s;
+                do s = v.random.nextInt(Drums.NAMES.length); while (Drums.role(s) != role);
                 k.p[Params.pad(d, Params.P_SOUND)] = s;
             }
             k.patch = "Mixed kit";

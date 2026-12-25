@@ -17,6 +17,7 @@ final class Recorder {
         long down, up;       // milliseconds
         double at = -1, end; // clip ticks while playing
         Project.Clip clip;
+        Project song;
     }
 
     private final List<Played> held = new ArrayList<>(), log = new ArrayList<>();
@@ -28,18 +29,24 @@ final class Recorder {
         Played n = new Played();
         n.track = track;
         n.key = key;
+        n.song = v.project();
         n.vel = Project.range(Math.round(vel * 100), 1, 100);
         n.down = android.os.SystemClock.uptimeMillis();
         if (v.s.engine.isPlaying()) {
             Project.Track t = v.project().tracks[track];
             int scene = v.s.engine.sceneOf(track);
+            if (on && !v.s.engine.song && scene >= 0 && t.clips[scene] == null) scene = -1; // its clip was undone
             if (on && scene < 0) { // nothing plays here yet: record a new clip in the selected scene
                 scene = v.scene;
                 if (t.clips[scene] == null) {
                     keep();
                     t.clips[scene] = new Project.Clip(Math.max(16, Math.min(64, Theory.total(v.project().scenes[scene].chords))));
                 }
-                v.s.engine.launchNow(track, scene, v.tick());
+                if (v.s.engine.song) { // a gap in the timeline: the clip gets a place there
+                    int bar = Math.min(Project.MAX_BARS - 1, (int) (Math.max(0, v.tick()) / Project.BAR)), end = Math.min(Project.MAX_BARS, bar + Math.max(1, t.clips[scene].steps / 16));
+                    for (Project.Block b : t.song) if (b.bar > bar) end = Math.min(end, b.bar);
+                    if (t.at(bar) == null) { keep(); t.put(bar, end - bar, scene); }
+                } else v.s.engine.launchNow(track, scene, v.tick());
             }
             n.at = v.s.engine.clipTick(track, v.tick());
             if (on && scene >= 0) n.clip = t.clips[scene];
@@ -55,8 +62,8 @@ final class Recorder {
             if (n.track != track || n.key != key) continue;
             held.remove(i);
             n.up = android.os.SystemClock.uptimeMillis();
-            if (n.clip == null || n.at < 0) return;
-            double perMs = v.project().bpm * 4 * Project.TICKS / 60000.0 * Project.SPEEDS[n.clip.speed];
+            if (n.clip == null || n.at < 0 || n.song != v.project()) return; // undone meanwhile
+            double perMs = v.s.engine.tempo() * 4 * Project.TICKS / 60000.0 * Project.SPEEDS[n.clip.speed];
             int total = n.clip.steps * Project.TICKS, at = snapped(n.at) % total;
             boolean drums = v.project().tracks[track].drums();
             int len = drums ? Project.TICKS : Math.max(Project.TICKS / 2, snap > 0 ? Math.max(snap, snapped((n.up - n.down) * perMs)) : (int) ((n.up - n.down) * perMs));
@@ -68,11 +75,18 @@ final class Recorder {
     }
 
     private boolean kept;
+    /** The song the last step to undo was taken of. An undone take is followed by a new one. */
+    private Project of;
 
     /** Starts a take: everything recorded until recording stops is one undo step. */
     void take() { kept = false; }
 
-    private void keep() { if (!kept) v.s.snapshot(); kept = true; }
+    /** Makes the step to undo of this take, once. */
+    void keep() {
+        if (!kept || of != v.project()) v.s.snapshot();
+        kept = true;
+        of = v.project();
+    }
 
     private int snapped(double ticks) { return snap == 0 ? (int) Math.max(0, ticks) : (int) Math.round(ticks / snap) * snap; }
 
@@ -96,7 +110,7 @@ final class Recorder {
         }
         if (l.isEmpty()) return null;
         Project p = v.project();
-        double perMs = p.bpm * 4 * Project.TICKS / 60000.0;
+        double perMs = v.s.engine.tempo() * 4 * Project.TICKS / 60000.0;
         boolean live = l.get(0).at >= 0;
         double lead = live ? l.get(0).at % Project.BAR : 0;
         Played z = l.get(l.size() - 1);

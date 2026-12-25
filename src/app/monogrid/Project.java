@@ -190,6 +190,8 @@ final class Project {
         String[] macros = {"Macro 1", "Macro 2", "Macro 3", "Macro 4"};
         /** Every control: see {@link Params}. */
         float[] p = Params.fresh();
+        /** Where a sliding finger holds the first macro for now, or NaN. Heard, never saved. */
+        volatile float push = Float.NaN;
         volatile Mod[] mods = new Mod[0];
         /** Drawn LFO shapes, DRAW points each, 0 to 1. */
         final float[][] drawn = new float[Params.LFOS][DRAW];
@@ -396,7 +398,8 @@ final class Project {
     /** The sound of a track: synth, macros, wires, drawn shapes and effects. Also the format of saved user sounds. */
     static JSONObject sound(Track t) throws JSONException {
         JSONObject o = new JSONObject().put("patch", t.patch).put("role", t.role).put("p", floats(t.p, 0, Params.PATCH_END));
-        if (t.drums()) o.put("pads", floats(t.p, Params.PAD, Params.COUNT));
+        if (t.drums()) o.put("pads", floats(t.p, Params.PAD, Params.PAD_END));
+        else if (Samples.of(t) > 0) o.put("rec", floats(t.p, Params.REC, Params.REC + Params.REC_SIZE));
         JSONArray ms = new JSONArray();
         for (Mod m : t.mods) ms.put(m.source).put(m.target).put(Math.round(m.amount * 10000) / 10000.0);
         JSONArray ds = new JSONArray(), names = new JSONArray(), order = new JSONArray();
@@ -407,13 +410,18 @@ final class Project {
     }
 
     static void sound(JSONObject o, Track t) throws JSONException {
-        t.patch = o.optString("patch", "");
+        t.patch = shorter(o.optString("patch", ""), 60);
         float[] p = t.p.clone();
         JSONArray a = o.getJSONArray("p");
         for (int i = 0; i < Math.min(a.length(), Params.PATCH_END); i++) p[i] = Params.clamp(i, (float) a.getDouble(i));
         JSONArray pads = o.optJSONArray("pads");
-        for (int i = 0; pads != null && i < Math.min(pads.length(), Params.COUNT - Params.PAD); i++) {
+        for (int i = 0; pads != null && i < Math.min(pads.length(), Params.PAD_END - Params.PAD); i++) {
             p[Params.PAD + i] = Params.clamp(Params.PAD + i, (float) pads.getDouble(i));
+        }
+        JSONArray rec = o.optJSONArray("rec");
+        for (int i = 0; i < Params.REC_SIZE; i++) {
+            int id = Params.REC + i;
+            p[id] = rec == null || i >= rec.length() ? Params.START[id] : Params.clamp(id, (float) rec.getDouble(i));
         }
         t.p = p;
         JSONArray ms = o.optJSONArray("mods");
@@ -431,7 +439,7 @@ final class Project {
         }
         JSONArray names = o.optJSONArray("macros");
         String[] m = t.macros.clone();
-        for (int i = 0; names != null && i < Math.min(names.length(), m.length); i++) m[i] = names.getString(i);
+        for (int i = 0; names != null && i < Math.min(names.length(), m.length); i++) m[i] = shorter(names.getString(i), 40);
         t.macros = m;
         JSONArray order = o.optJSONArray("order");
         if (order != null && order.length() == Params.FX_COUNT) {
@@ -475,22 +483,22 @@ final class Project {
         JSONObject o = new JSONObject(text);
         if (o.getInt("v") < 4) return Migrate.old(o);
         Project p = new Project();
-        p.title = o.optString("title", "Untitled");
+        p.title = shorter(o.optString("title", "Untitled"), 60);
         p.style = o.optInt("style");
         p.bpm = range(o.getInt("bpm"), MIN_BPM, MAX_BPM);
         p.key = range(o.optInt("key"), 0, 11);
         p.scale = range(o.optInt("scale", 1), 0, Theory.SCALES.length - 1);
         JSONArray a = o.optJSONArray("tuning");
-        for (int i = 0; a != null && i < Math.min(12, a.length()); i++) p.tuning[i] = (float) Math.max(-100, Math.min(100, a.getDouble(i)));
+        for (int i = 0; a != null && i < Math.min(12, a.length()); i++) p.tuning[i] = (float) Math.max(-100, Math.min(100, number(a, i, 0)));
         a = o.getJSONArray("master");
         for (int i = 0; i < Math.min(a.length(), p.master.length); i++) {
-            p.master[i] = (float) Math.max(0, Math.min(i == Params.M_ECHO_TIME ? Params.DIVISION.length - 1 : 1, a.getDouble(i)));
+            p.master[i] = (float) Math.max(0, Math.min(i == Params.M_ECHO_TIME ? Params.DIVISION.length - 1 : 1, number(a, i, Params.MASTER_START[i])));
         }
         JSONArray ts = o.getJSONArray("tracks"), sc = o.getJSONArray("scenes"), cv = o.optJSONArray("curves"), mk = o.optJSONArray("marks");
         for (int i = 0; i < Math.min(ts.length(), MAX_TRACKS); i++) {
             JSONObject j = ts.getJSONObject(i);
             Track t = p.addTrack(range(j.getInt("role"), 0, ROLES - 1));
-            t.name = j.optString("name", t.name);
+            t.name = shorter(j.optString("name", t.name), 40);
             t.mute = j.optBoolean("m");
             t.solo = j.optBoolean("s");
             sound(j.getJSONObject("sound"), t);
@@ -511,9 +519,9 @@ final class Project {
         }
         for (int s = 0; s < Math.min(SCENES, sc.length()); s++) {
             JSONObject j = sc.getJSONObject(s);
-            p.scenes[s].name = j.optString("name", "");
+            p.scenes[s].name = shorter(j.optString("name", ""), 40);
             a = j.getJSONArray("chords");
-            Chord[] c = new Chord[a.length() / 3];
+            Chord[] c = new Chord[Math.min(128, a.length() / 3)];
             for (int k = 0; k < c.length; k++) {
                 c[k] = new Chord(range(a.getInt(k * 3), 0, 11), range(a.getInt(k * 3 + 1), 0, Theory.CHORDS.length - 1), range(a.getInt(k * 3 + 2), 1, 64));
             }
@@ -526,15 +534,21 @@ final class Project {
             if (t >= p.tracks.length || id < 0 || id >= (t < 0 ? Params.MASTER_COUNT : Params.COUNT)) continue;
             a = j.getJSONArray("v");
             float[] v = new float[Math.min(a.length(), MAX_BARS * 4)];
-            for (int k = 0; k < v.length; k++) { v[k] = (float) a.getDouble(k); if (v[k] < -8) v[k] = Float.NaN; }
+            for (int k = 0; k < v.length; k++) { float x = (float) number(a, k, -9); v[k] = x < -8 ? Float.NaN : t >= 0 ? Params.clamp(id, x) : Math.max(0, Math.min(id == Params.M_ECHO_TIME ? Params.DIVISION.length - 1 : 1, x)); }
             curves.add(new Curve(t, id, v));
         }
         p.curves = curves.toArray(new Curve[0]);
-        Mark[] marks = new Mark[mk == null ? 0 : mk.length()];
-        for (int i = 0; i < marks.length; i++) marks[i] = new Mark(mk.getJSONObject(i).getInt("bar"), mk.getJSONObject(i).getString("name"));
+        Mark[] marks = new Mark[mk == null ? 0 : Math.min(MAX_BARS, mk.length())];
+        for (int i = 0; i < marks.length; i++) marks[i] = new Mark(range(mk.getJSONObject(i).getInt("bar"), 0, MAX_BARS - 1), shorter(mk.getJSONObject(i).getString("name"), 40));
         p.marks = marks;
         return p;
     }
+
+    /** A song file may hold anything, so nothing in it may be longer than the pages expect. */
+    private static String shorter(String s, int most) { return s.length() > most ? s.substring(0, most) : s; }
+
+    /** A number that is really one. */
+    private static double number(JSONArray a, int i, double otherwise) throws JSONException { double x = a.getDouble(i); return Double.isNaN(x) || Double.isInfinite(x) ? otherwise : x; }
 
     static int range(int v, int lo, int hi) { return Math.max(lo, Math.min(hi, v)); }
 }

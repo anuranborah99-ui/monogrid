@@ -1,12 +1,6 @@
 package app.monogrid;
 
-import android.content.Context;
-import android.media.AudioFormat;
-import android.media.AudioManager;
-import android.media.AudioRecord;
-import android.media.MediaRecorder;
 import android.os.SystemClock;
-import android.view.View;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -14,17 +8,6 @@ import java.util.Locale;
 
 /** Hum a tune or speak a beat, see what was understood, and build a song from it. */
 final class HumSheet extends Screen {
-    /** Where sound comes from: the phone's microphone, or a made-up hum in tests. */
-    interface Mic {
-        boolean open();
-        /** Waits for up to n samples, 48000 a second, and returns how many came. Below 1 the microphone is gone. */
-        int read(float[] into, int n);
-        void close();
-    }
-
-    /** Used instead of the phone's microphone when set. */
-    static Mic instead;
-
     static final int SETUP = 0, RECORD = 1, WORK = 2, TUNE = 3, BEAT = 4, SORRY = 5;
     static final int KIND = 1, FOLLOW = 2, BPM = 3, START = 4, STOP = 5, AGAIN = 6, HEAR = 7, HALF = 8, DOUBLE = 9, KEY = 10, UP = 11, STYLE = 12, BUILD = 13, HERE = 14;
     private static final int SR = Synth.SR, MOST = 30, CHUNK = 960;
@@ -69,43 +52,6 @@ final class HumSheet extends Screen {
     private void endTake() { if (take != null) { take.cancelled = true; take.stop = true; take = null; } }
 
     // ---- recording ----
-
-    /** The phone's microphone, as untouched as the phone allows. */
-    private static final class PhoneMic implements Mic {
-        private final Context context;
-        private AudioRecord r;
-
-        PhoneMic(Context c) { context = c; }
-
-        @Override public boolean open() {
-            AudioManager m = context.getSystemService(AudioManager.class);
-            boolean raw = "true".equals(m.getProperty(AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED));
-            for (int i = raw ? 0 : 1; i < 3; i++) {
-                int from = i == 0 ? MediaRecorder.AudioSource.UNPROCESSED : i == 1 ? MediaRecorder.AudioSource.VOICE_RECOGNITION : MediaRecorder.AudioSource.MIC;
-                try {
-                    int min = AudioRecord.getMinBufferSize(SR, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_FLOAT);
-                    r = new AudioRecord(from, SR, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_FLOAT, Math.max(min, SR / 5 * 4));
-                    if (r.getState() == AudioRecord.STATE_INITIALIZED) {
-                        r.startRecording();
-                        if (r.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) return true;
-                    }
-                } catch (IllegalArgumentException | IllegalStateException | SecurityException e) {
-                    // This source is not to be had. Try the next one.
-                }
-                close();
-            }
-            return false;
-        }
-
-        @Override public int read(float[] into, int n) { return r.read(into, 0, n, AudioRecord.READ_BLOCKING); }
-
-        @Override public void close() {
-            if (r == null) return;
-            try { r.stop(); } catch (IllegalStateException ignored) { }
-            r.release();
-            r = null;
-        }
-    }
 
     /** One recording, on its own thread. It lives in memory only. */
     private final class Take extends Thread {
@@ -163,7 +109,7 @@ final class HumSheet extends Screen {
                             chunks = k + 1;
                         }
                     }
-                    if (length >= origin() + MOST * SR || length >= data.length || v.getWindowVisibility() != View.VISIBLE) break;
+                    if (length >= origin() + MOST * SR || length >= data.length || !v.seen()) break;
                 }
             } catch (RuntimeException e) {
                 failed = length == 0;
@@ -203,7 +149,7 @@ final class HumSheet extends Screen {
         v.setPlaying(false);
         v.recorder.on = false;
         endTake();
-        take = new Take(instead != null ? instead : new PhoneMic(v.getContext().getApplicationContext()), follow ? bpm : 0, !beat);
+        take = new Take(Mic.find(v.getContext()), follow ? bpm : 0, !beat);
         state = RECORD;
         take.setPriority(Thread.MAX_PRIORITY);
         take.start();
@@ -312,7 +258,7 @@ final class HumSheet extends Screen {
                 l, t + 52, r - l, Ui.BODY, k.soft);
         y = t + 104;
         u.text("Follow a tempo", l, y + 12, Ui.BODY, k.on, Ui.LEFT);
-        u.text(follow ? "Four silent counts, then start" : "Off: hum freely, the tempo is found for you", l, y + 31, Ui.NOTE, k.faint, Ui.LEFT, r - l - 60);
+        u.text(follow ? "Four silent counts, then start" : "Off: the tempo is found for you", l, y + 31, Ui.NOTE, k.faint, Ui.LEFT, r - l - 60);
         u.toggle(FOLLOW, 0, r, y + 21, follow);
         y += 50;
         if (follow) {
@@ -328,7 +274,7 @@ final class HumSheet extends Screen {
         u.icon("mic", cx, y, 28, k.onPrimary);
         u.hit(START, 0, 0, cx - 44, y - 40, cx + 44, y + 56);
         u.text("Start", cx, y + 46, Ui.SMALL, k.soft, Ui.CENTRE);
-        u.text("Your voice stays on this phone and is not saved", mid, t + (side ? 220 : 326), Ui.NOTE, k.faint, Ui.CENTRE, end - l);
+        u.text("Your voice is not saved or sent", mid, t + (side ? 220 : 326), Ui.NOTE, k.faint, Ui.CENTRE, end - l);
     }
 
     private void drawTake(Ui u, float l, float t, float r) {
@@ -523,7 +469,7 @@ final class HumSheet extends Screen {
     private final Runnable player = new Runnable() {
         @Override public void run() {
             if (playFrom == 0) return;
-            if (playTrack >= v.project().tracks.length || v.getWindowVisibility() != View.VISIBLE) { quiet(); return; }
+            if (playTrack >= v.project().tracks.length || !v.seen()) { quiet(); return; }
             Project.Note[] all = shownNotes();
             double now = (SystemClock.uptimeMillis() - playFrom) * tempo() * 4 * Project.TICKS / 60000.0;
             boolean left = false;

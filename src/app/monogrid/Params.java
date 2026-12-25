@@ -165,7 +165,7 @@ final class Params {
 
     static int fx(int module, int slot) { return FX + module * FX_SIZE + slot; }
 
-    /** Everything a saved sound holds. What follows belongs to the mixer and the drum pads. */
+    /** Everything a saved sound holds, apart from its recording. What follows belongs to the mixer, the drum pads and the recording. */
     static final int PATCH_END = n;
 
     // ---- mixer ----
@@ -180,7 +180,7 @@ final class Params {
     static final int P_SOUND = 0, P_LEVEL = 1, P_TUNE = 2, P_DECAY = 3, P_PAN = 4, P_FILTER = 5, P_DRIVE = 6, P_SEND = 7;
     static {
         for (int d = 0; d < PADS; d++) {
-            whole("Sound", 0, 999, d); // index into Drums.NAMES
+            whole("Sound", 0, Samples.LAST, d); // a drum of Drums, or a recording of Samples
             add("Level", PERCENT, 0.75f);
             add("Tune", BIPOLAR, 0.5f); // -12 to +12 semitones
             add("Length", PERCENT, 1);
@@ -192,6 +192,18 @@ final class Params {
     }
 
     static int pad(int d, int slot) { return PAD + d * PAD_SIZE + slot; }
+
+    static final int PAD_END = n;
+
+    // ---- a recording played over the keys, beside the oscillators ----
+
+    static final int REC = n, R_SOUND = 0, R_LEVEL = 1, R_OCTAVE = 2, R_START = 3, REC_SIZE = 4;
+    static {
+        whole("Recording", 0, Samples.LAST, 0); // 0 is none
+        add("Level", PERCENT, 0.75f);
+        whole("Octave", -4, 4, 0);
+        add("Start", PERCENT, 0);
+    }
 
     static final int COUNT = n;
 
@@ -247,7 +259,7 @@ final class Params {
 
     static float fromGlide(double ms) { return (float) Math.cbrt(ms / 2000); }
 
-    static float clamp(int id, float v) { return Math.max(LOW[id], Math.min(HIGH[id], v)); }
+    static float clamp(int id, float v) { return v != v ? START[id] : Math.max(LOW[id], Math.min(HIGH[id], v)); }
 
     static String text(int id, float v, float[] p) {
         if (id >= LFO && id < V_MODE && (id - LFO) % LFO_SIZE == L_RATE && p != null && p[id + 1] > 0.5f) return CYCLE_NAMES[cycle(v)];

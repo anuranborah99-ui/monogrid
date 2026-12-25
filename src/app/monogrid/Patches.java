@@ -1,7 +1,6 @@
 package app.monogrid;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 
@@ -1063,6 +1062,7 @@ final class Patches {
     private static void apply(Project.Track t, String recipe, int kind) {
         float[] p = t.p.clone();
         System.arraycopy(Params.START, 0, p, 0, Params.PATCH_END);
+        System.arraycopy(Params.START, Params.REC, p, Params.REC, Params.REC_SIZE);
         p[Params.OSC] = 0;
         p[Params.FILTER] = Params.FT_OFF;
         p[Params.FILTER + Params.F_RESONANCE] = p[Params.FILTER + Params.FILTER_SIZE + Params.F_RESONANCE] = 0;

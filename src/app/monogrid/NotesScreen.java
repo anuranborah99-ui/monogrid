@@ -40,7 +40,7 @@ final class NotesScreen extends Screen {
 
     // Where things were drawn last. sx is in steps, sy in dp.
     float gl, gt, gr, gb, stepW = 16, rowH = 22, lt, lb, cols = 16;
-    private float drumH = 40, rollH = 22;
+    private float rollH = 22;
     float sx, sy;
     int[] rows = new int[0];
     private final int[] rowOf = new int[128];
@@ -81,24 +81,14 @@ final class NotesScreen extends Screen {
 
     static String scene(Project p, int s) { return p.scenes[s].name.isEmpty() ? "Scene " + (s + 1) : p.scenes[s].name; }
 
-    /** Name of a drum sound without its kit: "Snare". */
-    static String sound(int id) {
-        if (id < 0 || id >= Drums.NAMES.length) return "Sound";
-        String n = Drums.NAMES[id];
-        if (id / 8 == 15) return "Slice " + (id % 8 + 1);
-        if (id < Drums.KITS.length * 8) n = n.substring(Drums.KITS[id / 8].length() + 1);
-        return Character.toUpperCase(n.charAt(0)) + n.substring(1);
-    }
-
-    static int soundOf(Project.Track k, int pad) { return Project.range(Math.round(k.p[Params.pad(pad, Params.P_SOUND)]), 0, Drums.NAMES.length - 1); }
-
-    static String key(int midi) { return Theory.KEYS[midi % 12] + (midi / 12 - 1); }
+        static String key(int midi) { return Theory.KEYS[midi % 12] + (midi / 12 - 1); }
 
     static String length(int steps) { return steps == 1 ? "1 step" : steps + " steps"; }
 
     /** Can a clip move this control on this track? */
     static boolean canMove(Project.Track k, int p) {
         if (p < 0 || p >= Params.COUNT || Params.stepped(p)) return false;
+        if (p >= Params.REC) return !k.drums() && Samples.of(k) > 0;
         return k.drums() ? p >= Params.FX || p >= Params.MACRO && p < Params.MACRO + Params.MACROS : p < Params.PAD;
     }
 
@@ -113,7 +103,8 @@ final class NotesScreen extends Screen {
         if (p >= Params.MACRO && p < Params.MACRO + Params.MACROS) return k.macros[p - Params.MACRO];
         if (p >= Params.FX && p < Params.PATCH_END) return Params.FX_NAMES[(p - Params.FX) / Params.FX_SIZE] + " " + s;
         if (p == Params.SWEEP) return "Filter sweep";
-        if (p >= Params.PAD) return sound(soundOf(k, (p - Params.PAD) / Params.PAD_SIZE)) + " " + s;
+        if (p >= Params.REC) return "Recording " + s;
+        if (p >= Params.PAD) return Drums.label(Drums.on(k, (p - Params.PAD) / Params.PAD_SIZE)) + " " + s;
         return n;
     }
 
@@ -139,7 +130,7 @@ final class NotesScreen extends Screen {
         if (!wide && !little) { u.spot("chips", l + 4, t, r - 4, t + 40); chips(u, k, c, l, t, r); t += 40; } else if (!little) u.spot("chips", l + 138, t - 46, r - 4, t - 2);
         if (lane != LOUDNESS && !canMove(k, lane)) lane = LOUDNESS;
         boolean open = !little && (laneOpen != null ? laneOpen : b - t >= 300);
-        float side = wide ? 104 : drums ? 86 : 44, end = b - 8, height = b - t < 260 ? 48 : b - t > 700 ? 88 : 64;
+        float side = wide ? 104 : drums ? 92 : 44, end = b - 8, height = b - t < 260 ? 48 : b - t > 700 ? 88 : 64;
         if (drums && open) end = Math.min(end, t + 44 + Params.PADS * 64 + height + 40); // on big screens the lane stays close to the grid
         gl = l + side;
         gr = r - 8;
@@ -204,13 +195,15 @@ final class NotesScreen extends Screen {
     private void empty(Ui u, Project.Track k, float l, float t, float r, float b) {
         float cx = (l + r) / 2;
         int n = 3;
-        boolean side = r - l >= 344;
-        float w = 104, wide = side ? n * w + (n - 1) * 8 : 200, tall = 34 + 26 + 40 + (side ? 40 : n * 48 - 8), y = Math.max(t + 4, t + (b - t - tall) * 0.42f);
-        u.icon(Icons.track(k), cx, y + 12, 28, u.k.faint);
-        u.text("Nothing here yet", cx, y + 46, Ui.HEAD, u.k.on, Ui.CENTRE);
-        u.text(drums ? "Get a finished beat, or build your own" : "Get a finished clip, or write your own", cx, y + 68, Ui.NOTE, u.k.soft, Ui.CENTRE);
+        // Short windows drop the picture first, then the words, never a button.
+        boolean side = r - l >= 344 || b - t < 60 + n * 48;
+        float w = Math.min(104, (r - l - 16 - (n - 1) * 8) / n), wide = side ? n * w + (n - 1) * 8 : 200, tall = side ? 40 : n * 48 - 8, left = b - t - tall - 8;
+        int words = left >= 92 ? 92 : left >= 58 ? 58 : left >= 34 ? 34 : 0;
+        float y = t + 4 + Math.max(0, (b - t - tall - words - 8) * 0.42f);
+        if (words == 92) { u.icon(Icons.track(k), cx, y + 12, 28, u.k.faint); y += 34; }
+        if (words > 0) { u.text("Nothing here yet", cx, y + 12, Ui.HEAD, u.k.on, Ui.CENTRE); y += 34; }
+        if (words >= 58) { u.text(drums ? "Get a finished beat, or build your own" : "Get a finished clip, or write your own", cx, y, Ui.NOTE, u.k.soft, Ui.CENTRE); y += 24; }
         float x = cx - wide / 2;
-        y += 92;
         String[] names = {"Make a clip", "Empty clip", drums ? "Tap a beat" : "Hum it"}, icons = {"magic", null, null};
         for (int i = 0; i < n; i++) {
             u.button(MAKE + i, 0, x, y, side ? x + w : x + wide, y + 40, names[i], side ? null : icons[i], i == 0 ? Ui.TONAL : Ui.OUTLINED, true);
@@ -369,13 +362,13 @@ final class NotesScreen extends Screen {
         u.clip(l, gt, gl, gb);
         for (int p = 0; p < Params.PADS; p++) {
             float t = y(p), cy = t + rowH / 2;
-            int s = soundOf(k, p);
+            int s = Drums.on(k, p);
             boolean off = k.p[Params.pad(p, Params.P_LEVEL)] <= 0.001f;
             if (p == row) u.round(l + 4, t + 1, gl - 4, t + rowH - 1, 8, q.high);
             if (peaks[p] > 0.05f) u.round(l + 4, t + 1, gl - 4, t + rowH - 1, 8, Look.fade(q.track(v.track), Math.min(0.3f, peaks[p] * 0.4f)));
             int ink = off ? q.faint : p == row ? q.on : q.soft;
-            u.icon(off ? "mute" : Drums.PICTURES[s], l + 18, cy, 17, ink);
-            String name = sound(s);
+            u.icon(off ? "mute" : Drums.picture(s), l + 18, cy, 17, ink);
+            String name = Drums.label(s);
             int cut = name.lastIndexOf(' ');
             float room = gl - l - 36;
             if (cut > 0 && rowH >= 30 && u.width(name, Ui.TINY) > room) { // two lines where they fit
@@ -551,7 +544,7 @@ final class NotesScreen extends Screen {
 
     private void laneBar(Ui u, Project.Track k, Project.Clip c, float l, float t, float r, float side, boolean wide, boolean open) {
         Look q = u.k;
-        String name = control(k, lane), more = lane == LOUDNESS && drums ? sound(soundOf(k, row)) : null;
+        String name = control(k, lane), more = lane == LOUDNESS && drums ? Drums.label(Drums.on(k, row)) : null;
         Project.Lane a = lane == LOUDNESS ? null : c.lane(lane);
         if (wide && open) { // beside the lane
             t = lt - 2;
@@ -686,7 +679,7 @@ final class NotesScreen extends Screen {
         return c != null && c.steps > 16 ? "bar " + (s / 16 + 1) + ", step " + (s % 16 + 1) : "step " + (s + 1);
     }
 
-    private String say(int key, int at) { return (drums ? sound(soundOf(v.track(), key)) : key(key)) + ", " + where(Math.max(0, at)); }
+    private String say(int key, int at) { return (drums ? Drums.label(Drums.on(v.track(), key)) : key(key)) + ", " + where(Math.max(0, at)); }
 
     // ---- changing ----
 
@@ -736,7 +729,10 @@ final class NotesScreen extends Screen {
 
     @Override void drag(int phase, int id, int a, int b, float x, float y, float dx, float dy, int finger) {
         Project.Clip c = v.clip();
-        if (c == null) return;
+        if (c == null) { // undone under the finger
+            if (phase == UP) { mode = NONE; bubble = null; heard = -1; if (id == GRID && finger < down.length && down[finger]) { down[finger] = false; count--; } }
+            return;
+        }
         if (id == NAMES) names(phase, x, y);
         else if (id == VIEW) {
             mode = phase == UP ? NONE : VIEWING;
@@ -934,7 +930,7 @@ final class NotesScreen extends Screen {
             if (heard != row0) { heard = row0; v.preview(v.track, row0, 0.8f); }
         }
         int s0 = (int) (Math.max(0, Math.min(total - 1, tick0)) / T), s1 = (int) (Math.max(0, Math.min(total - 1, tickAt(to))) / T);
-        bubble = (adding ? "Paint " : "Erase ") + sound(soundOf(v.track(), row0)).toLowerCase(java.util.Locale.US) + " " + (Math.min(s0, s1) + 1)
+        bubble = (adding ? "Paint " : "Erase ") + Drums.label(Drums.on(v.track(), row0)).toLowerCase(java.util.Locale.US) + " " + (Math.min(s0, s1) + 1)
                 + (s0 == s1 ? "" : " to " + (Math.max(s0, s1) + 1));
     }
 

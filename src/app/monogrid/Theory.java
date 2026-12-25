@@ -28,10 +28,6 @@ final class Theory {
         {0, 3, 7, 10, 14}, {0, 4, 7, 14}, {0, 3, 7, 14}, {0, 4, 7, 9}, {0, 3, 7, 9}, {0, 3, 7, 10, 14, 17}, {0, 3, 6, 10}, {0, 3, 6, 9},
         {0, 4, 7, 10, 14}, {0, 5, 7, 10}, {0, 3, 7, 11}, {0, 4, 7, 11, 18}, {0, 4, 7, 9, 14}, {0, 4, 7, 10, 15}, {0, 4, 7, 10, 14, 21},
         {0, 4, 7, 10, 13}, {0, 5, 7, 10, 14}, {0, 4, 6}, {0, 2, 6}};
-    static final String[] CHORD_NAMES = {"Major", "Minor", "Open two", "Open four", "Power", "Diminished", "Augmented", "Major seventh",
-        "Minor seventh", "Seventh", "Major ninth", "Minor ninth", "Major with ninth", "Minor with ninth", "Sixth", "Minor sixth", "Minor eleventh",
-        "Half diminished", "Full diminished", "Ninth", "Open seventh", "Minor with major seventh", "Dreamy seventh", "Sixth and ninth",
-        "Sharp ninth", "Thirteenth", "Flat ninth", "Open ninth", "Flat fifth", "Open flat fifth"};
     private static final String[] SUFFIX = {"", "m", "sus2", "sus4", "5", "dim", "aug", "maj7", "m7", "7", "maj9", "m9", "add9", "madd9", "6", "m6",
         "m11", "m7b5", "dim7", "9", "7sus4", "m(maj7)", "maj7#11", "6/9", "7#9", "13", "7b9", "9sus4", "b5", "sus2b5"};
     static final String[] KEYS = {"C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"};

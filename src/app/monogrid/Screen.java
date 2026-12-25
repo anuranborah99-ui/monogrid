@@ -26,6 +26,9 @@ abstract class Screen {
 
     void doubleTap(int id, int a, int b, float x, float y) { tap(id, a, b, x, y); }
 
+    /** True when what the sheet is about is gone, for example after an undo. The sheet then closes. */
+    boolean stale() { return false; }
+
     /** The page came to the front, or a sheet opened. */
     void shown() {}
 

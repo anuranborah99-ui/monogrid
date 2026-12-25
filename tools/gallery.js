@@ -23,8 +23,8 @@ const panel = (names, tint, w = 476) => `<div class="panel" style="width:1600px;
 const step = (head, text, tint) => `<div style="background:${tint};border-radius:26px;padding:34px 44px;display:flex;align-items:center;gap:40px"><b style="font-size:50px;font-weight:600;width:440px;flex:none;letter-spacing:-1px">${head}</b><span style="font-size:40px;line-height:1.3;color:#D5D7E2">${text}</span></div>`;
 const arrow = '<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#8A8EA0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;margin:7px auto"><path d="M12 4v16M6 14l6 6 6-6"/></svg>';
 const flow = [['Writers', 'Styles, Maker, Arranger and Hum turn a tap or a tune into notes', '#3A2C5E'], ['Project', 'Tracks, clips, scenes, chords and the timeline', '#2B3560'],
-  ['Engine', 'Clock, clip launching and automation, in blocks of 64 frames', '#1F4660'], ['Tracks', 'Wavetable synth or drum kit, each followed by eight effects', '#1D4F4A'],
-  ['Master', 'Shared echo and reverb, live effects, pump, glue and limiter', '#4C4524'], ['Output', '48 kHz stereo to the phone, or a 24-bit WAV file', '#553030']];
+  ['Engine', 'Clock, clip launching and automation, in blocks of 64 frames', '#1F4660'], ['Tracks', 'Synth, drum kit or your own recording, each followed by eight effects', '#1D4F4A'],
+  ['Master', 'Shared echo and reverb, live effects, pump, glue and limiter', '#4C4524'], ['Output', '48 kHz stereo to the phone, MIDI gear, WAV, M4A and MIDI files', '#553030']];
 
 const pages = {
   architecture: `<div class="panel" style="width:1600px;padding:56px;--a:#1B1D28">${flow.map(f => step(...f)).join(arrow)}</div>`,
@@ -36,6 +36,8 @@ const pages = {
   sound: panel(['wave_sound', 'wave_osc', 'wave_fx'], '#3A2440'),
   play: panel(['wave_play', 'play_2_dark', 'hum_tune'], '#40331F'),
   mix: panel(['wave_mix', 'wave_balance', 'wave_master'], '#1D3B38'),
+  record: panel(['record', 'trim', 'connect'], '#472A33'),
+  screens: `<div class="panel" style="width:1600px;--a:#233A4A"><div class="row" style="align-items:center">${phone('tablet_track', 990, 'padding:20px;border-radius:44px').replace(/border-radius:94(\.\d+)?px/, 'border-radius:26px')}${phone('fold_track', 480, 'padding:14px;border-radius:36px').replace(/border-radius:45(\.\d+)?px/, 'border-radius:24px')}</div></div>`,
   learn: panel(['tour2', 'lesson', 'help'], '#26324C'),
   visuals: panel(['stage0', 'stage1', 'stage3'], '#43282A'),
   light: panel(['light_song', 'light_bass', 'light_mix'], '#5A4630'),

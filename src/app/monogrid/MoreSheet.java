@@ -5,22 +5,23 @@ import android.os.Build;
 
 /** The menu: export, lessons, help, visuals, settings. */
 final class MoreSheet extends Screen {
-    private static final String[] NAMES = {"Export", "Lessons", "Help", "Visuals", "Settings", "About"};
-    private static final String[] ABOUT = {"Save as sound or notes, and share", "How songs are made, in small steps",
+    private static final String[] NAMES = {"Export", "Connections", "Lessons", "Help", "Visuals", "Settings", "About"};
+    private static final String[] ABOUT = {"Save as sound, notes or song, and share", "MIDI, clock, other apps and files", "How songs are made, step by step",
         "What every page and control does", "Watch the music full screen", "Look, recording, timing and tuning", "Version and thanks"};
-    private static final String[] ICONS = {"share", "school", "help", "image", "settings", "song"};
+    private static final String[] ICONS = {"share", "link", "school", "help", "image", "settings", "song"};
 
     MoreSheet() {}
 
     @Override String title() { return "More"; }
 
-    @Override float height(float width) { return width > 560 ? 3 * 58 + 12 : NAMES.length * 58 + 12; }
+    @Override float height(float width) { return width > 560 ? (NAMES.length + 1) / 2 * 58 + 12 : NAMES.length * 58 + 12; }
 
     @Override void draw(Ui u, float l, float t, float r, float b) {
         boolean two = r - l > 560;
         float w = two ? (r - l - 8) / 2 : r - l - 8;
+        int half = (NAMES.length + 1) / 2;
         for (int i = 0; i < NAMES.length; i++) {
-            float x = l + 4 + (two ? i / 3 * w : 0), y = t + (two ? i % 3 : i) * 58;
+            float x = l + 4 + (two ? i / half * w : 0), y = t + (two ? i % half : i) * 58;
             u.row(1, i, x, y, x + w, ICONS[i], NAMES[i], ABOUT[i], null, false);
         }
     }
@@ -28,10 +29,11 @@ final class MoreSheet extends Screen {
     @Override void tap(int id, int a, int b, float x, float y) {
         v.closeSheet();
         if (a == 0) v.open(new ExportSheet());
-        else if (a == 1) v.open(new LessonsSheet());
-        else if (a == 2) v.open(new HelpTopics());
-        else if (a == 3) v.fill(new Stage());
-        else if (a == 4) v.open(new SettingsSheet());
+        else if (a == 1) v.open(new ConnectSheet());
+        else if (a == 2) v.open(new LessonsSheet());
+        else if (a == 3) v.open(new HelpTopics());
+        else if (a == 4) v.fill(new Stage());
+        else if (a == 5) v.open(new SettingsSheet());
         else v.open(new AboutSheet());
     }
 }
@@ -40,8 +42,9 @@ final class MoreSheet extends Screen {
 final class ExportSheet extends Screen {
     private static final int H_WHAT = 1, H_TIMES = 2, H_AS = 3, H_GO = 4, H_CANCEL = 5, H_SHARE = 6, H_AGAIN = 7;
     private static final int[] TIMES = {1, 2, 4, 8};
-    private static final String[] AS = {"Finished mix", "One file per track", "MIDI notes"};
-    private static final String[] AS_MORE = {"WAV, 24 bit, 48 kHz", "WAV files for a studio program", "For other instruments and programs"};
+    private static final String[] AS = {"Finished mix", "Finished mix, small file", "One file per track", "MIDI notes", "The song itself"};
+    private static final String[] AS_MORE = {"WAV, 24 bit, 48 kHz", "M4A, for messages and playlists", "WAV files for a studio program", "For other instruments and programs",
+        "Everything, to go on in Monogrid on another phone"};
     private boolean scene;
     private int times = 2, as;
     /** Shows progress and result instead of the choices. */
@@ -56,7 +59,7 @@ final class ExportSheet extends Screen {
         scene = v.project().songBars() == 0;
     }
 
-    @Override float height(float width) { return started ? 176 : (scene ? 40 : 0) + 3 * 58 + 144; }
+    @Override float height(float width) { return started ? 176 : (as == Session.SONG ? 0 : 48) + (scene && as != Session.SONG ? 40 : 0) + AS.length * 58 + 96; }
 
     private String sceneName() { String n = v.project().scenes[v.scene].name; return n.isEmpty() ? "" + (v.scene + 1) : n; }
 
@@ -71,15 +74,14 @@ final class ExportSheet extends Screen {
         l += 20;
         r -= 20;
         if (started) { result(u, l, t, r); return; }
-        u.segments(H_WHAT, l, t + 2, r, new String[]{"Whole song", "Scene: " + sceneName()}, scene ? 1 : 0);
-        t += 48;
-        if (scene) {
+        if (as != Session.SONG) { u.segments(H_WHAT, l, t + 2, r, new String[]{"Whole song", "Scene: " + sceneName()}, scene ? 1 : 0); t += 48; }
+        if (scene && as != Session.SONG) {
             float x = l;
             for (int i = 0; i < TIMES.length; i++) x = u.chip(H_TIMES, i, x, t, i == 0 ? "Once" : TIMES[i] + " times", null, i == times && as != Session.MIDI || i == 0 && as == Session.MIDI);
             t += 40;
         }
         t += 6;
-        for (int i = 0; i < 3; i++, t += 58) {
+        for (int i = 0; i < AS.length; i++, t += 58) {
             boolean on = i == as;
             if (u.hot(H_AS, i, 0)) u.round(l - 12, t + 1, r + 12, t + 57, 16, u.k.high);
             u.outline(l + 2, t + 19, l + 22, t + 39, 10, on ? u.k.primary : u.k.faint, 2);
@@ -89,9 +91,9 @@ final class ExportSheet extends Screen {
             u.hit(H_AS, i, 0, l - 12, t, r + 12, t + 58);
         }
         t += 10;
-        u.text("Length " + length(), l, t + 20, Ui.NOTE, u.k.soft, Ui.LEFT);
+        if (as != Session.SONG) u.text("Length " + length(), l, t + 20, Ui.NOTE, u.k.soft, Ui.LEFT);
         u.button(H_GO, 0, r - 140, t, r, t + 40, "Export", "share", Ui.FILLED, true);
-        u.text("Saved in Music, folder Monogrid", l, t + 60, Ui.NOTE, u.k.faint, Ui.LEFT, r - l);
+        u.text(as == Session.SONG ? "Saved in Download, folder Monogrid" : "Saved in Music, folder Monogrid", l, t + 60, Ui.NOTE, u.k.faint, Ui.LEFT, r - l);
     }
 
     private void result(Ui u, float l, float t, float r) {
@@ -135,7 +137,7 @@ final class ExportSheet extends Screen {
 
 /** How the app looks, records and keeps time, and the tuning of the open song. */
 final class SettingsSheet extends Screen {
-    private static final int H_THEME = 1, H_WALL = 2, H_CLICK = 3, H_SNAP = 4, H_LAUNCH = 5, H_TUNING = 6;
+    private static final int H_THEME = 1, H_WALL = 2, H_CLICK = 3, H_SNAP = 4, H_LAUNCH = 5, H_TUNING = 6, H_SIZE = 7;
     private static final int[] SNAPS = {0, 12, 16, 24, 32, 48};
     private static final String[] SNAP_NAMES = {"Off", "1/32", "1/16 triplet", "1/16", "1/8 triplet", "1/8"};
     private static final String[] SNAP_ABOUT = {"Keeps your timing exactly as played", "Fine, for quick rolls", "Three notes in the time of two, quick", "One step of the grid, the usual choice",
@@ -166,7 +168,7 @@ final class SettingsSheet extends Screen {
 
     private boolean wallpaper() { return Build.VERSION.SDK_INT >= 31; }
 
-    @Override float height(float width) { return 74 + (wallpaper() ? 58 : 0) + 34 + 3 * 58 + 34 + 58 + 12; }
+    @Override float height(float width) { return 74 + 98 + (wallpaper() ? 58 : 0) + 34 + 3 * 58 + 34 + 58 + 12; }
 
     private static int at(int[] of, int x) { for (int i = 0; i < of.length; i++) if (of[i] == x) return i; return -1; }
 
@@ -187,6 +189,10 @@ final class SettingsSheet extends Screen {
         u.text("Theme", x, t + 10, Ui.SUBHEAD, u.k.soft, Ui.LEFT);
         u.segments(H_THEME, x, t + 26, r - 20, new String[]{"Like the phone", "Light", "Dark"}, v.s.prefs.getInt("theme", 0));
         t += 74;
+        u.text("Size of everything", x, t + 10, Ui.SUBHEAD, u.k.soft, Ui.LEFT);
+        u.segments(H_SIZE, x, t + 26, r - 20, StudioView.SIZES, v.s.prefs.getInt("size", 1));
+        u.text(v.getWidth() / v.scale() < 330 ? "This window has room for no more" : "Automatic fits the screen and the phone's font size", x, t + 76, Ui.NOTE, u.k.faint, Ui.LEFT, r - 20 - x);
+        t += 98;
         if (wallpaper()) {
             boolean on = v.s.flag("wallpaper", true);
             line(u, H_WALL, l, t, r, "Wallpaper colours", on ? "Matches your phone" : "Follows the style of the song");
@@ -225,7 +231,8 @@ final class SettingsSheet extends Screen {
     @Override void doubleTap(int id, int a, int b, float x, float y) { tap(id, a, b, x, y); }
 
     @Override void tap(int id, int a, int b, float x, float y) {
-        if (id == H_THEME) { v.s.prefs.edit().putInt("theme", a).apply(); v.colours(); }
+        if (id == H_SIZE) { v.s.prefs.edit().putInt("size", a).apply(); v.fit(); }
+        else if (id == H_THEME) { v.s.prefs.edit().putInt("theme", a).apply(); v.colours(); }
         else if (id == H_WALL) { v.s.setFlag("wallpaper", !v.s.flag("wallpaper", true)); v.colours(); }
         else if (id == H_CLICK) v.s.engine.click = !v.s.engine.click;
         else if (id == H_SNAP) v.choose("Recording snap", SNAP_NAMES, SNAP_ABOUT, null, at(SNAPS, v.recorder.snap), new StudioView.Pick() {
@@ -273,7 +280,7 @@ final class SettingsSheet extends Screen {
 /** Version and thanks. */
 final class AboutSheet extends Screen {
     private static final String[] TEXT = {
-        "A groovebox, synthesiser and small studio. Every sound is calculated on this phone while you listen. There are no samples, no ads and no account, and the app has no access to the internet.",
+        "A groovebox, synthesiser and small studio. Every sound is calculated on this phone while you listen. Recordings are only those you make or bring yourself. There are no ads and no account, and the app has no access to the internet: what you make stays on this phone until you share it.",
         "With thanks to",
         "Many ideas came from firmwares the FM-1 community makes: Felucca, SLOOP, Skiff, JIANT FM, FMini-1, OberVave, X0X, LOAF BREAKER, CoralFlower, h1, AMB-1, FRASIL, Mutable Dreams and Guru-600.",
         "The clapping hand picture comes from Lucide, ISC licence.",

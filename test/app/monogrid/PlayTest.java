@@ -12,7 +12,7 @@ public class PlayTest extends Phone {
   void begin(int theme) throws Exception { launch(); theme(theme); s.prefs.edit().putInt("play.arp", 0).apply(); tab(StudioView.PLAY); play = (PlayScreen) v.pages[StudioView.PLAY]; }
   /** Raw event with every finger that is down. */
   void send(int action, int id) {
-    float d = v.getResources().getDisplayMetrics().density; int n = down.size(), at = 0, i = 0;
+    float d = v.scale(); int n = down.size(), at = 0, i = 0;
     MotionEvent.PointerProperties[] pp = new MotionEvent.PointerProperties[n]; MotionEvent.PointerCoords[] pc = new MotionEvent.PointerCoords[n];
     for (Map.Entry<Integer, float[]> e : down.entrySet()) { pp[i] = new MotionEvent.PointerProperties(); pp[i].id = e.getKey(); pc[i] = new MotionEvent.PointerCoords(); pc[i].x = e.getValue()[0] * d; pc[i].y = e.getValue()[1] * d; if (e.getKey() == id) at = i; i++; }
     MotionEvent e = MotionEvent.obtain(since, SystemClock.uptimeMillis(), action | at << 8, n, pp, pc, 0, 0, 1, 1, 0, 0, 0, 0); v.dispatchTouchEvent(e); e.recycle(); }
@@ -38,7 +38,7 @@ public class PlayTest extends Phone {
     // Two fingers on one key: it sounds until the last one leaves.
     put(0, k.l + 10, k.bottom - 20); put(1, k.l + 14, k.bottom - 30); assertEquals(1, held()); lift(0); assertEquals(1, held()); lift(1); assertEquals(0, held());
     // Sliding bends the macro and brings it back.
-    float was = v.track().p[Params.MACRO]; put(0, k.l + 10, k.bottom - 20); move(0, k.l + 10, k.bottom - 90); assertNotEquals(was, v.track().p[Params.MACRO], 0.05); assertEquals(1, held()); lift(0); assertEquals(was, v.track().p[Params.MACRO], 0);
+    float was = v.track().p[Params.MACRO]; put(0, k.l + 10, k.bottom - 20); move(0, k.l + 10, k.bottom - 90); assertNotEquals(was, v.track().push, 0.05); assertEquals(1, held()); lift(0); assertTrue(Float.isNaN(v.track().push)); assertEquals(was, v.track().p[Params.MACRO], 0);
     // Nothing sticks.
     put(0, k.l + 10, k.bottom - 20); cancel(); assertEquals(0, held());
     put(0, k.l + 10, k.bottom - 20); play.setMode(PlayScreen.FLOW); assertEquals(0, held()); move(0, k.l + 90, k.bottom - 20); lift(0); assertEquals(0, held()); play.setMode(0); draw();
@@ -109,13 +109,13 @@ public class PlayTest extends Phone {
   /** A hum with a few overtones, note after note. */
   static float[] hum(int[] keys, double beat, double before) { int n = (int) ((keys.length * beat + before + 0.3) * 48000); float[] x = new float[n]; Random r = new Random(4); double ph = 0; for (int i = 0; i < n; i++) { double t = i / 48000.0 - before; int k = (int) Math.floor(t / beat); double in = t - k * beat; x[i] = (float) (r.nextGaussian() * 0.0006); if (t < 0 || k >= keys.length) continue; double e = Math.min(1, in / 0.03) * Math.min(1, Math.max(0, (beat * 0.88 - in) / 0.04)); ph += 440 * Math.pow(2, (keys[k] - 69) / 12.0) / 48000; x[i] += e * 0.22 * (Math.sin(ph * 6.2832) + 0.5 * Math.sin(ph * 12.566) + 0.25 * Math.sin(ph * 18.85)); } return x; }
   static float[] beatbox(double step, int bars) { String g = "k.h.s.h.k.k.s.h."; int n = (int) ((bars * 16 * step + 0.4) * 48000); float[] x = new float[n]; Random r = new Random(3); for (int b = 0; b < bars * 16; b++) { char c = g.charAt(b % 16); int at = (int) (b * step * 48000); double lp = 0, last = 0; for (int i = 0; i < 7000 && at + i < n && c != '.'; i++) { double t = i / 48000.0, w = r.nextGaussian(); if (c == 'k') x[at + i] += 0.7 * Math.exp(-t * 28) * Math.sin(6.2832 * (55 * t + 4 * (1 - Math.exp(-t * 40)))); else if (c == 's') { lp += (w - lp) * 0.35; x[at + i] += 0.35 * Math.exp(-t * 26) * lp + 0.12 * Math.exp(-t * 30) * Math.sin(6.2832 * 210 * t); } else { x[at + i] += 0.13 * Math.exp(-t * 60) * (w - last); last = w; } } } return x; }
-  static class Fake implements HumSheet.Mic { final float[] x; volatile int at; final boolean opens; Fake(float[] x, boolean opens) { this.x = x; this.opens = opens; }
+  static class Fake extends Mic { final float[] x; volatile int at; final boolean opens; Fake(float[] x, boolean opens) { this.x = x; this.opens = opens; }
     public boolean open() { return opens; } public void close() {}
     public int read(float[] b, int n) { if (at >= x.length) { try { Thread.sleep(5); } catch (InterruptedException e) { } Arrays.fill(b, 0, n, 0); return n; } int k = Math.min(n, x.length - at); System.arraycopy(x, at, b, 0, k); at += k; return k; } }
   void until(HumSheet h, int state) throws Exception { for (int i = 0; i < 600 && h.state != state; i++) { Thread.sleep(20); wait(20); draw(); } assertEquals(state, h.state); }
   HumSheet record(float[] x, boolean drums, int bpm) throws Exception {
     if (!(v.topSheet() instanceof HumSheet)) { v.open(new HumSheet()); wait(320); draw(); } HumSheet h = (HumSheet) v.topSheet(); if (h.state != 0) tap(H, HumSheet.AGAIN, 0, 0); h.beat = drums; h.follow = bpm > 0; if (bpm > 0) h.bpm = bpm;
-    Fake f = new Fake(x, true); HumSheet.instead = f; tap(H, HumSheet.START, 0, 0); assertEquals(HumSheet.RECORD, h.state); for (int i = 0; i < 400 && f.at < x.length; i++) Thread.sleep(10); assertFalse(v.playing()); wait(50); draw(); if (!drums) shot(v.wide() ? "hum_record_wide" : bpm > 0 ? "hum_record_count" : "hum_record"); tap(H, HumSheet.STOP, 0, 0); return h; }
+    Fake f = new Fake(x, true); Mic.instead = f; tap(H, HumSheet.START, 0, 0); assertEquals(HumSheet.RECORD, h.state); for (int i = 0; i < 400 && f.at < x.length; i++) Thread.sleep(10); assertFalse(v.playing()); wait(50); draw(); if (!drums) shot(v.wide() ? "hum_record_wide" : bpm > 0 ? "hum_record_count" : "hum_record"); tap(H, HumSheet.STOP, 0, 0); return h; }
 
   @Test public void humming() throws Exception {
     begin(2); shadowOf(); { v.open(new HumSheet()); wait(320); draw(); } shot("hum_setup"); tap(H, HumSheet.FOLLOW, 0, 0); shot("hum_setup_tempo"); tap(H, HumSheet.FOLLOW, 0, 0);
@@ -135,11 +135,11 @@ public class PlayTest extends Phone {
   }
 
   @Test public void humFails() throws Exception {
-    begin(2); { v.open(new HumSheet()); wait(320); draw(); } HumSheet h = (HumSheet) v.topSheet(); HumSheet.instead = new Fake(new float[0], false); tap(H, HumSheet.START, 0, 0); assertEquals("waits for permission", HumSheet.SETUP, h.state);
+    begin(2); { v.open(new HumSheet()); wait(320); draw(); } HumSheet h = (HumSheet) v.topSheet(); Mic.instead = new Fake(new float[0], false); tap(H, HumSheet.START, 0, 0); assertEquals("waits for permission", HumSheet.SETUP, h.state);
     ctl.get().onRequestPermissionsResult(1, new String[]{"x"}, new int[]{-1}); shot("hum_refused"); shadowOf(); tap(H, HumSheet.START, 0, 0); until(h, HumSheet.SORRY); shot("hum_busy");
     float[] hiss = new float[48000 * 3]; Random r = new Random(1); for (int i = 0; i < hiss.length; i++) hiss[i] = (float) r.nextGaussian() * 0.001f; h = record(hiss, false, 0); until(h, HumSheet.SORRY); shot("hum_nothing");
     // Closing while recording ends it.
-    HumSheet.instead = new Fake(hiss, true); tap(H, HumSheet.AGAIN, 0, 0); tap(H, HumSheet.START, 0, 0); v.closeSheet(); Thread.sleep(100); wait(100); for (Thread t : Thread.getAllStackTraces().keySet()) assertFalse(t.getName().equals("hum") && t.isAlive());
+    Mic.instead = new Fake(hiss, true); tap(H, HumSheet.AGAIN, 0, 0); tap(H, HumSheet.START, 0, 0); v.closeSheet(); Thread.sleep(100); wait(100); for (Thread t : Thread.getAllStackTraces().keySet()) assertFalse(t.getName().equals("hum") && t.isAlive());
   }
 
   void all(String n) throws Exception { play.hands.arp = 1; for (int m = 0; m < 5; m++) { mode(m); shot("play_" + m + "_" + n); } }

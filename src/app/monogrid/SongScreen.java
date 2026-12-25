@@ -26,13 +26,15 @@ final class SongScreen extends Screen {
     private static final int VIEW = 1, NEXT = 2, ARRANGE = 3, TRACK = 4, SCENE = 5, CHORDS = 6, CELL = 7, ADD = 8, ACT = 9, LANES = 10, RULER = 11, MARK = 12,
             BRUSH = 13, TOOL = 14, DRAW = 15, MORE = 16, FRESH = 17, STOP_TAPE = 18, STEP = 19, APPEND = 20;
     /** Things the chips do. */
-    static final int EDIT = 0, IDEA = 1, VARY = 2, FILL = 3, SIMPLER = 4, BUSIER = 5, MANGLE = 6, COPY = 7, CLEAR = 8, STOP = 9, MAKE = 20, MAKE_ALL = 21, EMPTY = 22, RECORD = 23, HUM = 24, CHORD = 25,
+    static final int EDIT = 0, IDEA = 1, VARY = 2, FILL = 3, SIMPLER = 4, BUSIER = 5, MANGLE = 6, COPY = 7, CLEAR = 8, STOP = 9, MAKE = 20, MAKE_ALL = 21, EMPTY = 22, RECORD = 23, HUM = 24, CHORD = 25, TAKE = 26,
             B_EDIT = 30, B_AGAIN = 31, B_SPLIT = 32, B_DELETE = 33, C_CHOOSE = 40, C_ERASE = 41, C_CLEAR = 42, C_DONE = 43;
     private static final int[] FULL_ACTS = {EDIT, IDEA, VARY, SIMPLER, BUSIER, FILL, MANGLE, HUM, STOP}, EMPTY_ACTS = {MAKE, MAKE_ALL, HUM, EMPTY, RECORD},
             STILL_ACTS = {EDIT, IDEA, VARY, SIMPLER, BUSIER, FILL, MANGLE, HUM},
-            TRACK_ACTS = {IDEA, VARY, SIMPLER, BUSIER, FILL, MANGLE, HUM, CHORD}, TRACK_NONE = {MAKE_ALL, CHORD}, BLOCK_ACTS = {B_EDIT, B_AGAIN, B_SPLIT, B_DELETE}, CURVE_ACTS = {C_CHOOSE, C_ERASE, C_CLEAR, C_DONE};
+            TRACK_ACTS = {IDEA, VARY, SIMPLER, BUSIER, FILL, MANGLE, HUM, CHORD, TAKE}, TRACK_NONE = {MAKE_ALL, CHORD, TAKE}, BLOCK_ACTS = {B_EDIT, B_AGAIN, B_SPLIT, B_DELETE}, CURVE_ACTS = {C_CHOOSE, C_ERASE, C_CLEAR, C_DONE};
 
+    /** Heights of a track in the two views. They grow with the window. */
     private static final float ROW = 44, LANE = 40;
+    private float rowH = ROW, laneH = LANE;
 
     /** What to say after an idea was used. */
     static String done(int act) {
@@ -44,6 +46,7 @@ final class SongScreen extends Screen {
         switch (act) {
             case HUM: return v.track().drums() ? "Tap a beat" : "Hum it";
             case CHORD: return "Chords";
+            case TAKE: return "Record this sound";
             case EDIT: case B_EDIT: return "Open";
             case STOP: return "Stop clip";
             case IDEA: return "New idea";
@@ -190,6 +193,7 @@ final class SongScreen extends Screen {
     private void chips(Ui u, String name, int[] acts, String icon, int color, String title, String hint, boolean more, float l, float t, float r, float b) {
         float x = l + (side ? 14 : 16), end = r - (side ? 12 : 16);
         panel(u, l, t, r, b);
+        if (!side && b - t < 60) { line(u, name, acts, l, t + 8, r); return; }
         if (icon != null) { u.icon(icon, x + 8, t + 21, 17, color); x += 24; }
         u.text(title, x, t + 21, Ui.SMALL, u.k.on, Ui.LEFT, end - x - (more ? 30 : 0) + (side ? 4 : 0));
         if (more) u.iconButton(MORE, 0, end - 8, t + 21, "more", false, true);
@@ -216,16 +220,18 @@ final class SongScreen extends Screen {
         Engine e = v.s.engine;
         if (taping) t = tapeBar(u, l, t, r);
         int rows = p.tracks.length, count = p.sceneCount(), cols = Math.min(Project.SCENES, count + 1);
-        float gr = side ? r - 212 : r, nw = gr - l >= 600 ? 140 : r - l < 340 ? 88 : 92, cw = Math.max(62, Math.min(100, (gr - l - nw - 6) / Math.max(4, cols)));
-        float full = 48 + flow(u, FULL_ACTS, 0, 0, r - l - 32, false), top = t + 70, high = rows * ROW + ROW, strip = side ? 0 : b - top - full >= Math.min(high, 5.5f * ROW) ? full : 88;
-        float gb = b - strip, gridW = gr - l - nw, w = cols * cw + 6, h = high + 4;
+        float gr = side ? r - 212 : r, nw = gr - l >= 860 ? 172 : gr - l >= 600 ? 140 : r - l < 340 ? 88 : 92, cw = Math.max(62, Math.min(200, (gr - l - nw - 6) / Math.max(4, cols)));
+        float full = 48 + flow(u, FULL_ACTS, 0, 0, r - l - 32, false), top = t + 70, high = rows * ROW + ROW, strip = side ? 0 : b - top - full >= Math.min(high, 5.5f * ROW) ? full : v.low() ? 46 : 88;
+        float gb = b - strip, gridW = gr - l - nw, w = cols * cw + 6;
+        rowH = Math.max(ROW, Math.min(78, (gb - top - (side ? 0 : 46)) / (rows + 1)));
+        float h = (rows + 1) * rowH + 4;
 
         // Blocks.
         Ui.Scroll s = u.scroll("song grid", l + nw, top, gr, gb, w, h, -1);
         float x0 = l + nw - s.x, y0 = top - s.y;
         for (int i = 0; i < rows; i++) for (int c = 0; c < cols; c++) {
-            float x = x0 + c * cw, y = y0 + i * ROW;
-            if (x < gr && x + cw > l + nw && y < gb && y + ROW > top) cell(u, i, c, x + 2, y + 2, x + cw - 2, y + ROW - 2);
+            float x = x0 + c * cw, y = y0 + i * rowH;
+            if (x < gr && x + cw > l + nw && y < gb && y + rowH > top) cell(u, i, c, x + 2, y + 2, x + cw - 2, y + rowH - 2);
         }
         u.endScroll();
 
@@ -255,30 +261,30 @@ final class SongScreen extends Screen {
             u.hit(SCENE, c, 0, x, t, x + cw, t + 46);
         }
         u.endScroll();
-        float shown = Math.min(gb, y0 + rows * ROW), side1 = Math.min(gr, x0 + Math.max(1, count) * cw);
+        float shown = Math.min(gb, y0 + rows * rowH), side1 = Math.min(gr, x0 + Math.max(1, count) * cw);
         u.spot("scenes", l + nw, t, side1, t + 45);
         u.spot("chords", l + 4, t + 47, side1, top - 2);
         u.spot("tracks", l + 2, top, l + nw - 2, shown);
-        float sx = x0 + v.scene * cw, sy = y0 + v.track * ROW;
-        if (sx >= l + nw - 2 && sx + cw <= gr + 2 && sy >= top - 2 && sy + ROW <= gb + 2) u.spot("clip", sx, sy, sx + cw, sy + ROW); else u.spot("clip", l + nw, top, side1, shown);
+        float sx = x0 + v.scene * cw, sy = y0 + v.track * rowH;
+        if (sx >= l + nw - 2 && sx + cw <= gr + 2 && sy >= top - 2 && sy + rowH <= gb + 2) u.spot("clip", sx, sy, sx + cw, sy + rowH); else u.spot("clip", l + nw, top, side1, shown);
         u.text("Scenes", l + 34, t + 14, Ui.TINY, k.faint, Ui.LEFT);
         if (nw > 80) u.text("Chords", l + 34, t + 57, Ui.TINY, k.faint, Ui.LEFT);
 
         // Track names.
         u.scroll("song grid", l, top, l + nw, gb, w - gridW + nw, h, -1);
-        for (int i = 0; i < rows; i++) if (y0 + i * ROW < gb && y0 + i * ROW + ROW > top) head(u, i, l, y0 + i * ROW, l + nw, ROW);
-        float y = y0 + rows * ROW;
-        if (u.hot(ADD, 0, 0)) u.piece(l, y + 2, l + nw - 4, y + ROW - 2, 0, 10, k.low);
+        for (int i = 0; i < rows; i++) if (y0 + i * rowH < gb && y0 + i * rowH + rowH > top) head(u, i, l, y0 + i * rowH, l + nw, rowH);
+        float y = y0 + rows * rowH;
+        if (u.hot(ADD, 0, 0)) u.piece(l, y + 2, l + nw - 4, y + rowH - 2, 0, 10, k.low);
         boolean more = rows < Project.MAX_TRACKS;
-        u.icon("plus", l + 21, y + ROW / 2, 17, more ? k.primary : k.faint);
-        u.text("Add track", l + 34, y + ROW / 2, Ui.TINY, more ? k.primary : k.faint, Ui.LEFT, nw - 36);
-        u.hit(ADD, 0, 0, l, y, l + nw, y + ROW);
+        u.icon("plus", l + 21, y + rowH / 2, 17, more ? k.primary : k.faint);
+        u.text("Add track", l + 34, y + rowH / 2, Ui.TINY, more ? k.primary : k.faint, Ui.LEFT, nw - 36);
+        u.hit(ADD, 0, 0, l, y, l + nw, y + rowH);
         u.endScroll();
-        if (gb - y >= ROW - 2) { // the best thing to do next, always beside the grid
+        if (gb - y >= rowH - 2) { // the best thing to do next, always beside the grid
             int n = NextStep.of(v);
             String go = "Next: " + NextStep.name(n);
             u.chip(STEP, n, l + nw + 2, y + 6, go, NextStep.icon(n), false);
-            float room = gr - l - 32, hy = y + ROW + 8;
+            float room = gr - l - 32, hy = y + rowH + 8;
             for (String q : new String[]{"Rows are tracks, columns are scenes, boxes are clips.", "Tap a box to hear it. Tap it again to open it. Hold it for more."})
                 for (String row : u.wrap(q, room, Ui.NOTE)) { if (hy + 18 > gb) break; u.text(row, l + 16, hy + 8, Ui.NOTE, k.faint, Ui.LEFT); hy += 17; }
         }
@@ -397,9 +403,10 @@ final class SongScreen extends Screen {
         if (curveT >= p.tracks.length) curves = false;
         if (!side) { tools(u, l, t, r); t += 46; }
         addRow = side || tallPanel(b - t) > 130;
-        float gr = side ? r - 212 : r, nw = gr - l >= 600 ? 140 : r - l < 340 ? 88 : 92, gb = side ? b : b - (curves ? 106 : tallPanel(b - t)), ch = curves ? side ? 62 : 84 : 0;
+        float gr = side ? r - 212 : r, nw = gr - l >= 860 ? 172 : gr - l >= 600 ? 140 : r - l < 340 ? 88 : 92, bare = !side && v.low() ? curves || chosen() != null ? 46 : brush != -2 ? 112 : 0 : -1, gb = side ? b : b - (bare >= 0 ? bare : curves ? 106 : tallPanel(b - t)), ch = curves ? side ? 62 : 84 : 0;
         laneL = l + nw; laneR = gr; laneT = t + 46; laneB = gb - ch;
-        float view = laneR - laneL, content = p.tracks.length * LANE + 6;
+        laneH = Math.max(LANE, Math.min(74, (laneB - laneT - 6) / p.tracks.length));
+        float view = laneR - laneL, content = p.tracks.length * laneH + 6;
         int all = Math.min(Project.MAX_BARS, Math.max(bars + 16, (int) Math.ceil(view / barW)));
         at.maxX = Math.max(0, all * barW - view);
         at.maxY = Math.max(0, content - (laneB - laneT));
@@ -412,23 +419,23 @@ final class SongScreen extends Screen {
             if (Math.abs(want - at.x) > 1) at.to(at.x + (want - at.x) * (Math.abs(want - at.x) > view ? 1 : 0.12f), at.y);
         }
 
-        u.spot("lanes", laneL, laneT, laneR, Math.min(laneB, laneT + p.tracks.length * LANE - at.y));
+        u.spot("lanes", laneL, laneT, laneR, Math.min(laneB, laneT + p.tracks.length * laneH - at.y));
         u.spot("ruler", laneL, t, laneR, laneT);
 
         // Lanes.
         u.clip(laneL, laneT, laneR, laneB);
-        float floor = Math.min(laneB, laneT + p.tracks.length * LANE - at.y);
+        float floor = Math.min(laneB, laneT + p.tracks.length * laneH - at.y);
         int first = (int) (at.x / barW), last = Math.min(all, first + (int) (view / barW) + 2), step = barW >= 26 ? 1 : 4;
         for (int i = 0; i < p.tracks.length; i++) {
-            float y = laneT + i * LANE - at.y;
-            if (y > laneB || y + LANE < laneT) continue;
+            float y = laneT + i * laneH - at.y;
+            if (y > laneB || y + laneH < laneT) continue;
             u.fill.setColor(i == v.track ? k.container : k.low);
-            u.c.drawRect(laneL, y + 1, laneR, y + LANE - 1, u.fill);
+            u.c.drawRect(laneL, y + 1, laneR, y + laneH - 1, u.fill);
         }
         for (int q = first / step * step; q <= last; q += step) u.rule(x(q), laneT, x(q), floor, q % 4 == 0 ? k.highest : k.high, q % 4 == 0 && step == 1 ? 1.4f : 1);
         for (int i = 0; i < p.tracks.length; i++) {
-            float y = laneT + i * LANE - at.y;
-            if (y > laneB || y + LANE < laneT) continue;
+            float y = laneT + i * laneH - at.y;
+            if (y > laneB || y + laneH < laneT) continue;
             for (Project.Block q : p.tracks[i].song) {
                 boolean moved = (mode == MOVE || mode == RESIZE) && i == selT && q.bar == selBar;
                 if (q.bar < last && q.bar + q.bars > first) block(u, i, q, y, moved);
@@ -449,8 +456,8 @@ final class SongScreen extends Screen {
         u.text("Bar", l + 34, t + 31, Ui.TINY, k.faint, Ui.LEFT);
         u.clip(l, laneT, laneL, laneB);
         for (int i = 0; i < p.tracks.length; i++) {
-            float y = laneT + i * LANE - at.y;
-            if (y < laneB && y + LANE > laneT) head(u, i, l, y, laneL, LANE);
+            float y = laneT + i * laneH - at.y;
+            if (y < laneB && y + laneH > laneT) head(u, i, l, y, laneL, laneH);
         }
         u.unclip();
 
@@ -475,7 +482,7 @@ final class SongScreen extends Screen {
         } else if (c != null) {
             chips(u, "song block", BLOCK_ACTS, Icons.track(p.tracks[selT]), k.track(selT), SongEdit.scene(p, c.scene) + (c.bars == 1 ? ", bar " + (c.bar + 1) : ", bars " + (c.bar + 1) + " to " + (c.bar + c.bars)),
                     "Hold to move it, drag its right edge to resize", false, pl, pt, r, b);
-        } else brushes(u, pl, pt, r, b);
+        } else if (bare != 0) brushes(u, pl, pt, r, b);
     }
 
     /** Is there a row of buttons that add scenes? Otherwise one of the tools does it. */
@@ -533,13 +540,13 @@ final class SongScreen extends Screen {
 
     private int bar(float x) { return Project.range((int) Math.floor((x - laneL + at.x) / barW), 0, Project.MAX_BARS - 1); }
 
-    private int row(float y) { int i = (int) Math.floor((y - laneT + at.y) / LANE); return i < 0 || i >= v.project().tracks.length ? -1 : i; }
+    private int row(float y) { int i = (int) Math.floor((y - laneT + at.y) / laneH); return i < 0 || i >= v.project().tracks.length ? -1 : i; }
 
     private void block(Ui u, int t, Project.Block q, float y, boolean faded) {
         Project p = v.project();
         Look k = u.k;
         Project.Clip c = p.tracks[t].clips[q.scene];
-        float l = x(q.bar) + 0.75f, r = x(q.bar + q.bars) - 0.75f, top = y + 2, b = y + LANE - 2;
+        float l = x(q.bar) + 0.75f, r = x(q.bar + q.bars) - 0.75f, top = y + 2, b = y + laneH - 2;
         boolean on = t == selT && (q.bar == selBar || q == ghost) && !faded, heard = p.audible(t);
         int box = heard && c != null ? k.trackBox(t) : Look.mix(k.surface, k.trackBox(t), 0.5f);
         if (faded) box = Look.mix(k.low, box, 0.4f);
@@ -1156,8 +1163,8 @@ final class SongScreen extends Screen {
                 brush = -2;
                 selBar = -1;
                 at.x = 0;
-                float d = v.getResources().getDisplayMetrics().density;
-                barW = Math.max(9, Math.min(24, laneR > laneL ? (laneR - laneL) / 20 : v.getWidth() / d / 26));
+                float d = v.scale();
+                barW = Math.max(9, Math.min(44, laneR > laneL ? (laneR - laneL) / 20 : v.getWidth() / d / 26));
                 v.s.touched();
                 if (e.song && v.playing()) playSong(0); else v.setSong(true);
                 v.sayUndo((had ? "New song: " : "Song ready: ") + p.songBars() + " bars");
@@ -1205,6 +1212,7 @@ final class SongScreen extends Screen {
             case STOP: if (v.s.engine.song) v.setPlaying(false); else v.s.engine.launch(t, -1); return;
             case HUM: v.open(k.drums() ? new NotesBeatSheet() : new HumSheet()); return;
             case CHORD: v.open(new ChordSheet(s)); return;
+            case TAKE: v.open(new RecordSheet(-1)); return;
             case COPY: if (c != null) copyTo(); return;
             case CLEAR:
                 if (c == null) return;
@@ -1321,6 +1329,8 @@ final class SongScreen extends Screen {
     // ---- recording launches into the timeline ----
 
     private boolean taping;
+    /** The song being written into. */
+    private String tapeFile;
     private int tapeFrom, tapeTo, tapeStart, tapeLast;
     private final int[] tapeScene = new int[Project.MAX_TRACKS];
     private final Runnable tapeTick = new Runnable() { @Override public void run() { tape(); } };
@@ -1342,6 +1352,7 @@ final class SongScreen extends Screen {
         v.setSong(false);
         view = SCENES;
         taping = true;
+        tapeFile = v.s.file;
         double now = v.playing() ? e.tickAt(e.framesRendered()) : -1;
         tapeStart = now < 0 ? 0 : (int) (now / Project.BAR) + 1;
         tapeFrom = tapeTo = e.startBar;
@@ -1354,6 +1365,7 @@ final class SongScreen extends Screen {
     private void tape() {
         if (!taping) return;
         Engine e = v.s.engine;
+        if (!tapeFile.equals(v.s.file)) { taping = false; return; } // another song was opened
         if (!v.playing() || e.song) { stopTape(); return; }
         double now = e.tickAt(e.framesRendered()) / Project.BAR;
         int bar = (int) Math.floor(now);
@@ -1389,6 +1401,7 @@ final class SongScreen extends Screen {
         taping = false;
         v.removeCallbacks(tapeTick);
         int n = tapeTo - tapeFrom;
+        if (!tapeFile.equals(v.s.file)) return;
         if (n > 0) v.s.touched();
         if (n == 0) v.say("Stopped before a bar was over");
         else v.say(n == 1 ? "1 bar is in the timeline" : n + " bars are in the timeline", "Show", new Runnable() { @Override public void run() { view = TIMELINE; brush = -2; at.to(tapeFrom * barW, at.y); v.invalidate(); } });

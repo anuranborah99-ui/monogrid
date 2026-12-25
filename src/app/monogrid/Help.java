@@ -117,6 +117,12 @@ final class Help {
         "One sweep for the whole track. Middle is off, left takes the highs away, right takes the lows away. Good for building tension.",
         "How far this track spreads between the ears. 0% is a single point, 50% is as made, 100% is extra wide."};
 
+    private static final String[] REC = {
+        "Which of your recordings the keys play. It sounds together with the oscillators, so both can be mixed into one sound.",
+        "Loudness of the recording. The oscillators have their own level.",
+        "Plays the recording whole octaves higher or lower.",
+        "Where in the recording a note begins. Later leaves out the attack."};
+
     private static final String[] PADS = {
         "Which drum sound # plays.",
         "How loud # is compared with the other pads of this kit.",
@@ -177,7 +183,8 @@ final class Help {
         }
         if (param < Params.PATCH_END) return FX[(param - Params.FX) / Params.FX_SIZE][(param - Params.FX) % Params.FX_SIZE];
         if (param < Params.PAD) return MIXER[param - Params.VOLUME];
-        if (param < Params.COUNT) return of(PADS[(param - Params.PAD) % Params.PAD_SIZE], "pad " + ((param - Params.PAD) / Params.PAD_SIZE + 1));
+        if (param >= Params.REC && param < Params.COUNT) return REC[param - Params.REC];
+        if (param < Params.PAD_END) return of(PADS[(param - Params.PAD) % Params.PAD_SIZE], "pad " + ((param - Params.PAD) / Params.PAD_SIZE + 1));
         return "Moves the pitch of the whole sound.";
     }
 
@@ -256,12 +263,28 @@ final class Help {
             "Sing the idea", "Hum, sing or whistle a melody. The app listens for the notes and the speed, and writes a beat, bass and chords around them.",
             "For a good result", "Go to a quiet place and use short, clear sounds, such as doo or dah. Leave a small gap between the notes.",
             "Beats too", "Make drum noises with your mouth, boom for the kick and ka for the snare, and they become a beat."},
+        {"record", "Recording sounds", "record",
+            "Any sound becomes an instrument", "Record one note of a synth, a whole clip, everything you do for up to a minute, or the microphone. You can also bring a sound file.",
+            "On a pad", "Hold a pad on the sound page and choose Record a sound, or pick one of your recordings. The pad then plays it.",
+            "On the keys", "Choose Play on keys. The recording follows every key, higher and lower, and the filter, envelope and effects of the track work on it.",
+            "Trim", "Drag the two edges to cut the beginning and the end. Loop keeps a held key sounding. The note it was played on is found for you, and you can correct it.",
+            "Kept on this phone", "Recordings stay private to the app until you share them. A deleted one can be brought back right away with Undo."},
+        {"connect", "Connections", "link",
+            "MIDI keyboards", "Plug one in and play. The sustain pedal, pitch wheel and the usual knobs work at once. To choose what a knob moves, hold any control in the app and tap Use a knob.",
+            "Grooveboxes and computers", "Send notes lets other gear play the tracks. Drums go out on channel 10, the first track on channel 1, the second on channel 2 and so on. On a computer, set the phone's USB mode to MIDI.",
+            "Keeping time", "Send clock when Monogrid leads, Follow a clock when the other device leads. Both share start, stop and tempo.",
+            "Gear without MIDI", "The sync pulse puts a tick on the left side of the headphone output and the music on the right. You need a splitter cable for it.",
+            "Other apps on this phone", "Music apps that know MIDI see Monogrid as a device, while it is open. Switch on Keep sounding in the background to use both together.",
+            "Files it opens", "Songs from another Monogrid, MIDI files, and sound files the phone can play, such as WAV, MP3, M4A, FLAC and OGG, up to a minute long.",
+            "What is not possible", "Ableton Link and MIDI over Wi-Fi need the internet permission, which this app does not ask for. Android has no plug-in format, so it cannot sit inside a studio program on a computer. Sound leaves as one stereo pair; for single tracks use the export."},
         {"export", "Export", "share",
-            "Finished mix", "One sound file of everything, ready to send or upload. WAV keeps the full quality.",
+            "Finished mix", "One sound file of everything, ready to send or upload. WAV keeps the full quality, the small file is easier to send.",
             "One file per track", "Each track by itself, for mixing in a studio program on a computer.",
             "MIDI", "Only the notes, without any sound. Other music programs can play them with their own instruments.",
-            "Where it goes", "Files are saved on this phone in Music, in the folder Monogrid. Nothing is uploaded."},
+            "The song itself", "One file with all tracks, clips, sounds and the recordings they use. Open it in Monogrid on another phone, or keep it safe somewhere else.",
+            "Where it goes", "Files are saved on this phone in Music, in the folder Monogrid, and songs in Download. Nothing is uploaded."},
         {"settings", "Settings", "settings",
+            "Size of everything", "Automatic fits every page to the window, from a folded phone to a tablet, and follows the font size of the phone. Choose Large or Largest when things are hard to read or to hit.",
             "Recording snap", "Moves recorded notes to the nearest step, so small timing slips disappear. Turn it off to keep your timing exactly.",
             "Clip start", "How long a clip waits after you tap it. One bar keeps everything together.",
             "Tuning", "Most music divides the octave into twelve equal steps. Older tunings make some chords purer and others rougher."},

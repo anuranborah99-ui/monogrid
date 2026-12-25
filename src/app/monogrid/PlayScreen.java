@@ -1,7 +1,6 @@
 package app.monogrid;
 
 import android.os.SystemClock;
-import android.view.View;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -74,8 +73,6 @@ final class Hands {
     private Project project;
     private int track = -1;
     private Project.Track bent;
-    private float bentFrom;
-    private boolean snapped;
 
     Hands(StudioView v) { this.v = v; }
 
@@ -86,7 +83,7 @@ final class Hands {
     /** Nothing may keep sounding when the song, the track or the app went away. Called every frame and every step of the clock. */
     void check() {
         boolean playing = v.playing();
-        if (project != v.project() || track != v.track || (running || !touches.isEmpty()) && v.getWindowVisibility() != View.VISIBLE) {
+        if (project != v.project() || track != v.track || (running || !touches.isEmpty() || !stay.isEmpty()) && !v.seen()) {
             if (project != null) release();
             project = v.project();
             track = v.track;
@@ -268,13 +265,7 @@ final class Hands {
         if (t >= v.project().tracks.length) return; // the song was replaced meanwhile
         int snap = v.recorder.snap;
         if (snap > 0) v.recorder.snap = snap();
-        // The recorder may take an undo snapshot here: it should see the sound as it is stored, not as it is bent.
-        Project.Track b = bent;
-        float now = b == null ? 0 : b.p[Params.MACRO];
-        boolean hide = b != null && v.recorder.on && v.playing();
-        if (hide) b.p[Params.MACRO] = bentFrom;
         v.lift(t, key);
-        if (hide) b.p[Params.MACRO] = now;
         v.recorder.snap = snap;
     }
 
@@ -302,9 +293,8 @@ final class Hands {
         }
         if (top != null && top.kind == NOTES && top.slide == 0 && bent == null) return;
         if (top == null) {
-            if (bent != null) bent.p[Params.MACRO] = bentFrom;
+            if (bent != null) bent.push = Float.NaN;
             bent = null;
-            snapped = false;
             return;
         }
         if (top.track >= v.project().tracks.length) return;
@@ -319,17 +309,21 @@ final class Hands {
             }
             return;
         }
-        if (bent != k) { bent = k; bentFrom = k.p[Params.MACRO]; }
-        float x = top.kind == FLOW ? top.fy : top.slide > 0 ? bentFrom + (1 - bentFrom) * top.slide : bentFrom * (1 + top.slide);
+        if (bent != null && bent != k) bent.push = Float.NaN;
+        bent = k;
+        float from = k.p[Params.MACRO];
+        float x = top.kind == FLOW ? top.fy : top.slide > 0 ? from + (1 - from) * top.slide : from * (1 + top.slide);
         if (v.recorder.on && v.playing()) { // the movement belongs to the recording
-            if (!snapped) { k.p[Params.MACRO] = bentFrom; v.s.snapshot(); snapped = true; }
+            v.recorder.keep();
             v.setParam(top.track, Params.MACRO, x);
-        } else k.p[Params.MACRO] = x;
+            k.p[Params.MACRO] = from;
+        }
+        k.push = x;
     }
 
     // ---- clock ----
 
-    private double perMs() { return v.project().bpm * 4 * Project.TICKS / 60000.0; }
+    private double perMs() { return v.s.engine.tempo() * 4 * Project.TICKS / 60000.0; }
 
     /** Position in ticks: of the music about to leave the engine, or of a free clock. */
     private double now() {
@@ -743,11 +737,11 @@ final class PlayScreen extends Screen {
         } else {
             modes(u, l, t + 4, r);
             t += 44;
-            b -= 38;
+            b -= v.low() && !kept ? 8 : 38;
             float end = r;
             if (kept) { end -= u.chipWidth("Keep that", "loop"); u.chip(KEEP, 0, end, b + 3, "Keep that", "loop", true); end -= 10; }
             String h = hint(kept);
-            u.text(h, l, b + 19, Ui.NOTE, u.k.faint, Ui.LEFT, end - l);
+            if (!v.low()) u.text(h, l, b + 19, Ui.NOTE, u.k.faint, Ui.LEFT, end - l);
         }
         float end = r;
         if (wide && kept) { end -= u.chipWidth("Keep that", "loop"); u.chip(KEEP, 0, end, t + 4, "Keep that", "loop", true); end -= 10; }
@@ -1136,8 +1130,9 @@ final class PlayScreen extends Screen {
             for (int n = 0; n < list.length && n < 9; n++) if (family(list[n], chords[i])) order += (order.isEmpty() ? "" : " ") + (n + 1);
             boolean small = z - a < 110;
             float cx = a + (small ? 10 : 14), cy = (q + y) / 2;
-            u.text(Theory.name(c), cx, cy - 9, Ui.HEAD, ink, Ui.LEFT, z - cx - 6);
-            u.text(on != null && on.rich != 2 ? RICHES[on.rich] : moods[i], cx, cy + 11, small ? Ui.TINY : Ui.NOTE, on != null || now ? ink : k.faint, Ui.LEFT, z - cx - 6);
+            boolean flat = y - q < 42;
+            u.text(Theory.name(c), cx, flat ? cy : cy - 9, Ui.HEAD, ink, Ui.LEFT, z - cx - 6);
+            if (!flat) u.text(on != null && on.rich != 2 ? RICHES[on.rich] : moods[i], cx, cy + 11, small ? Ui.TINY : Ui.NOTE, on != null || now ? ink : k.faint, Ui.LEFT, z - cx - 6);
             if (!order.isEmpty()) u.text(order, z - 9, q + 12, Ui.TINY, on != null || now ? ink : k.track(v.track), Ui.RIGHT);
             u.dragArea(CHORD, i, 0, a, q, z, y);
         }
@@ -1262,7 +1257,7 @@ final class PlayScreen extends Screen {
             float half = u.width("Left is low, right is high, up is brighter", Ui.NOTE) / 2 + 14;
             u.round((l + r) / 2 - half, (t + foot) / 2 - 26, (l + r) / 2 + half, (t + foot) / 2 + 30, 12, k.container);
             u.text("Hold here", (l + r) / 2, (t + foot) / 2 - 8, Ui.HEAD, k.soft, Ui.CENTRE);
-            u.text("Left is low, right is high, up is brighter", (l + r) / 2, (t + foot) / 2 + 13, Ui.NOTE, k.faint, Ui.CENTRE, r - l - 24);
+            if (foot - t > 100) u.text("Left is low, right is high, up is brighter", (l + r) / 2, (t + foot) / 2 + 13, Ui.NOTE, k.faint, Ui.CENTRE, r - l - 24);
         }
         // The rhythm over one bar.
         int now = !hands.busy() && !v.playing() ? -1 : (int) (hands.place() / Project.TICKS + 0.01) % 16;
@@ -1303,7 +1298,7 @@ final class PlayScreen extends Screen {
         for (int i = 0; i < 8; i++) {
             float a = l + i % cols * w, q = b + g - (i / cols + 1) * h, z = a + w - g, y = q + h - g;
             pads[i][0] = a; pads[i][1] = q; pads[i][2] = z; pads[i][3] = y;
-            int sound = Project.range((int) track.p[Params.pad(i, Params.P_SOUND)], 0, Drums.NAMES.length - 1);
+            int sound = Drums.on(track, i);
             boolean held = false;
             for (Hands.Touch o : hands.touches) held |= o.kind == Hands.PAD && o.pad == i;
             float light = Math.max(held ? 0.35f : 0, Math.min(1, peak[i] * 1.5f));
@@ -1314,22 +1309,23 @@ final class PlayScreen extends Screen {
             if (y - q >= 58) { 
                 int cut = name.lastIndexOf(' ');
                 boolean two = cut > 0 && u.width(name, Ui.SMALL) > z - a - 10 && y - q > 76;
-                u.icon(Drums.PICTURES[sound], cx, cy - (two ? 18 : 10), 24, soft);
+                u.icon(Drums.picture(sound), cx, cy - (two ? 18 : 10), 24, soft);
                 u.text(two ? name.substring(0, cut) : name, cx, cy + (two ? 9 : 17), Ui.SMALL, text, Ui.CENTRE, z - a - 8);
                 if (two) u.text(name.substring(cut + 1), cx, cy + 24, Ui.SMALL, text, Ui.CENTRE, z - a - 8);
             }
-            else if (u.width(name, Ui.SMALL) > z - a - 42) u.icon(Drums.PICTURES[sound], cx, cy, 22, soft);
-            else { u.icon(Drums.PICTURES[sound], a + 20, cy, 20, soft); u.text(name, a + 36, cy, Ui.SMALL, text, Ui.LEFT, z - a - 42); }
+            else if (u.width(name, Ui.SMALL) > z - a - 42) u.icon(Drums.picture(sound), cx, cy, 22, soft);
+            else { u.icon(Drums.picture(sound), a + 20, cy, 20, soft); u.text(name, a + 36, cy, Ui.SMALL, text, Ui.LEFT, z - a - 42); }
             u.dragArea(PAD, i, 0, a, q, z, y);
         }
     }
 
     /** A drum's name without the name of its kit when all eight share it. */
     private static String drumName(Project.Track t, int sound) {
-        String n = Drums.NAMES[sound];
+        String n = Drums.name(sound);
+        if (Samples.is(sound)) return n;
         int cut = n.indexOf(' ');
         if (cut < 0) return n;
-        for (int i = 0; i < Params.PADS; i++) if (!Drums.NAMES[Project.range((int) t.p[Params.pad(i, Params.P_SOUND)], 0, Drums.NAMES.length - 1)].startsWith(n.substring(0, cut + 1))) return n;
+        for (int i = 0; i < Params.PADS; i++) if (!Drums.name(Drums.on(t, i)).startsWith(n.substring(0, cut + 1))) return n;
         return Character.toUpperCase(n.charAt(cut + 1)) + n.substring(cut + 2);
     }
 
@@ -1454,7 +1450,7 @@ final class PlayScreen extends Screen {
             Hands.Touch t = hands.by(finger);
             if (t == null) return;
             if (id == CHORD && writing != null && writing.size() < 8 && t.chord != null) writing.add(t.chord);
-            hands.up(finger, false);
+            hands.up(finger, v.cancelled);
         } else if (id == KEY) key(phase, x, y, finger);
         else if (id == CHORD) chord(phase, a, x, y, dy, finger);
         else if (id == PHRASE) phrase(phase, x, y, finger);

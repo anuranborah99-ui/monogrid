@@ -20,9 +20,33 @@ final class Engine implements Pool.Job {
     volatile int loopFrom, loopTo;
     /** Where the song starts from when play is pressed, in bars. */
     volatile int startBar;
+    /** Position to start from instead, in ticks, when another device says so. Used once. */
+    volatile double startTick = -1;
+    /** Tempo given by another device, or 0 for the song's own. */
+    volatile double follow;
+    /** Collects notes and clock for other devices while it is set. */
+    volatile Outbox outbox;
+    /** Pulses a beat on the left side for gear without MIDI, with the music on the right. 0 is off. */
+    volatile int pulse;
+    private double clockPos, pulsePos;
+    private boolean told;
+    private int pulseLeft;
     /** Clips change on multiples of this many steps. */
     volatile int launchSteps = 16;
     volatile boolean click;
+    /** Catches sound while it is set. */
+    volatile Tape tape;
+    /** A recording to listen to on its own, or null. */
+    volatile Audition audition;
+
+    static final class Audition {
+        final float[] l, r;
+        final int to;
+        /** Next frame. At the end it equals {@link #to}. */
+        volatile int at;
+        volatile boolean stop;
+        Audition(Samples.Take t, int from, int to) { l = t.l; r = t.r == null ? t.l : t.r; at = from; this.to = Math.min(to, l.length); }
+    }
     final Punch punch = new Punch();
     /** Renders one track alone, with its share of echo and reverb. -1 for the mix. */
     int stem = -1;
@@ -66,9 +90,37 @@ final class Engine implements Pool.Job {
     private final double[] histTick = new double[HIST];
     private volatile int histCount;
 
+    /** Messages for other devices, each with the frame it belongs to. The audio thread writes, one other thread reads. */
+    static final class Outbox {
+        static final int NOTE = 0, CLOCK = 1, START = 2, STOP = 3, RESUME = 4, POSITION = 5;
+        private static final int SIZE = 2048;
+        private final long[] frame = new long[SIZE];
+        private final int[] kind = new int[SIZE], track = new int[SIZE], key = new int[SIZE], value = new int[SIZE];
+        private volatile int write, read;
+        /** Told when something is waiting. */
+        volatile Thread reader;
+
+        void add(long frame, int kind, int track, int key, int value) {
+            if (write - read >= SIZE) return;
+            int i = write & SIZE - 1;
+            this.frame[i] = frame; this.kind[i] = kind; this.track[i] = track; this.key[i] = key; this.value[i] = value;
+            write++;
+        }
+
+        /** Moves the oldest message into {frame, kind, track, key, value}. False when there is none. */
+        boolean next(long[] into) {
+            if (read == write) return false;
+            int i = read & SIZE - 1;
+            into[0] = frame[i]; into[1] = kind[i]; into[2] = track[i]; into[3] = key[i]; into[4] = value[i];
+            read++;
+            return true;
+        }
+    }
+
     // Fingers on keys and pads, waiting for the audio thread.
     private static final int RING = 256;
     private final int[] inTrack = new int[RING], inKey = new int[RING], inKind = new int[RING];
+    private final boolean[] inOwn = new boolean[RING];
     private final float[] inA = new float[RING], inB = new float[RING];
     private volatile int inWrite;
     private int inRead;
@@ -100,6 +152,19 @@ final class Engine implements Pool.Job {
         final int[] id = new int[MAX], key = new int[MAX], bend = new int[MAX];
         final float[] vel = new float[MAX]; // 0 marks the end of a note
         int waiting;
+
+        // Notes of this burst for other devices: frame, key, velocity.
+        static final int SENT = 128;
+        final long[] sentAt = new long[SENT];
+        final int[] sentKey = new int[SENT], sentVel = new int[SENT];
+        int sent;
+
+        void send(long at, int key, int vel) {
+            if (sent == SENT) return;
+            sentAt[sent] = at;
+            sentKey[sent] = key;
+            sentVel[sent++] = vel;
+        }
 
         Player(long seed) { synth = new SynthTrack(seed); }
 
@@ -174,23 +239,38 @@ final class Engine implements Pool.Job {
         project = p;
     }
 
-    void press(int t, int key, float vel, float y) { input(PRESS, t, key, vel, y); }
+    void press(int t, int key, float vel, float y) { input(PRESS, t, key, vel, y, true); }
 
-    void lift(int t, int key) { input(LIFT, t, key, 0, 0); }
+    void lift(int t, int key) { input(LIFT, t, key, 0, 0, true); }
 
-    void move(int t, int key, float y) { input(MOVE, t, key, y, 0); }
+    void move(int t, int key, float y) { input(MOVE, t, key, y, 0, true); }
 
-    private void input(int kind, int t, int key, float a, float b) {
+    /** Notes from another device. They are not sent on to other devices, or two of them could play each other forever. */
+    void pressFrom(int t, int key, float vel) { input(PRESS, t, key, vel, 0, false); }
+
+    void liftFrom(int t, int key) { input(LIFT, t, key, 0, 0, false); }
+
+    /** Bends a whole track, in semitones. */
+    void bend(int t, float semitones) { if (t >= 0 && t < TRACKS) bend[t] = Math.max(-24, Math.min(24, semitones)); }
+
+    private final float[] bend = new float[TRACKS];
+
+    /** Tempo in use now. */
+    double tempo() { double f = follow; return f > 0 ? f : project.bpm; }
+
+    /** From any thread but the audio thread. */
+    private synchronized void input(int kind, int t, int key, float a, float b, boolean own) {
         int i = inWrite & RING - 1;
         inKind[i] = kind;
         inTrack[i] = t;
         inKey[i] = key;
         inA[i] = a;
         inB[i] = b;
+        inOwn[i] = own;
         inWrite++;
     }
 
-    boolean hasWork() { return playing || inRead != inWrite; }
+    boolean hasWork() { return playing || inRead != inWrite || audition != null; }
 
     long framesRendered() { return frames - (fifoEnd - fifoAt) / 2; }
 
@@ -199,7 +279,7 @@ final class Engine implements Pool.Job {
         int n = histCount;
         for (int i = n - 1; i >= 0 && i > n - HIST + 8; i--) {
             long at = histFrame[i & HIST - 1];
-            if (at <= frame) return histTick[i & HIST - 1] + Math.min(SPAN * 40, frame - at) * perFrame(project.bpm);
+            if (at <= frame) return histTick[i & HIST - 1] + Math.min(SPAN * 40, frame - at) * perFrame(tempo());
         }
         return -1;
     }
@@ -269,17 +349,22 @@ final class Engine implements Pool.Job {
             Project.Track want = t < p.tracks.length ? p.tracks[t] : null;
             Player x = players[t];
             for (int j = t + 1; want != null && x.track != want && j < TRACKS; j++) { // a moved track keeps its instrument and place
-                if (players[j].track == want) { players[t] = players[j]; players[j] = x; x = players[t]; break; }
+                if (players[j].track == want) { players[t] = players[j]; players[j] = x; x = players[t]; changed = true; break; }
             }
             if (x.track != want) {
                 if (x.track == null || want == null || x.track.role != want.role) { x.synth.kill(); x.drums.kill(); }
+                changed = true;
                 x.waiting = 0;
                 x.synth.release();
                 x.track = want;
             }
         }
-        double step = perFrame(p.bpm);
+        double step = perFrame(tempo());
+        Outbox out = outbox;
+        if (changed && out != null) out.add(frames, Outbox.NOTE, 0, -1, 0); // whatever still sounds on another device ends too
+        changed = false;
         moving = playing;
+        if (out != null) transport(out);
         for (int b = 0; b < n; b++) {
             blockTick[b] = playing ? tick : freeBeat * 4 * Project.TICKS;
             long f0 = frames + b * BLOCK;
@@ -289,6 +374,7 @@ final class Engine implements Pool.Job {
                 histTick[h] = tick;
                 histCount++;
                 advance(p, f0, step, b);
+                if (out != null) clock(out, f0, step);
             }
             for (Player x : players) if (!playing) x.clipNow[b] = null;
             freeBeat += BLOCK * step / (4 * Project.TICKS);
@@ -299,7 +385,18 @@ final class Engine implements Pool.Job {
         for (int t = 0; t < p.tracks.length; t++) players[t].synth.cap = live ? cap : 9;
         if (pool != null) pool.run(p.tracks.length, this);
         else for (int t = 0; t < p.tracks.length; t++) run(t);
-        for (int b = 0; b < n; b++) mix(p, b);
+        for (int t = 0; t < TRACKS; t++) {
+            Player x = players[t];
+            if (out != null) for (int i = 0; i < x.sent; i++) out.add(x.sentAt[i], Outbox.NOTE, t, x.sentKey[i], x.sentVel[i]);
+            x.sent = 0;
+        }
+        if (out != null && out.reader != null) java.util.concurrent.locks.LockSupport.unpark(out.reader);
+        Tape catches = tape;
+        for (int b = 0; b < n; b++) {
+            if (catches != null && catches.track >= 0 && catches.track < p.tracks.length) catches.take(players[catches.track].outL, players[catches.track].outR, b * BLOCK, BLOCK);
+            mix(p, b);
+            if (catches != null && catches.track < 0) catches.take(sumL, sumR, 0, BLOCK);
+        }
         frames += n * BLOCK;
         fifoAt = 0;
         fifoEnd = n * BLOCK * 2;
@@ -307,7 +404,12 @@ final class Engine implements Pool.Job {
 
     private void begin(Project p) {
         tick = song ? (loopTo > loopFrom && (startBar < loopFrom || startBar >= loopTo) ? loopFrom : startBar) * (double) Project.BAR : 0;
+        if (startTick >= 0) tick = startTick;
+        startTick = -1;
         if (song && tick >= p.songBars() * (double) Project.BAR) tick = 0;
+        clockPos = 0;
+        pulsePos = 0;
+        begun = true;
         freeBeat = tick / (4 * Project.TICKS);
         histCount = 0;
         for (Player x : players) {
@@ -315,6 +417,36 @@ final class Engine implements Pool.Job {
             x.start = 0;
             if (x.queued != NONE) { x.scene = x.queued; x.queued = NONE; }
         }
+    }
+
+    private boolean begun, changed;
+    volatile boolean join;
+    boolean stopping() { return stopSeen != stopAsk; }
+
+    /** Tells other devices that the song began or ended. */
+    private void transport(Outbox out) {
+        if (join) { join = false; begun = true; }
+        if (begun && playing) {
+            double place = Math.ceil(tick / Project.TICKS - 1e-9) * Project.TICKS;
+            long when = frames + (long) ((place - tick) / perFrame(tempo()));
+            clockPos = tick - place;
+            if (told) out.add(frames, Outbox.STOP, 0, 0, 0);
+            if (place > 0) {
+                out.add(when, Outbox.POSITION, 0, 0, (int) (place / Project.TICKS));
+                out.add(when, Outbox.RESUME, 0, 0, 0);
+            } else out.add(frames, Outbox.START, 0, 0, 0);
+            told = true;
+        } else if (told && !playing) { out.add(frames, Outbox.STOP, 0, 0, 0); told = false; }
+        begun = false;
+    }
+
+    /** Clock for other devices: 24 ticks a beat, counted on its own so that a looping song does not disturb it. */
+    private void clock(Outbox out, long f0, double step) {
+        double to = clockPos + BLOCK * step;
+        for (double k = Math.max(0, Math.ceil(clockPos / MidiClock.STEP - 1e-9)) * MidiClock.STEP; k < to - 1e-9; k += MidiClock.STEP) {
+            out.add(f0 + (long) ((k - clockPos) / step), Outbox.CLOCK, 0, 0, 0);
+        }
+        clockPos = to;
     }
 
     /** Moves the clock over one block and books every note that starts inside it. */
@@ -328,6 +460,11 @@ final class Engine implements Pool.Job {
             int end = loopTo > loopFrom ? loopTo : p.songBars();
             double stop = end * (double) Project.BAR;
             if (end == 0) { finish(); return; }
+            if (from >= stop) { // the end or the loop was moved to before this place
+                if (!loop) { finish(); return; }
+                from = tick = (loopTo > loopFrom ? loopFrom * (double) Project.BAR : 0) + from % Project.BAR;
+                to = from + BLOCK * step;
+            }
             boolean over = to >= stop;
             if (over) to = stop;
             for (int t = 0; t < p.tracks.length; t++) scanSong(p, t, from, to, f0, from, step, b);
@@ -442,12 +579,20 @@ final class Engine implements Pool.Job {
             if (t >= p.tracks.length) continue;
             Player x = players[t];
             if (p.tracks[t].drums()) {
-                if (inKind[i] == PRESS) x.add(f0, id, key, Math.max(0.02f, inA[i]), 0);
-            } else if (inKind[i] == PRESS) x.synth.on(0, key + p.tuning[key % 12] / 100.0, inA[i], id, false, inB[i]);
+                if (inKind[i] == PRESS) x.add(f0, inOwn[i] ? id : FOREIGN, key, Math.max(0.02f, inA[i]), 0);
+                continue;
+            }
+            if (inKind[i] == PRESS) x.synth.on(0, key + p.tuning[key % 12] / 100.0, inA[i], id, false, inB[i]);
             else if (inKind[i] == LIFT) x.synth.off(0, id);
-            else x.synth.slide(id, inA[i]);
+            else { x.synth.slide(id, inA[i]); continue; }
+            if (inOwn[i] && outbox != null) x.send(f0, key, inKind[i] == PRESS ? velocity(inA[i]) : 0);
         }
     }
+
+    /** Id of a drum hit that came from another device. */
+    private static final int FOREIGN = -2;
+
+    private static int velocity(float v) { return Math.max(1, Math.min(127, Math.round(v * 127))); }
 
     /** Works out the pump: a dip in level after every kick. */
     private void pump(Project p, int n) {
@@ -507,13 +652,17 @@ final class Engine implements Pool.Job {
             }
             if (best < 0) break;
             int off = (int) Math.max(0, Math.min(BLOCK - 1, x.when[best] - f0));
+            if (outbox != null && x.id[best] != FOREIGN) x.send(f0 + off, x.key[best], x.vel[best] > 0 ? velocity(x.vel[best]) : 0);
             if (x.vel[best] > 0) {
                 if (drums) x.drums.on(off, x.key[best], x.vel[best], x.bend[best]);
                 else x.synth.on(off, x.key[best] + p.tuning[x.key[best] % 12] / 100.0, x.vel[best], x.id[best], x.bend[best] == 1, 0);
             } else x.synth.off(off, x.id[best]);
             x.drop(best);
         }
-        double bpm = p.bpm;
+        double bpm = tempo();
+        float push = k.push;
+        if (push == push) v[Params.MACRO] = push;
+        x.synth.bend = bend[t];
         float[] l = x.l, r = x.r;
         Arrays.fill(x.in, 0);
         x.synth.effectMods(k, v, bpm, beat);
@@ -559,6 +708,14 @@ final class Engine implements Pool.Job {
         if (topR > peakR[t]) peakR[t] = topR;
     }
 
+    /** Next sample of the sync signal: a square pulse of 5 ms, as small groove machines expect it. */
+    private float pulse(double at) {
+        if (!moving) { pulseLeft = 0; return 0; }
+        double each = 96.0 / pulse;
+        if (at - Math.floor(at / each + 1e-9) * each < perFrame(tempo()) * 1.5) pulseLeft = SR / 200;
+        return pulseLeft-- > 0 ? 0.95f : 0;
+    }
+
     /** Reads a song curve, sliding from beat to beat. Beats without a value leave the control alone. */
     private static void curve(Project.Curve c, double beat, float[] into) {
         float[] v = c.v;
@@ -589,11 +746,24 @@ final class Engine implements Pool.Job {
         System.arraycopy(p.master, 0, masterNow, 0, masterNow.length);
         double beat = blockTick[b] / (4.0 * Project.TICKS);
         if (song && moving) for (Project.Curve c : p.curves) if (c.track < 0) curve(c, beat, masterNow);
-        bus.run(masterNow, sumL, sumR, sumEcho, sumRoom, p.bpm, BLOCK);
-        punch.run(sumL, sumR, BLOCK, p.bpm, beat, moving);
+        bus.run(masterNow, sumL, sumR, sumEcho, sumRoom, (float) tempo(), BLOCK);
+        punch.run(sumL, sumR, BLOCK, (float) tempo(), beat, moving);
+        Audition own = audition;
+        if (own != null) {
+            int at = own.at, n = Math.min(BLOCK, own.to - at);
+            for (int i = 0; i < n; i++) {
+                float k = 0.8f * (own.stop ? 1 - i / (float) BLOCK : Math.min(1, (own.to - at - i) / 256f));
+                sumL[i] += own.l[at + i] * k;
+                sumR[i] += own.r[at + i] * k;
+            }
+            own.at = at + Math.max(0, n);
+            if (own.at >= own.to || own.stop) audition = null;
+        }
         float topL = 0, topR = 0;
         for (int i = 0; i < BLOCK; i++) {
-            float l = sumL[i], r = sumR[i];
+            float l = Math.max(-1, Math.min(1, sumL[i])), r = Math.max(-1, Math.min(1, sumR[i]));
+            sumL[i] = l;
+            sumR[i] = r;
             if (clickEnv > 0.001f) {
                 clickPhase += clickHz / SR;
                 float k = (float) Math.sin(clickPhase * Math.PI * 2) * clickEnv * 0.35f;
@@ -603,6 +773,10 @@ final class Engine implements Pool.Job {
             }
             l = Math.max(-1, Math.min(1, l));
             r = Math.max(-1, Math.min(1, r));
+            if (pulse > 0 && live) {
+                r = (l + r) * 0.5f;
+                l = pulse(blockTick[b] + i * perFrame(tempo()));
+            }
             fifo[(o + i) * 2] = l;
             fifo[(o + i) * 2 + 1] = r;
             topL = Math.max(topL, Math.abs(l));

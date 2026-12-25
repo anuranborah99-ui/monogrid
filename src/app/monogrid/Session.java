@@ -25,6 +25,8 @@ import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import org.json.JSONException;
@@ -34,7 +36,14 @@ import org.json.JSONObject;
 final class Session {
     private static final int UNDO = 60;
 
-    interface Listener { void changed(); }
+    /** Songs whose file is still being written, so that nobody reads the one before. */
+    private static final Map<String, String> WAITING = new ConcurrentHashMap<>();
+
+    interface Listener {
+        void changed();
+        /** A file waits in {@link #exported} to be sent, or could not be written. */
+        void shared(boolean fine);
+    }
 
     final Context context;
     final Engine engine;
@@ -42,6 +51,8 @@ final class Session {
     final SharedPreferences prefs;
     /** Slow jobs, one after another: rendering drums, writing files. */
     final ExecutorService work = Executors.newSingleThreadExecutor();
+    /** Recordings kept on the phone. */
+    final Library library;
     Project project;
     /** File name of the open song. */
     String file;
@@ -53,6 +64,8 @@ final class Session {
     volatile float exportProgress = -1;
     volatile boolean exportCancel;
     final ArrayList<Uri> exported = new ArrayList<>();
+    /** The file in {@link #exported} is a song, not sound. */
+    boolean exportedSong;
     String exportMessage;
 
     /** One line of the song list. */
@@ -65,6 +78,10 @@ final class Session {
     Session(Context c) {
         context = c.getApplicationContext();
         prefs = context.getSharedPreferences("monogrid", Context.MODE_PRIVATE);
+        library = new Library(new File(context.getFilesDir(), "samples"));
+        library.tidy();
+        library.list();
+        Samples.source = library;
         file = prefs.getString("open", null);
         if (file == null) { // coming from version 2: open the beat that was open there
             int slot = prefs.getInt("slot", 0);
@@ -96,11 +113,12 @@ final class Session {
         return n;
     }
 
-    /** Renders the drum sounds a song needs, in the background. Call after changing a pad's sound. */
+    /** Makes ready the drums and recordings a song needs, in the background. Call after changing a sound. */
     void prepare(final Project p) {
         work.execute(new Runnable() {
             @Override public void run() {
-                for (Project.Track t : p.tracks) if (t.drums()) for (int d = 0; d < Params.PADS; d++) Drums.need((int) t.p[Params.pad(d, Params.P_SOUND)]);
+                if (p == project && exportProgress < 0) Samples.keep(p);
+                Samples.need(p);
             }
         });
     }
@@ -166,9 +184,10 @@ final class Session {
 
     Project read(String name) {
         AtomicFile f = at(name);
-        if (!f.getBaseFile().exists()) return null;
+        String waiting = WAITING.get(name);
+        if (waiting == null && !f.getBaseFile().exists()) return null;
         try {
-            return Project.load(new String(f.readFully(), StandardCharsets.UTF_8));
+            return Project.load(waiting != null ? waiting : new String(f.readFully(), StandardCharsets.UTF_8));
         } catch (IOException | JSONException | RuntimeException e) {
             Log.e("Monogrid", name, e);
             return null;
@@ -206,19 +225,25 @@ final class Session {
         main.removeCallbacks(autosave);
         final String text = project.save(), name = file;
         prefs.edit().putString("open", name).apply();
-        work.execute(new Runnable() { @Override public void run() { write(name, text); } });
+        WAITING.put(name, text);
+        work.execute(new Runnable() { @Override public void run() {
+            if (write(name, text)) WAITING.remove(name, text); // a song that could not be written stays in memory
+            else main.post(new Runnable() { @Override public void run() { if (listener != null) listener.shared(false); } });
+        } });
     }
 
-    private void write(String name, String text) {
+    private boolean write(String name, String text) {
         AtomicFile f = at(name);
         FileOutputStream o = null;
         try {
             o = f.startWrite();
             o.write(text.getBytes(StandardCharsets.UTF_8));
             f.finishWrite(o);
+            return true;
         } catch (IOException e) {
             Log.e("Monogrid", "save", e);
             if (o != null) f.failWrite(o);
+            return false;
         }
     }
 
@@ -248,7 +273,7 @@ final class Session {
         save();
     }
 
-    void delete(String name) { if (!name.equals(file)) at(name).delete(); }
+    void delete(String name) { if (!name.equals(file)) { WAITING.remove(name); at(name).delete(); } }
 
     void duplicate() {
         Project p = copy();
@@ -274,6 +299,7 @@ final class Session {
     }
 
     void keepSound(Project.Track t, String name) {
+        while (Uri.encode(name).length() > 200) name = name.substring(0, name.offsetByCodePoints(name.length(), -1)); // file names have a limit
         t.patch = name;
         try {
             write("sounds/" + Uri.encode(name) + ".json", Project.sound(t).toString());
@@ -290,21 +316,47 @@ final class Session {
 
     void deleteSound(String name) { at("sounds/" + Uri.encode(name) + ".json").delete(); }
 
+    /** Copies a recording into the phone's music folder and offers to send it. */
+    void share(final int id) {
+        final Library.Item item = library.find(id);
+        if (item == null || exportProgress >= 0) return;
+        work.execute(new Runnable() {
+            @Override public void run() {
+                Uri u = null;
+                try {
+                    u = put(plain(item.name) + ".wav", "audio/x-wav", new Body() { @Override public boolean write(OutputStream o) throws IOException { library.copy(id, o); return true; } });
+                } catch (IOException | RuntimeException e) { Log.e("Monogrid", "share", e); }
+                final Uri done = u;
+                main.post(new Runnable() { @Override public void run() { if (done != null) { exported.clear(); exportedSong = false; exported.add(done); } if (listener != null) listener.shared(done != null); } });
+            }
+        });
+    }
+
+    /** A name that is safe in every file system. */
+    static String plain(String s) {
+        s = s.replaceAll("[^A-Za-z0-9 _-]", "").trim();
+        return s.isEmpty() ? "Monogrid" : s;
+    }
+
     // ---- export ----
 
-    static final int MIX = 0, STEMS = 1, MIDI = 2;
+    static final int MIX = 0, SMALL = 1, STEMS = 2, MIDI = 3, SONG = 4;
 
     private interface Body { boolean write(OutputStream o) throws IOException; }
 
     /** Writes one file into Music/Monogrid. Returns null if it was cancelled. */
     private Uri put(String name, String mime, Body body) throws IOException {
+        return put(MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), Environment.DIRECTORY_MUSIC, name, mime, body);
+    }
+
+    private Uri put(Uri where, String folder, String name, String mime, Body body) throws IOException {
         ContentResolver r = context.getContentResolver();
         ContentValues v = new ContentValues();
         v.put(MediaStore.Audio.Media.DISPLAY_NAME, name);
         v.put(MediaStore.Audio.Media.MIME_TYPE, mime);
-        v.put(MediaStore.Audio.Media.RELATIVE_PATH, Environment.DIRECTORY_MUSIC + "/Monogrid");
+        v.put(MediaStore.Audio.Media.RELATIVE_PATH, folder + "/Monogrid");
         v.put(MediaStore.Audio.Media.IS_PENDING, 1);
-        Uri uri = r.insert(MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), v);
+        Uri uri = r.insert(where, v);
         if (uri == null) throw new IOException("no destination");
         boolean whole = false;
         try {
@@ -332,7 +384,7 @@ final class Session {
         exportCancel = false;
         exported.clear();
         exportMessage = null;
-        final String name = p.title.replaceAll("[^A-Za-z0-9 _-]", "").trim() + " " + p.bpm + " bpm "
+        final String name = plain(p.title) + " " + p.bpm + " bpm "
                 + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
         new Thread("export") {
             @Override public void run() {
@@ -340,13 +392,19 @@ final class Session {
                 String message = "Saved to Music/Monogrid";
                 try {
                     Wavetables.prepare();
-                    for (Project.Track t : p.tracks) {
-                        if (t.drums()) for (int d = 0; d < Params.PADS; d++) Drums.need((int) t.p[Params.pad(d, Params.P_SOUND)]);
-                    }
+                    Samples.need(p);
                     if (what == MIDI) {
                         done.add(put(name + ".mid", "audio/midi", new Body() {
                             @Override public boolean write(OutputStream o) throws IOException { o.write(Midi.write(p, scene)); return true; }
                         }));
+                    } else if (what == SONG) {
+                        done.add(put(MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), Environment.DIRECTORY_DOWNLOADS, name + SongFile.ENDING, "application/octet-stream", new Body() {
+                            @Override public boolean write(OutputStream o) throws IOException { SongFile.write(p, library, o); return true; }
+                        }));
+                        message = "Saved to Download/Monogrid";
+                    } else if (what == SMALL) {
+                        Uri u = small(p, scene, repeats, name);
+                        if (u != null) done.add(u);
                     } else {
                         final int files = what == STEMS ? p.tracks.length : 1;
                         for (int i = 0; i < files && !exportCancel; i++) {
@@ -372,6 +430,7 @@ final class Session {
                 final String text = message;
                 main.post(new Runnable() {
                     @Override public void run() {
+                        exportedSong = what == SONG;
                         exported.addAll(done);
                         exportMessage = text;
                         exportProgress = -1;
@@ -380,6 +439,26 @@ final class Session {
                 });
             }
         }.start();
+    }
+
+    /** Encodes into a private file first, because the container needs to go back and forth in it. */
+    private Uri small(Project p, int scene, int repeats, String name) throws IOException {
+        final File f = File.createTempFile("export", ".m4a", context.getCacheDir());
+        try {
+            AudioFile.Encoder e = new AudioFile.Encoder(f);
+            boolean whole;
+            try {
+                whole = Wav.render(p, scene, repeats, -1, e, new Wav.Progress() { @Override public boolean update(float x) { exportProgress = x; return !exportCancel; } });
+                if (whole) e.finish();
+            } finally { e.close(); }
+            if (!whole) return null;
+            return put(name + ".m4a", "audio/mp4", new Body() {
+                @Override public boolean write(OutputStream o) throws IOException {
+                    try (java.io.InputStream in = new java.io.FileInputStream(f)) { byte[] b = new byte[1 << 16]; for (int n; (n = in.read(b)) > 0; ) o.write(b, 0, n); }
+                    return true;
+                }
+            });
+        } finally { f.delete(); }
     }
 
     private static boolean silent(Project p, int t, int scene) {

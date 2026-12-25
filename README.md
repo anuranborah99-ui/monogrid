@@ -1,15 +1,15 @@
 <p><img src="docs/images/hero.png" width="100%" alt="Monogrid: a groovebox, wavetable synth and song studio for Android"></p>
 
 <p align="center">
-  <img src="docs/badges/version.svg" alt="Version 3.2.1">
+  <img src="docs/badges/version.svg" alt="Version 4.0">
   <img src="docs/badges/android.svg" alt="Android 10 or later">
-  <img src="docs/badges/size.svg" alt="APK 533 kB">
+  <img src="docs/badges/size.svg" alt="APK 595 kB">
   <img src="docs/badges/libraries.svg" alt="No libraries">
   <img src="docs/badges/internet.svg" alt="No internet permission">
 </p>
 
 <p align="center">
-  <b><a href="https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-3.2.1.apk">Download the APK</a></b>
+  <b><a href="https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.0.apk">Download the APK</a></b>
   &nbsp;·&nbsp; <a href="#first-song">First song</a>
   &nbsp;·&nbsp; <a href="#releases">Releases</a>
   &nbsp;·&nbsp; <a href="#how-it-works">How it works</a>
@@ -19,7 +19,7 @@ Monogrid makes whole songs on a phone. Pick a style and it writes drums, bass, c
 
 Somebody who has never read a note can finish a song with it. Somebody who has can open the same track and find a three-oscillator wavetable synth with a modulation matrix.
 
-There are no samples in the app. Every drum, string and bass is calculated on the phone.
+No samples come with the app. Every drum, string and bass is calculated on the phone. Your own recordings can join them.
 
 ## In numbers
 
@@ -29,7 +29,7 @@ There are no samples in the app. Every drum, string and bass is calculated on th
 - **68** wavetables, **14** warps, **15** filter types
 - **8** effects per track, **16** live effects for performing
 - **21** scales and **30** chord types
-- **10** lessons and **17** help pages
+- **10** lessons and **19** help pages
 
 ## Song
 
@@ -73,7 +73,25 @@ Four macros cover most needs. Behind them is a complete synth.
 - **Keys** in the song's scale, eight **chord pads**, and **Flow**, which plays along while a finger slides.
 - **Keep that** saves what you just played, even if nothing was recording.
 - **Hum a tune** or beatbox a rhythm. Monogrid finds the notes, tempo and chords, then builds a song around them.
-- **MIDI keyboards** plugged into the phone play the selected track.
+
+## Record
+
+<p><img src="docs/images/record.png" width="100%" alt="Record a sound, trim it, and the Connections page"></p>
+
+- **From the app:** one note, one clip as a loop, a track, or everything that plays.
+- **From outside:** the microphone, or a WAV, MP3, M4A, FLAC or OGG file.
+- **Then** trim, reverse or loop it, and play it on the keys or from a drum pad.
+
+## Connections
+
+Monogrid can sit in the middle of a bigger setup.
+
+- **MIDI in:** keyboards, pads and knobs over USB or Bluetooth. Teach any knob a control.
+- **MIDI out:** other gear plays the notes, one channel per track.
+- **Clock:** lead other gear, or follow it.
+- **Sync pulse** on the left side of the headphones, for gear without MIDI.
+- **Other music apps** on the phone can play Monogrid and be played by it.
+- **Background:** keep sounding while another app is open.
 
 ## Mix
 
@@ -95,6 +113,12 @@ The question mark on any page explains it, using the names in your own song. Hol
 
 Five full-screen visuals, drawn from the notes and the sound being played.
 
+## Every screen
+
+<p><img src="docs/images/screens.png" width="100%" alt="The Track page on a tablet and on an open fold"></p>
+
+Checked in 16 window sizes, from the cover screen of a flip phone to a desktop window, and with large system text.
+
 ## Light, dark and sideways
 
 <p><img src="docs/images/light.png" width="100%" alt="Song, Track and Mix in the light theme"></p>
@@ -103,7 +127,7 @@ Five full-screen visuals, drawn from the notes and the sound being played.
 
 ## Install
 
-1. [Download Monogrid 3.2.1](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-3.2.1.apk) on the phone.
+1. [Download Monogrid 4.0](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.0.apk) on the phone.
 2. Open the file and allow the install.
 3. If a Samsung phone blocks it, open Settings, Security and privacy, Auto Blocker, and turn it off for the install.
 
@@ -119,19 +143,21 @@ Needs Android 10 or later. Updates install over the old version and keep your so
 
 ## Export
 
-- **Finished mix:** WAV, 24-bit, 48 kHz.
+- **Finished mix:** 24-bit WAV at 48 kHz, or a smaller M4A.
 - **One file per track**, for mixing in a studio program.
 - **MIDI notes**, for other instruments.
+- **The song itself** as a `.monogrid` file with its recordings, to open on another phone.
 
 Files are saved on the phone in `Music/Monogrid`.
 
 ## Privacy
 
-Monogrid has no internet permission, so nothing can leave the phone unless you share it. No account, no ads, no tracking. The microphone is used only while you hum, and the recording is analysed on the phone and not saved.
+Monogrid has no internet permission, so nothing can leave the phone unless you share it. No account, no ads, no tracking. The microphone is used only while you hum or record. What you hum is analysed on the phone and not saved. Sounds you record are kept inside the app and left out of cloud backups.
 
 ## Releases
 
-- **[Monogrid 3.2.1](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-3.2.1.apk)** (latest)<br>New logo and app icon. [Notes](CHANGELOG.md#321)
+- **[Monogrid 4.0](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.0.apk)** (latest)<br>Recordings, connections, every screen size. [Notes](CHANGELOG.md#40)
+- **[Monogrid 3.2.1](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-3.2.1.apk)**<br>New logo and app icon. [Notes](CHANGELOG.md#321)
 - **[Monogrid 3.2](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-3.2.apk)**<br>Ideas on the main screens, guided tour. [Notes](CHANGELOG.md#32)
 - **[Monogrid 3.1](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-3.1.apk)**<br>One connected flow: Song, Track, Mix. [Notes](CHANGELOG.md#31)
 - **[Monogrid 3.0](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-3.0.apk)**<br>Rewritten: synth, scenes, timeline, humming. [Notes](CHANGELOG.md#30)
@@ -146,11 +172,11 @@ Every APK is signed with the same key. Checksums are in [`SHA256SUMS`](releases/
 
 <p><img src="docs/images/architecture.png" width="100%" alt="From an idea to sound: writers, project, engine, tracks, master and output"></p>
 
-About 26,700 lines of plain Java in 50 files, with no libraries.
+About 30,000 lines of plain Java in 64 files, with no libraries.
 
 - **Sound.** The engine renders blocks of 64 frames at 48 kHz. The audio thread never allocates, locks or waits for a file.
 - **Music.** Styles, scenes and variations are written from rules about rhythm, harmony and voice leading. No network and no AI model.
-- **Screen.** One custom view draws every page at the size it is given, from small phones to tablets.
+- **Screen.** One custom view draws every page at the size it is given, from small phones to desktop windows.
 - **Songs.** Saved as JSON after each change. Files from every earlier version still open.
 
 [`DESIGN.md`](DESIGN.md) describes each class and the rules the code follows.
@@ -179,13 +205,15 @@ The APK is written to `build/Monogrid.apk`. An APK signed with another key does 
 
 ## Tests
 
-84 tests: 10 for the engine and saved songs, and 74 that tap through the real app in a simulated phone with Robolectric. They cover portrait, landscape, small phones and tablets.
+About 240 tests. Some measure the engine, saved songs, MIDI timing and damaged files. The others tap through the real app in a simulated phone with Robolectric, in 16 window sizes, and some of them tap at random.
 
 The screenshots on this page come from the same setup: `GalleryTest` takes them and `tools/gallery.js` frames them. `tools/logo.py` draws the [logo](docs/logo) and the app icon.
 
 ## Known limits
 
 - The automated tests do not replace a real phone. Processor load and touch feel depend on the device.
+- MIDI gear, MP3 and M4A files and background playback use parts of Android that the simulated phone does not have.
+- Not possible: Ableton Link and MIDI over Wi-Fi, which need internet permission, and running as a plug-in inside a computer studio program.
 - Humming works best in a quiet room, with short sounds and small gaps.
 - The mix of the built-in styles was balanced by measurement.
 

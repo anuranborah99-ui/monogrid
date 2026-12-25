@@ -1,7 +1,6 @@
 package app.monogrid;
 
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.os.SystemClock;
@@ -209,7 +208,7 @@ final class Stage extends Screen {
             float y = gt + i * rowH;
             boolean dim = (used >> i & 1) == 0 || focus >= 0 && focus != i;
             int ink = dim ? Look.mix(k.surface, k.track(i), 0.35f) : k.track(i);
-            u.icon(Drums.PICTURES[Project.range((int) d.p[Params.pad(i, Params.P_SOUND)], 0, Drums.PICTURES.length - 1)], gl + 10, y + rowH / 2, Math.min(18, rowH - 3), ink);
+            u.icon(Drums.picture(Drums.on(d, i)), gl + 10, y + rowH / 2, Math.min(18, rowH - 3), ink);
             for (int s = 0; s < 16; s++) {
                 float x = gl + head + s * cw;
                 boolean hit = grid[i][s] > 0, now = pos >= 0 && (int) pos == s;

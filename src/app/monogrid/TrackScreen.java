@@ -23,7 +23,15 @@ final class TrackScreen extends Screen {
     @Override String help() { return "track"; }
 
     @Override void draw(Ui u, float l, float t, float r, float b) {
-        boolean wide = r - l >= 560 && r - l > (b - t) * 1.2f, low = !wide && b - t < 440;
+        boolean wide = r - l >= 560 && r - l > (b - t) * 0.95f || r - l >= 420 && b - t < 300, low = !wide && b - t < 440;
+        if (!wide && v.low()) { // no room for keys: they have a page of their own
+            head(u, l, t, r);
+            notes(u, l, t + 40, r, b - 90);
+            ideas(u, l, b - 90, r);
+            sound(u, l, b - 48, r, true);
+            u.spot("keys", r - 90, b - 48, r - 52, b - 4);
+            return;
+        }
         if (wide) {
             float mid = Math.round(l + (r - l) * 0.52f);
             head(u, l, t, mid);
@@ -104,14 +112,15 @@ final class TrackScreen extends Screen {
         u.round(a, t, z, b, 14, q.low);
         zoom(u, StudioView.SOUND, r - 2, cy);
         float end = z - 42;
+        if (low && v.low()) { u.iconButton(ZOOM, StudioView.PLAY, end - 18, cy, "piano", false, true); end -= 38; }
         int pad = Project.range(notes().row, 0, Params.PADS - 1);
         if (k.drums()) { // which drum the knobs turn
-            int s = NotesScreen.soundOf(k, pad);
-            String n = NotesScreen.sound(s);
+            int s = Drums.on(k, pad);
+            String n = Drums.label(s);
             float w = Math.min(120, u.width(n, Ui.SMALL) + 40);
             end -= w;
             u.round(end, cy - 16, end + w, cy + 16, 8, u.hot(PAD, 0, 0) ? q.highest : q.high);
-            u.icon(Drums.PICTURES[s], end + 16, cy, 17, q.track(v.track));
+            u.icon(Drums.picture(s), end + 16, cy, 17, q.track(v.track));
             u.text(n, end + 30, cy, Ui.SMALL, q.on, Ui.LEFT, w - 36);
             u.hit(PAD, pad, 0, end, t, end + w, t + 44);
             end -= 6;

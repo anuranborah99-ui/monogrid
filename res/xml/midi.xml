@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<devices>
+    <device name="Monogrid" manufacturer="Monogrid" product="Monogrid">
+        <input-port name="Play Monogrid" />
+        <output-port name="From Monogrid" />
+    </device>
+</devices>

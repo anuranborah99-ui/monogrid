@@ -81,6 +81,7 @@ final class Tour extends Screen {
                 l.add(new Step("panel", "Change the chosen clip", "New idea writes a fresh clip. Vary changes it a little. Simpler and Busier take notes away or add some. Fill ends it with a run-up, Mangle chops it into something strange. The arrow at the top undoes any of it."));
                 l.add(new Step("next", "Add more scenes", "Next scene writes what could follow the chosen one: a build, a drop, a break and more. Three or four scenes are enough for a song."));
                 l.add(new Step("bar", "What you hear", "The left button plays and stops. The name beside it is what plays now: one scene going round, or the whole song. Tap the name to switch."));
+                l.add(new Step("more", "Out into the world", "Behind these dots you export the song as sound, notes or one file, and link other gear under Connections: MIDI keyboards, grooveboxes, a shared clock and other music apps."));
                 break;
             }
             case TIMELINE:
@@ -117,6 +118,8 @@ final class Tour extends Screen {
                 l.add(new Step("name", "The sound of " + k.name, "Tap the name for the whole library, or step through it with the arrows. The dice makes a new sound, and the disk saves yours."));
                 l.add(new Step("tabs", k.drums() ? "Parts of the kit" : "Parts of the synth", k.drums() ? "Pads sets the sound, tuning and length of each drum. The others add effects to the whole kit."
                         : "Start with the first one, it has the most useful knobs. The others go deeper: oscillators make the raw tone, filters darken it, envelopes shape it over time, LFOs keep it moving and effects finish it."));
+                l.add(k.drums() ? new Step(null, "Your own sounds", "Hold a pad below to put a recording on it: a note of a synth, a clip, the microphone or a sound file.")
+                        : new Step("recording", "Turn it into a recording", "Record a sound keeps this sound, or the whole clip, as a recording. Trim it and play it from a drum pad or over the keys of another track."));
                 l.add(new Step(null, "Hold to learn more", "Hold any knob or slider to read what it does. Tap it twice to set it back."));
                 break;
             default:
@@ -136,7 +139,7 @@ final class Tour extends Screen {
         Step s = all.get(at);
         float[] want = s.spot == null ? null : u.spots.get(s.spot);
         float[] q = null;
-        float w = v.getWidth() / v.getResources().getDisplayMetrics().density, h = v.getHeight() / v.getResources().getDisplayMetrics().density;
+        float w = v.getWidth() / v.scale(), h = v.getHeight() / v.scale();
         if (want != null) {
             q = new float[]{Math.max(l + 3, want[0] - 3), Math.max(t, want[1] - 3), Math.min(r - 3, want[2] + 3), Math.min(b, want[3] + 3)};
             if (!s.text.equals(shown)) { shown = s.text; System.arraycopy(placed ? lit : q, 0, from, 0, 4); movedAt = u.now; }
@@ -173,16 +176,19 @@ final class Tour extends Screen {
         else if (low) { x = spot[0] - l > r - spot[2] ? Math.max(l + 12, spot[0] - 12 - w) : Math.min(r - 12 - w, spot[2] + 12); y = Math.max(t + 6, Math.min(b - tall - 6, spot[1])); }
         else y = b - spot[3] > spot[1] - t ? b - tall - 12 : t + 12;
         u.round(x, y, x + w, y + tall, 20, u.k.high);
+        u.spot("card", x, y, x + w, y + tall);
         u.hit(NOTHING, 9, 0, x, y, x + w, y + tall);
         u.text(s.head, x + 16, y + 24, Ui.SUBHEAD, u.k.on, Ui.LEFT, w - 68);
         u.iconButton(CLOSE, 0, x + w - 24, y + 24, "close", false, true);
         u.paragraph(s.text, x + 16, y + 42, w - 32, Ui.BODY, u.k.soft);
         float q = y + tall - 48;
-        String next = !last ? "Next" : page < MIX ? "Next: " + NAMES[page + 1] : "Done";
+        String next = !last ? "Next" : page < MIX && v.project().tracks.length > 0 ? "Next: " + NAMES[page + 1] : "Done";
         float nw = u.width(next, Ui.LABEL) + 36;
         u.button(NEXT, 0, x + w - 14 - nw, q, x + w - 14, q + 38, next, null, Ui.FILLED, true);
         if (at > 0) u.button(BACK, 0, x + w - 22 - nw - 68, q, x + w - 22 - nw, q + 38, "Back", null, Ui.PLAIN, true);
-        u.text(NAMES[page] + ", " + (at + 1) + " of " + n, x + 16, q + 19, Ui.NOTE, u.k.faint, Ui.LEFT);
+        String count = (at + 1) + " of " + n, whole = NAMES[page] + ", " + count;
+        float room = w - 32 - nw - (at > 0 ? 76 : 8);
+        u.text(u.width(whole, Ui.NOTE) > room ? count : whole, x + 16, q + 19, Ui.NOTE, u.k.faint, Ui.LEFT);
     }
 
     @Override void doubleTap(int id, int a, int b, float x, float y) { tap(id, a, b, x, y); }
@@ -192,6 +198,7 @@ final class Tour extends Screen {
         else if (id == BACK) at = Math.max(0, at - 1);
         else if (id == NEXT) {
             if (at < steps().size() - 1) at++;
+            else if (v.project().tracks.length == 0) v.endTour(); // nothing to show yet
             else if (page == SCENES) { song().view = SongScreen.TIMELINE; song().calm(); }
             else if (page == TIMELINE) v.go(StudioView.TRACK);
             else if (page == TRACK) v.go(StudioView.MIX);

@@ -29,8 +29,18 @@ final class AudioOut extends Thread {
 
     void quit() { synchronized (lock) { quit = true; lock.notifyAll(); } }
 
-    /** Engine frame leaving the speaker now. */
-    long heardFrame() {
+    /** Engine frame leaving the speaker now. Any thread. */
+    long heardFrame() { return heardFrame(System.nanoTime()); }
+
+    /** Engine frame that leaves the speaker at a moment close to now. */
+    synchronized long heardFrame(long nanos) {
+        return nowFrame() + (nanos - System.nanoTime()) * Engine.SR / 1000000000L;
+    }
+
+    /** Moment at which an engine frame leaves the speaker, in nanoseconds of the system clock. */
+    synchronized long heardAt(long frame) { return System.nanoTime() + (frame - nowFrame()) * 1000000000L / Engine.SR; }
+
+    private long nowFrame() {
         AudioTrack t = track;
         if (t == null) return engine.framesRendered();
         try {
@@ -70,13 +80,14 @@ final class AudioOut extends Thread {
         float[] buf = new float[burst * 2];
         AudioTrack t = null;
         boolean running = false;
-        int quiet = 0, underruns = 0;
+        int quiet = 0, underruns = 0, away = 0;
         while (!quit) {
             boolean idle = quiet > Engine.SR * 3 && !engine.hasWork();
-            if (!foreground || idle) {
+            // Leaving the app lets echo and reverb ring out for up to two seconds, so that they are not heard at the next start.
+            if (!foreground && !engine.stopping() && (!running || quiet > Engine.SR / 10 || away > Engine.SR * 2) || idle) {
                 if (running) { t.pause(); running = false; }
                 synchronized (lock) {
-                    while (!quit && (!foreground || !engine.hasWork())) {
+                    while (!quit && (!foreground && !engine.stopping() || !engine.hasWork() && !engine.stopping())) {
                         try { lock.wait(); } catch (InterruptedException e) { return; }
                     }
                 }
@@ -87,6 +98,7 @@ final class AudioOut extends Thread {
                 if (t == null) { t = open(); underruns = 0; }
                 if (!running) { t.play(); running = true; }
                 float top = engine.render(buf, burst);
+                away = foreground ? 0 : away + burst;
                 quiet = top > 0.0005f ? 0 : quiet + burst;
                 int n = t.write(buf, 0, buf.length, AudioTrack.WRITE_BLOCKING);
                 if (n < 0) throw new IllegalStateException("write " + n);

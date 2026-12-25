@@ -15,11 +15,18 @@ final class MixScreen extends Screen {
     private int pair;
 
     @Override void draw(Ui u, float l, float t, float r, float b) {
-        boolean wide = r - l > 560;
-        float end = wide ? Math.min(l + 16 + 300, r - 16) : r - 16;
+        float chips = 24;
+        for (String s : PAIR_NAMES) chips += u.chipWidth(s, null) + 8;
+        boolean wide = r - l > 560, short1 = v.low() && mode == TRACKS;
+        float bar = r - l - 32 - 8 - chips, end = short1 ? r - 24 - u.chipWidth(PAIR_NAMES[pair], "down") : wide ? l + 16 + Math.max(190, Math.min(300, bar)) : r - 16;
         u.spot("modes", l + 12, t + 2, end + 4, t + 46);
         u.segments(H_MODE, l + 16, t + 6, end, new String[]{"Tracks", "Master", "Balance"}, mode);
-        if (mode == TRACKS) {
+        if (short1) { // one button that goes through the pairs
+            u.chip(H_PAIR, (pair + 1) % PAIRS.length, end + 8, t + 8, PAIR_NAMES[pair], "down", false);
+            u.spot("pairs", end + 4, t + 4, r - 12, t + 44);
+            u.spot("strips", l + 4, t + 46, r - 4, b - 2);
+            strips(u, l, t + 48, r, b - 4);
+        } else if (mode == TRACKS) {
             float x = wide ? end + 16 : l + 16, y = wide ? t + 8 : t + 50;
             for (int i = 0; i < PAIRS.length; i++) x = u.chip(H_PAIR, i, x, y, PAIR_NAMES[i], null, i == pair);
             u.spot("pairs", wide ? end + 12 : l + 12, y - 3, Math.min(r - 4, x), y + 35);
@@ -35,7 +42,7 @@ final class MixScreen extends Screen {
         Project.Track[] ts = v.project().tracks;
         int n = ts.length;
         boolean low = b - t < 350; // little height: knobs stand beside the fader
-        float gap = 4, w = Math.max(low ? 104 : 58, Math.min(low ? 132 : 112, (r - l - 32 - gap * (n - 1)) / n)), all = n * (w + gap) - gap + 32;
+        float gap = 4, w = Math.max(low ? 104 : 58, Math.min(low ? 170 : 190, (r - l - 32 - gap * (n - 1)) / n)), all = n * (w + gap) - gap + 32;
         Ui.Scroll s = u.scroll("mix", l, t, r, b, all, b - t, -1);
         float x = l + 16 - s.x;
         for (int i = 0; i < n; i++, x += w + gap) if (x < r && x + w > l) if (low) flat(u, i, ts[i], x, t, x + w, b); else tall(u, i, ts[i], x, t, x + w, b);
@@ -55,8 +62,9 @@ final class MixScreen extends Screen {
         u.text(k.name, cx, t + 43, Ui.TINY, heard ? u.k.on : u.k.faint, Ui.CENTRE, r - l - 4);
         u.hit(H_NAME, i, 0, l, t, r, t + 52);
         float y = t + 74;
-        for (int q = 0; q < 2; q++, y += 56) v.knob(i, PAIRS[pair][q], cx, y, 15, v.name(i, PAIRS[pair][q]), ink(i));
-        v.knob(i, Params.PAN, cx, y, 15, v.name(i, Params.PAN), ink(i));
+        float size = r - l > 100 ? 18 : 15;
+        for (int q = 0; q < 2; q++, y += 58) v.knob(i, PAIRS[pair][q], cx, y, size, v.name(i, PAIRS[pair][q]), ink(i));
+        v.knob(i, Params.PAN, cx, y, size, v.name(i, Params.PAN), ink(i));
         y += 40;
         fader(u, i, cx, y, b - 92);
         u.text(v.text(i, Params.VOLUME, v.shown(i, Params.VOLUME)), cx, b - 78, Ui.TINY, v.moving(i, Params.VOLUME) ? u.k.on : u.k.faint, Ui.CENTRE);

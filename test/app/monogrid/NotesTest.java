@@ -43,7 +43,7 @@ public class NotesTest extends Phone {
     hold(N, NotesScreen.NAMES, 0, 0); assertTrue(v.topSheet() instanceof NotesPadSheet); shot("notes_sheet_pad");
     v.u.scroll("sheet Drum sound").to(0, 1000); draw(); shot("notes_sheet_pad2"); int before = count(); slide(NotesPadSheet.class, 0, 60); assertNotEquals(before, count());
     v.u.scroll("sheet Drum sound").to(0, 0); draw(); tap(NotesPadSheet.class, 1, 0, 0); shot("notes_sheet_sounds");
-    Ui.Hit h = null; draw(); for (Ui.Hit x : v.u.hits) if (x.screen instanceof NotesSoundSheet && x.id == 1 && x.bottom - x.t > 30) h = x; tapAt(cx(h), cy(h)); v.closeSheets();
+    Ui.Hit h = null; draw(); for (Ui.Hit x : v.u.hits) if (x.screen instanceof PadSheet && x.id == PadSheet.ROW && x.bottom - x.t > 30) h = x; tapAt(cx(h), cy(h)); v.closeSheets();
     // 128 steps and zoom
     blank(128); v.clip().set(Arrays.asList(Maker.make(new Random(3), s.project, v.track, v.scene, 0, new Maker.Feel()).notes)); Project.Clip c = v.clip(); c.steps = 16; c.resize(128); draw(); shot("notes_drums_long");
     drag(N, NotesScreen.VIEW, 0, 0, 80, 0); assertTrue(n.sx > 60); tap(N, NotesScreen.CHIP, NotesScreen.C_VIEW, 0); assertEquals(32, n.seen, 0); shot("notes_drums_32");
@@ -86,7 +86,7 @@ public class NotesTest extends Phone {
     v.closeSheet(); v.project().scenes[v.scene].chords = new Project.Chord[0]; n.allKeys = false; s.project.scale = 0; draw(); draw(); shot("notes_roll_nochords");
   }
 
-  void pinch() { float d = v.getResources().getDisplayMetrics().density, x = (n.gl + n.gr) / 2, y = (n.gt + n.gb) / 2; long t = android.os.SystemClock.uptimeMillis();
+  void pinch() { float d = v.scale(), x = (n.gl + n.gr) / 2, y = (n.gt + n.gb) / 2; long t = android.os.SystemClock.uptimeMillis();
     two(android.view.MotionEvent.ACTION_DOWN, t, 1, x - 30, x + 30, y, d); two(android.view.MotionEvent.ACTION_POINTER_DOWN | 1 << 8, t, 2, x - 30, x + 30, y, d);
     for (int i = 1; i < 12; i++) { wait(10); two(android.view.MotionEvent.ACTION_MOVE, t, 2, x - 30 - i * 4, x + 30 + i * 4, y, d); }
     two(android.view.MotionEvent.ACTION_POINTER_UP | 1 << 8, t, 2, x - 74, x + 74, y, d); two(android.view.MotionEvent.ACTION_UP, t, 1, x - 74, x + 74, y, d); wait(300); draw(); }

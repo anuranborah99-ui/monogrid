@@ -78,8 +78,9 @@ public class MixTest extends Phone {
     tap(x, 4, 0, 0); assertTrue(s.exportProgress >= 0); shot("export_run"); export(); shot("export_done"); assertEquals(s.exportMessage, 1, s.exported.size());
     File f = Media.files.get(Media.n); long frames = Math.round(s.project.sceneSteps(v.scene) * (double) Project.TICKS / Engine.perFrame(200)) + 48000 * 3; assertEquals(44 + frames * 6, f.length()); assertTrue(Media.names.get(Media.n).endsWith(".wav"));
     byte[] w = java.nio.file.Files.readAllBytes(f.toPath()); int top = 0; for (int i = 46; i < w.length; i += 3) top = Math.max(top, Math.abs(w[i])); assertTrue("loud enough: " + top, top > 25);
-    tap(x, 7, 0, 0); tap(x, 3, 2, 0); tap(x, 4, 0, 0); export(); byte[] m = java.nio.file.Files.readAllBytes(Media.files.get(Media.n).toPath()); assertEquals("MThd", new String(m, 0, 4)); assertTrue(m.length > 200);
-    tap(x, 7, 0, 0); tap(x, 3, 1, 0); tap(x, 4, 0, 0); export(); assertTrue(s.exported.size() > 2); shot("export_stems");
+    tap(x, 7, 0, 0); tap(x, 3, 4, 0); tap(x, 4, 0, 0); export(); assertEquals(1, s.exported.size()); assertTrue(s.exportedSong); assertTrue(Media.names.get(Media.n).endsWith(".monogrid")); try (InputStream in = new FileInputStream(Media.files.get(Media.n))) { assertEquals(s.project.save(), SongFile.any(in, s.library).save()); }
+    tap(x, 7, 0, 0); tap(x, 3, 3, 0); tap(x, 4, 0, 0); export(); assertFalse(s.exportedSong); byte[] m = java.nio.file.Files.readAllBytes(Media.files.get(Media.n).toPath()); assertEquals("MThd", new String(m, 0, 4)); assertTrue(m.length > 200);
+    tap(x, 7, 0, 0); tap(x, 3, 2, 0); tap(x, 4, 0, 0); export(); assertTrue(s.exported.size() > 2); shot("export_stems");
     tap(x, 7, 0, 0); tap(x, 1, 0, 0); tap(x, 3, 0, 0); tap(x, 4, 0, 0); tap(x, 5, 0, 0); export(); assertEquals("Export cancelled", s.exportMessage); assertEquals(0, s.exported.size()); draw(); shot("export_cancel");
   }
   @Test public void settings() throws Exception {
@@ -88,7 +89,7 @@ public class MixTest extends Phone {
     tap(x, 4, 0, 0); shot("settings_snap"); tap(ChoiceSheet.class, 1, 0, 0); assertEquals(0, v.recorder.snap); tap(x, 5, 0, 0); tap(ChoiceSheet.class, 1, 1, 0); assertEquals(4, s.engine.launchSteps);
     v.recorder.snap = 24; s.engine.launchSteps = 16; SettingsSheet.restore(v); assertEquals(0, v.recorder.snap); assertEquals(4, s.engine.launchSteps);
     tap(x, 6, 0, 0); Class<?> t = SettingsSheet.TuningSheet.class; for (int i = 5; i >= 0; i--) { tap(t, 1, i, 0); assertEquals(i, SettingsSheet.tuning(s.project)); if (i == 1) shot("settings_tuning"); } s.undo(); assertEquals(1, SettingsSheet.tuning(s.project)); assertEquals(1, SettingsSheet.tuning(Project.load(s.project.save())));
-    v.closeSheets(); v.open(new MoreSheet()); tap(MoreSheet.class, 1, 5, 0); assertTrue(v.topSheet() instanceof AboutSheet); shot("about"); v.closeSheets(); v.open(new MoreSheet()); tap(MoreSheet.class, 1, 3, 0); assertTrue(v.full instanceof Stage); v.closeSheet();
+    v.closeSheets(); v.open(new MoreSheet()); tap(MoreSheet.class, 1, 6, 0); assertTrue(v.topSheet() instanceof AboutSheet); shot("about"); v.closeSheets(); v.open(new MoreSheet()); tap(MoreSheet.class, 1, 4, 0); assertTrue(v.full instanceof Stage); v.closeSheet();
   }
   @Test public void help() throws Exception {
     begin(2); Map<String, Integer> seen = new HashMap<>();
@@ -125,8 +126,8 @@ public class MixTest extends Phone {
   void tour(String n) throws Exception {
     Class<?> x = null; tab(4); v.setPlaying(true); run(3); shot(n + "_tracks"); tap(MIX, 1, 1, 0); shot(n + "_master"); tap(MIX, 1, 2, 0); shot(n + "_balance"); v.setPlaying(false);
     v.open(new SongsSheet()); shot(n + "_songs"); v.closeSheets(); NewSongSheet q = new NewSongSheet(); v.open(q); tap(NewSongSheet.class, 1, 3, 0); shot(n + "_new"); v.closeSheets(); wait(5000); v.open(new SongsSheet()); settle(); shot(n + "_songs2"); v.closeSheets(); v.setPlaying(false);
-    Screen[] all = {new MoreSheet(), new ExportSheet(), new SettingsSheet(), new SettingsSheet.TuningSheet(), new AboutSheet(), new HelpTopics(), new HelpSheet("mix"), new LessonsSheet(), new WelcomeSheet(), new DeleteSheet("Velvet tunnel", null)};
-    String[] names = {"more", "export", "settings", "tuning", "about", "help", "help_mix", "lessons", "welcome", "delete"};
+    Screen[] all = {new MoreSheet(), new ExportSheet(), new ConnectSheet(), new HelpSheet("connect"), new HelpSheet("record"), new ControlSheet(1, Params.VOLUME), new SettingsSheet(), new SettingsSheet.TuningSheet(), new AboutSheet(), new HelpTopics(), new HelpSheet("mix"), new LessonsSheet(), new WelcomeSheet(), new DeleteSheet("Velvet tunnel", null)};
+    String[] names = {"more", "export", "connect", "help_connect", "help_record", "volume", "settings", "tuning", "about", "help", "help_mix", "lessons", "welcome", "delete"};
     for (int i = 0; i < all.length; i++) { v.open(all[i]); shot(n + "_" + names[i]); v.closeSheets(); }
     wait(5000); v.open(new LessonSheet(0)); tap(LessonSheet.class, 5, 0, 0); tap(LessonSheet.class, 2, 0, 0); shot(n + "_lesson0"); v.closeSheets(); wait(5000); v.open(new LessonSheet(4)); run(1); shot(n + "_lesson4"); v.closeSheets(); wait(5000); v.open(new LessonSheet(9)); tap(LessonSheet.class, 5, 0, 0); tap(LessonSheet.class, 3, 1, 0); shot(n + "_lesson9"); tap(LessonSheet.class, 5, 0, 0); tap(LessonSheet.class, 5, 0, 0); shot(n + "_lessonend");
   }

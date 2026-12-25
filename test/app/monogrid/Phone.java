@@ -23,7 +23,7 @@ public abstract class Phone {
   Ui.Hit need(Class<?> c, int id, int a, int b) { Ui.Hit h = find(c, id, a, b); assertNotNull("nothing to touch: " + c + " " + id + "/" + a + "/" + b, h); return h; }
   float cx(Ui.Hit h) { return (h.l + h.r) / 2; } float cy(Ui.Hit h) { return (h.t + h.bottom) / 2; }
   /** Raw event in dp. a: 0 down, 1 up, 2 move. */
-  void ev(int a, float x, float y) { float d = v.getResources().getDisplayMetrics().density; if (a == 0) t0 = SystemClock.uptimeMillis(); MotionEvent e = MotionEvent.obtain(t0, SystemClock.uptimeMillis(), a, x * d, y * d, 0); v.dispatchTouchEvent(e); e.recycle(); }
+  void ev(int a, float x, float y) { float d = v.scale(); if (a == 0) t0 = SystemClock.uptimeMillis(); MotionEvent e = MotionEvent.obtain(t0, SystemClock.uptimeMillis(), a, x * d, y * d, 0); v.dispatchTouchEvent(e); e.recycle(); }
   void tapAt(float x, float y) { ev(0, x, y); wait(40); ev(1, x, y); wait(320); draw(); }
   void tap(Class<?> c, int id, int a, int b) { Ui.Hit h = need(c, id, a, b); tapAt(cx(h), cy(h)); }
   void hold(Class<?> c, int id, int a, int b) { Ui.Hit h = need(c, id, a, b); ev(0, cx(h), cy(h)); wait(600); ev(1, cx(h), cy(h)); wait(300); draw(); }

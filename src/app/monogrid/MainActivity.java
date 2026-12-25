@@ -3,6 +3,7 @@ package app.monogrid;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
 import android.content.ClipData;
 import android.content.Context;
@@ -13,6 +14,7 @@ import android.content.pm.PackageManager;
 import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Process;
@@ -23,6 +25,7 @@ import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 
 public final class MainActivity extends Activity implements StudioView.Host {
+    private static final int MICROPHONE = 1, NOTICE = 2, FILE = 10;
     private Session session;
     private AudioOut audio;
     private StudioView view;
@@ -30,7 +33,7 @@ public final class MainActivity extends Activity implements StudioView.Host {
     private AudioFocusRequest focus;
     private Object backCallback;
     private Runnable afterPermission;
-    private MidiKeys keys;
+    private MidiLink midi;
 
     private final BroadcastReceiver unplugged = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) { setPlaying(false); }
@@ -61,11 +64,42 @@ public final class MainActivity extends Activity implements StudioView.Host {
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
         view = new StudioView(this, session, this);
         setContentView(view);
-        keys = new MidiKeys(this, view);
+        midi = new MidiLink(this, view, audio);
+        view.midi = midi;
+        Background.stop = quiet;
+        if (state == null) receive(getIntent());
+    }
+
+    /** Ends the sound once the app is out of sight. */
+    private final Runnable quiet = new Runnable() { @Override public void run() { if (!visible) rest(); } };
+    private boolean visible, listening;
+
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); receive(i); }
+
+    /** A file another app hands over. */
+    @SuppressWarnings("deprecation")
+    private void receive(Intent i) {
+        if (i == null || (i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return; // seen already
+        Uri u = null;
+        try {
+            if (Intent.ACTION_VIEW.equals(i.getAction())) u = i.getData();
+            else if (Intent.ACTION_SEND.equals(i.getAction())) { Object o = i.getExtras() == null ? null : i.getExtras().get(Intent.EXTRA_STREAM); if (o instanceof Uri) u = (Uri) o; }
+            else return;
+        } catch (RuntimeException e) { /* The other app packed something unknown. */ }
+        final Uri from = u;
+        final String type = i.getType();
+        session.main.post(new Runnable() { @Override public void run() { Imports.open(view, from, type != null ? type : from == null ? null : getContentResolver().getType(from)); } });
     }
 
     @Override protected void onStart() {
         super.onStart();
+        visible = true;
+        view.away = false;
+        session.main.removeCallbacks(watch);
+        midi.sleep(false);
+        Background.end(this);
+        if (listening) return;
+        listening = true;
         IntentFilter f = new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(unplugged, f, Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(unplugged, f);
@@ -73,17 +107,41 @@ public final class MainActivity extends Activity implements StudioView.Host {
     }
 
     @Override protected void onStop() {
-        setPlaying(false);
-        audio.setForeground(false);
-        unregisterReceiver(unplugged);
+        visible = false;
+        view.leave();
         session.save();
+        boolean on = session.flag(Background.FLAG, false) && !isFinishing() && !isChangingConfigurations() && (session.engine.isPlaying() || midi.connected());
+        if (!on || !Background.begin(this)) rest();
+        else session.main.postDelayed(watch, 2000);
         super.onStop();
     }
 
+    /** Ends the notification in the background when there is nothing left to hear. */
+    private final Runnable watch = new Runnable() {
+        @Override public void run() {
+            if (visible || !listening) return;
+            if (session.engine.isPlaying() || midi.connected()) { session.main.postDelayed(this, 2000); return; }
+            rest();
+            Background.end(MainActivity.this);
+        }
+    };
+
+    /** Silence, until the app is opened again. */
+    private void rest() {
+        setPlaying(false);
+        midi.sleep(true);
+        audio.setForeground(false);
+        if (listening) unregisterReceiver(unplugged);
+        listening = false;
+    }
+
     @Override protected void onDestroy() {
+        visible = false;
+        rest();
+        if (Background.stop == quiet) { Background.stop = null; Background.end(this); }
         audio.quit();
         session.engine.pool.quit();
-        keys.close();
+        midi.close();
         session.listener = null;
         super.onDestroy();
     }
@@ -92,6 +150,7 @@ public final class MainActivity extends Activity implements StudioView.Host {
 
     @Override public void setPlaying(boolean on) {
         if (on) {
+            if (!visible && !listening) return; // out of sight and silent
             if (session.engine.isPlaying() || manager.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return;
             session.engine.start();
             audio.wake();
@@ -112,7 +171,7 @@ public final class MainActivity extends Activity implements StudioView.Host {
     @Override public void share() {
         if (session.exported.isEmpty()) return;
         boolean many = session.exported.size() > 1;
-        Intent i = new Intent(many ? Intent.ACTION_SEND_MULTIPLE : Intent.ACTION_SEND).setType("audio/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        Intent i = new Intent(many ? Intent.ACTION_SEND_MULTIPLE : Intent.ACTION_SEND).setType(session.exportedSong ? "application/octet-stream" : "audio/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         if (many) i.putParcelableArrayListExtra(Intent.EXTRA_STREAM, session.exported);
         else i.putExtra(Intent.EXTRA_STREAM, session.exported.get(0));
         ClipData clip = ClipData.newRawUri(null, session.exported.get(0));
@@ -144,14 +203,32 @@ public final class MainActivity extends Activity implements StudioView.Host {
     @Override public void withMicrophone(Runnable then) {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) { then.run(); return; }
         afterPermission = then;
-        requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 1);
+        requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, MICROPHONE);
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] names, int[] results) {
+        if (code != MICROPHONE) return;
         Runnable then = afterPermission;
         afterPermission = null;
         if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) { if (then != null) then.run(); }
-        else view.say("Humming needs the microphone. You can allow it in the phone's app settings.");
+        else view.say("This needs the microphone. You can allow it in the phone's app settings.");
+    }
+
+    @Override public void allowNotice() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTICE);
+        }
+    }
+
+    @Override public void pick(int what) {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(what == StudioView.PICK_SOUND ? "audio/*" : "*/*");
+        try { startActivityForResult(i, FILE + what); } catch (ActivityNotFoundException e) { view.say("This phone has no app to choose files with"); }
+    }
+
+    @Override protected void onActivityResult(int code, int result, Intent i) {
+        if (result != RESULT_OK || i == null || i.getData() == null || code < FILE) return;
+        String type = getContentResolver().getType(i.getData());
+        Imports.open(view, i.getData(), code == FILE + StudioView.PICK_SOUND && type == null ? "audio/*" : type);
     }
 
     /** The back gesture closes an open sheet first. */

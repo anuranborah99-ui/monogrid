@@ -193,6 +193,10 @@ final class SynthTrack {
         final int[] seed = new int[LFOS];
         float wander, aim;
         int subPh, noise;
+        /** The recording this note plays, or null, and its place in it. */
+        Samples.Ready rec;
+        double recPos, recStep;
+        float recG;
         double subHz;
         float subG, noiseG, noiseEnv, nl, nr, nc;
         final float[] histL = new float[HALF_LEN], histR = new float[HALF_LEN], back = new float[4];
@@ -204,6 +208,9 @@ final class SynthTrack {
     }
 
     private final Voice[] voices = new Voice[POOL];
+    /** Semitones the whole track is bent by, from a wheel on another device. */
+    float bend;
+    private float bendNow;
     private Voice newest, mono;
     private int rng, clock;
     private double lastPitch = 60;
@@ -344,6 +351,8 @@ final class SynthTrack {
             heldPitch[held] = pitch;
             heldY[held++] = evY[e];
             for (Voice v : voices) if (v.on && v != mono && v.gate) let(v);
+            // A recording cannot be struck again on the same voice: it would go on from where it is, or stay silent after its end.
+            if (mono != null && mono.on && Samples.keys(Math.round(p[Params.REC + Params.R_SOUND])) != null && !(legato && (slide || mode == 2) && mono.rec != null)) fade(mono, 144);
             if (mono == null || !mono.on || mono.fadeStep > 0) {
                 Voice v = take(MAX_VOICES);
                 begin(v, id, pitch, vel, evY[e], p);
@@ -416,6 +425,9 @@ final class SynthTrack {
         v.wander = 0;
         v.aim = dice();
         v.subPh = 0;
+        v.rec = Samples.keys(Math.round(p[Params.REC + Params.R_SOUND]));
+        if (v.rec != null) v.recPos = p[Params.REC + Params.R_START] * (v.rec.loop ? v.rec.from : v.rec.length * 0.98);
+        v.recStep = 0;
         v.loud = 1;
         Arrays.fill(v.histL, 0);
         Arrays.fill(v.histR, 0);
@@ -533,6 +545,8 @@ final class SynthTrack {
         boolean any = events > 0;
         if (!any) for (Voice v : voices) if (v.on) { any = true; break; }
         if (!any) return false;
+        bendNow += (bend - bendNow) * 0.3f;
+        if (Math.abs(bend - bendNow) < 0.001f) bendNow = bend;
         int at = 0, e = 0;
         while (at < BLOCK) {
             while (e < events && evAt[e] <= at) apply(e++, p);
@@ -678,15 +692,17 @@ final class SynthTrack {
         float drift = vp[Params.V_DRIFT];
         if ((next() & 255) == 0) v.aim = dice();
         v.wander += (v.aim - v.wander) * 0.008f;
-        double note = v.now + bend + Math.round(vp[Params.V_PITCH]);
+        double note = v.now + bend + bendNow + Math.round(vp[Params.V_PITCH]);
 
         int rate = v.over > 0 ? 2 : 1, m = n * rate;
         double fs = SR * rate;
         prepare(v, note, drift, m, fs, part);
+        if (v.rec != null && v.rec.r != null && !v.stereo) widen(v);
         for (int i = 0; i < m; i++) bufL[i] = 0;
         if (v.stereo) for (int i = 0; i < m; i++) bufR[i] = 0;
         oscillators(v, m);
         noise(v, m, fs, part, n);
+        if (v.rec != null) recording(v, note, m, fs, part, p);
         boolean sub = sub(v, note, m, fs, part);
         if (sub && v.subIn) mix(v, m, 1);
         int len = m;
@@ -1226,6 +1242,45 @@ final class SynthTrack {
         v.noise = x;
         v.nl = a;
         v.nr = b;
+    }
+
+    /** Adds the recording of a voice. Smaller copies serve high notes, so that they stay free of false tones. */
+    private void recording(Voice v, double note, int m, double fs, float part, float[] p) {
+        Samples.Ready x = v.rec;
+        float level = p[Params.REC + Params.R_LEVEL], g = level * level * 0.75f;
+        double step = exp2((note + 12 * Math.round(p[Params.REC + Params.R_OCTAVE]) - x.root) / 12) * SR / fs;
+        step = Math.min(64, step);
+        if (v.recStep == 0) { v.recStep = step; v.recG = g; }
+        double s = v.recStep, ds = (step - s) * part / m, pos = v.recPos;
+        float a = v.recG, da = (g - a) * part / m;
+        int mip = 0;
+        double size = 1;
+        while (mip < Samples.MIPS - 1 && Math.max(s, step) / size > 1.35) { mip++; size *= 2; }
+        float[] left = x.l[mip], right = x.r == null ? null : x.r[mip];
+        double scale = 1 / size;
+        int last = left.length - 1;
+        for (int i = 0; i < m; i++) {
+            if (x.loop) while (pos >= x.to) pos -= x.to - x.from;
+            else if (pos >= x.length) { v.rec = null; break; }
+            double at = pos * scale;
+            int k = (int) at, k0 = k > 0 ? k - 1 : 0, k1 = Math.min(k, last), k2 = k + 1, k3 = k + 2;
+            float f = (float) (at - k);
+            bufL[i] += cubic(left, k0, k1, k2, k3, last, f) * a;
+            if (v.stereo) bufR[i] += cubic(right == null ? left : right, k0, k1, k2, k3, last, f) * a;
+            pos += s;
+            s += ds;
+            a += da;
+        }
+        v.recPos = pos;
+        v.recStep = s;
+        v.recG = a;
+    }
+
+    /** Smooth curve through four samples. Past the end there is silence. */
+    private static float cubic(float[] x, int a, int b, int c, int d, int last, float f) {
+        float y0 = x[a], y1 = x[b], y2 = c <= last ? x[c] : 0, y3 = d <= last ? x[d] : 0;
+        float c1 = (y2 - y0) * 0.5f, c2 = y0 - 2.5f * y1 + 2 * y2 - 0.5f * y3, c3 = (y3 - y0) * 0.5f + 1.5f * (y1 - y2);
+        return ((c3 * f + c2) * f + c1) * f + y1;
     }
 
     // ---- filters ----
