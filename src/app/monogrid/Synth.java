@@ -2,7 +2,7 @@ package app.monogrid;
 
 import java.util.Random;
 
-/** Renders every drum and synth sound from maths, so the app ships without sample files. */
+/** Maths shared by everything that makes sound. The drum sounds themselves are in {@link Drums}. */
 final class Synth {
     static final int SR = 48000;
     private static final double TAU = Math.PI * 2;
@@ -238,116 +238,6 @@ final class Synth {
             if (t > hold) b[i] *= (float) Math.max(0, 1 - (t - hold) / fade);
         }
         return b;
-    }
-
-    // ---- kits ----
-
-    /** Eight mono sounds for a kit, in the order of {@link Kits#SOUNDS}. */
-    static float[][] render(int kit) {
-        switch (kit) {
-            case Kits.TECHNO: return techno();
-            case Kits.DUBSTEP: return dubstep();
-            case Kits.INDUSTRIAL: return industrial();
-            case Kits.SYNTHWAVE: return synthwave();
-            default: return trap();
-        }
-    }
-
-    private static float[][] techno() {
-        float[] rumble = buf(0.9);
-        sweep(rumble, 55, 55, 1, 0.35, 1);
-        add(rumble, env(filter(noise(0.9, 9), 0, 140, 1.2), 0.03, 0.3), 1.2);
-        drive(rumble, 2.2);
-        filter(rumble, 0, 190, 0.8);
-        env(rumble, 0.02, 0.5);
-        float[] ride = metal(1.31, 5200, 0.42, 0.25, 1.4);
-        add(ride, strike(3150, 1.47, 2.0, 0.2, 0.25, 1.4), 0.12);
-        float[] blip = strike(880, 1.5, 3.2, 0.018, 0.055, 0.35);
-        return new float[][]{
-            kick(230, 49, 0.028, 0.19, 0.7, 2.4, 0.6), finish(rumble, 0.9), clap(1350, 0.085, 0.5),
-            hat(1.12, 7600, 0.028, 0.4, 0.15), hat(1.12, 7000, 0.17, 0.4, 0.6), finish(ride, 0.75),
-            chord(57, new int[]{0, 3, 7, 10}, 320, 5200, 0.07, 0.16, 0.8), finish(blip, 0.8)};
-    }
-
-    private static float[][] dubstep() {
-        float[] sub = buf(1.2);
-        sweep(sub, 43.65, 43.65, 1, 0.9, 1);
-        drive(sub, 2.8);
-        env(sub, 0.006, 1.2);
-        // Growl: FM voice pushed through two moving formant bands.
-        float[] src = strike(87.3, 1.0, 7, 0.9, 5, 0.75);
-        saw(src, 87.3 * 1.006, 0.2, 0.6);
-        float[] growl = buf(0.75);
-        Svf a = new Svf(), c = new Svf();
-        for (int i = 0; i < growl.length; i++) {
-            double t = i / (double) SR;
-            if ((i & 15) == 0) {
-                double m = 0.5 - 0.5 * Math.cos(TAU * t * 4.667);
-                a.set(300 + 700 * m, 5);
-                c.set(900 + 1700 * m, 6);
-            }
-            growl[i] = (float) (a.run(src[i], 1) * 1.1 + c.run(src[i], 1) * 0.9 + src[i] * 0.12);
-        }
-        gate(drive(growl, 3.2), 0.6, 0.12);
-        float[] zap = buf(0.7);
-        sweep(zap, 5200, 90, 0.07, 0.22, 1);
-        add(zap, env(filter(noise(0.7, 12), 1, 2500, 0.7), 0.001, 0.12), 0.3);
-        float[] sn = snare(196, 1.0, 1500, 0.12, 0.085, 2.2, 0.55);
-        add(sn, clap(1700, 0.09, 0.5), 0.35);
-        return new float[][]{
-            kick(290, 52, 0.022, 0.14, 0.5, 2.6, 0.5), finish(sn, 0.95),
-            hat(1.3, 8600, 0.022, 0.5, 0.12), hat(1.2, 7600, 0.20, 0.5, 0.7), finish(sub, 0.9),
-            sawBass(41, 0.007, 0.5, 110, 2600, 1, 4.667, 2.4, 2.6, 3, 0.86),
-            finish(growl, 0.85), finish(drive(zap, 1.8), 0.8)};
-    }
-
-    private static float[][] industrial() {
-        float[] bd = kick(320, 46, 0.03, 0.22, 0.7, 7, 0.65);
-        add(bd, env(filter(noise(0.3, 31), 1, 900, 0.6), 0.0005, 0.04), 0.35);
-        float[] sn = snare(165, 0.8, 900, 0.11, 0.07, 4, 0.5);
-        add(sn, strike(431, 2.76, 5, 0.05, 0.09, 0.5), 0.45);
-        float[] hiss = env(filter(noise(0.12, 33), 1, 6200, 1.6), 0.0003, 0.02);
-        float[] steam = env(filter(noise(0.8, 34), 2, 4200, 1.2), 0.012, 0.16);
-        float[] anvil = strike(1130, 1.4142, 3.5, 0.12, 0.28, 1.3);
-        add(anvil, strike(2675, 1.93, 2, 0.06, 0.12, 1.3), 0.5);
-        float[] pipe = strike(233, 2.83, 4.5, 0.07, 0.2, 0.9);
-        add(pipe, env(filter(noise(0.1, 35), 1, 2200, 1), 0.0003, 0.01), 0.6);
-        float[] grind = sawBass(33, 0.011, 0.4, 160, 1900, 0.12, 0, 2.2, 6, 0.28, 0.7);
-        float[] slam = buf(1.3);
-        sweep(slam, 140, 38, 0.06, 0.3, 1);
-        add(slam, env(filter(noise(1.3, 36), 0, 1400, 0.7), 0.001, 0.2), 1.1);
-        add(slam, strike(97, 3.37, 6, 0.2, 0.35, 1.3), 0.4);
-        return new float[][]{
-            finish(drive(bd, 2.5), 0.95), finish(crush(drive(sn, 1.8), 3, 24), 0.9),
-            finish(drive(hiss, 2), 0.75), finish(steam, 0.7), finish(anvil, 0.75),
-            finish(drive(pipe, 2.4), 0.85), finish(crush(grind, 2, 40), 0.85), finish(drive(slam, 3), 0.92)};
-    }
-
-    private static float[][] synthwave() {
-        // Gated snare: dense bright tail that shuts abruptly.
-        float[] sn = snare(185, 0.9, 1100, 0.10, 0.09, 1.8, 0.6);
-        float[] tail = filter(noise(0.6, 41), 1, 2300, 0.5);
-        add(sn, gate(env(tail, 0.004, 0.35), 0.21, 0.03), 0.55);
-        float[] bass = sawBass(33, 0.004, 0.35, 240, 2600, 0.075, 0, 1.5, 1.5, 0.30, 0.6);
-        return new float[][]{
-            kick(180, 52, 0.024, 0.15, 0.8, 1.7, 0.45), finish(sn, 0.95), clap(1150, 0.12, 0.6),
-            hat(1.0, 8000, 0.032, 0.6, 0.16), hat(1.0, 7400, 0.22, 0.6, 0.8), tom(98, 0.24, 0.9),
-            bass, chord(57, new int[]{0, 7, 12, 15}, 500, 6500, 0.16, 0.45, 1.6)};
-    }
-
-    private static float[][] trap() {
-        float[] sub = buf(2.0);
-        sweep(sub, 150, 43.65, 0.018, 0.75, 1);
-        drive(sub, 4.5);
-        float[] rim = strike(1720, 0.53, 1.2, 0.01, 0.018, 0.15);
-        add(rim, env(filter(noise(0.05, 51), 1, 3500, 1), 0.0002, 0.004), 0.5);
-        float[] bell = strike(698.5, 3.5, 1.9, 0.22, 0.5, 1.6);
-        add(bell, strike(1397, 1.0, 0.4, 0.2, 0.3, 1.6), 0.25);
-        float[] sn = snare(205, 0.7, 2100, 0.085, 0.05, 1.7, 0.4);
-        return new float[][]{
-            kick(260, 55, 0.02, 0.10, 0.6, 2.4, 0.35), finish(sub, 0.95), finish(sn, 0.9),
-            clap(1500, 0.11, 0.55), hat(1.45, 9000, 0.020, 0.5, 0.1), hat(1.4, 8000, 0.16, 0.5, 0.6),
-            finish(rim, 0.8), finish(bell, 0.75)};
     }
 
     /** Topology-preserving state variable filter. */

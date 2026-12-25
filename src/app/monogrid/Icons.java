@@ -41,7 +41,7 @@ final class Icons {
             "BELL", "M 6 17 L 6 11 Q 6 5 12 5 Q 18 5 18 11 L 18 17 L 20 19 L 4 19 Z M 12 2.5 L 12 5 M 10 21.5 Q 12 23 14 21.5|M 6 17 L 6 11 Q 6 5 12 5 Q 18 5 18 11 L 18 17 L 20 19 L 4 19 Z",
             // live instruments
             "BREAK", "R 2.5 5 21.5 19 3 M 7.3 5 L 7.3 19 M 12 5 L 12 19 M 16.7 5 L 16.7 19|R 7.3 5 12 19 0 R 16.7 5 21.5 19 2",
-            "ACID", "O 12 12 9.5 9.5 M 7.5 14 Q 12 20 16.5 14 M 9 8 L 9 10.5 M 15 8 L 15 10.5|O 12 12 9.5 9.5",
+            "ACID", "M 2 9 L 9 9 Q 12 9 13 5.5 Q 14 2.5 15.5 6.5 L 20.5 20 M 2 16.5 L 5 16.5 L 5 12.5 L 9 12.5 L 9 16.5 L 12 16.5|",
             "MONO", "M 2 17 L 9.5 6 L 9.5 17 L 17 6 L 17 17 L 22 9.8|M 2 17 L 9.5 6 L 9.5 17 Z M 9.5 17 L 17 6 L 17 17 Z",
             "POLY", "M 12 2.5 L 21.5 7.5 L 12 12.5 L 2.5 7.5 Z M 2.5 12 L 12 17 L 21.5 12 M 2.5 16.5 L 12 21.5 L 21.5 16.5|M 12 2.5 L 21.5 7.5 L 12 12.5 L 2.5 7.5 Z",
             "FM", "M 6.5 4 L 17.5 4 L 22 9.5 L 12 21 L 2 9.5 Z M 2 9.5 L 22 9.5 M 8.5 9.5 L 12 21 L 15.5 9.5|M 8.5 9.5 L 12 21 L 15.5 9.5 Z",
@@ -50,6 +50,25 @@ final class Icons {
             "VOICE", "R 8.5 2 15.5 13.5 3.5 M 5 11 Q 5 17.5 12 17.5 Q 19 17.5 19 11 M 12 17.5 L 12 21.5 M 8 21.5 L 16 21.5|R 8.5 2 15.5 13.5 3.5",
             "DRONE", "M 7 18.5 Q 2.5 18.5 2.5 14.3 Q 2.5 10.5 6.6 10 Q 7.5 5 12.5 5 Q 17 5.3 17.6 9.8 Q 21.5 10 21.5 14.2 Q 21.5 18.5 17 18.5 Z|M 7 18.5 Q 2.5 18.5 2.5 14.3 Q 2.5 10.5 6.6 10 Q 7.5 5 12.5 5 Q 17 5.3 17.6 9.8 Q 21.5 10 21.5 14.2 Q 21.5 18.5 17 18.5 Z",
             "CHIP", "R 6 6 18 18 2 R 10 10 14 14 0.6 M 9 2.5 L 9 6 M 15 2.5 L 15 6 M 9 18 L 9 21.5 M 15 18 L 15 21.5 M 2.5 9 L 6 9 M 2.5 15 L 6 15 M 18 9 L 21.5 9 M 18 15 L 21.5 15|R 6 6 18 18 2",
+            // studio
+            "redo", "M 15 5 L 20 10 L 15 15 M 20 10 L 10 10 Q 4 10 4 15.5 Q 4 20 9 20 L 13 20|",
+            "more", "M 12 5 L 12 5.1 M 12 12 L 12 12.1 M 12 19 L 12 19.1|",
+            "mic", "R 8.5 2.5 15.5 14 3.5 M 5 11.5 Q 5 18 12 18 Q 19 18 19 11.5 M 12 18 L 12 21.5|R 8.5 2.5 15.5 14 3.5",
+            "roll", "M 4 6 L 11 6 M 13 11 L 20 11 M 6 16 L 12 16 M 15 16 L 19 16 M 13 6 L 16 6|",
+            "metronome", "M 8.5 3 L 15.5 3 L 19 21 L 5 21 Z M 12 16 L 18.5 6 M 6 16 L 18 16|",
+            "save", "M 5 4 L 16 4 L 20 8 L 20 20 L 4 20 L 4 4 Z M 8 20 L 8 14 L 16 14 L 16 20 M 8 4 L 8 8 L 14 8|",
+            "search", "O 10.5 10.5 6.5 6.5 M 15.5 15.5 L 21 21|", "copy", "R 8.5 8.5 20.5 20.5 2.5 M 5.5 15.5 L 5 15.5 Q 3.5 15.5 3.5 14 L 3.5 5 Q 3.5 3.5 5 3.5 L 14 3.5 Q 15.5 3.5 15.5 5 L 15.5 5.5|",
+            "edit", "M 4 20 L 4.8 16 L 16 4.8 Q 17.5 3.4 19 4.9 Q 20.6 6.5 19.2 8 L 8 19.2 Z M 14 7 L 17 10|",
+            "star", "M 12 3 L 14.8 8.8 L 21 9.6 L 16.4 14 L 17.6 20.4 L 12 17.3 L 6.4 20.4 L 7.6 14 L 3 9.6 L 9.2 8.8 Z|",
+            "starred", "M 12 3 L 14.8 8.8 L 21 9.6 L 16.4 14 L 17.6 20.4 L 12 17.3 L 6.4 20.4 L 7.6 14 L 3 9.6 L 9.2 8.8 Z|M 12 3 L 14.8 8.8 L 21 9.6 L 16.4 14 L 17.6 20.4 L 12 17.3 L 6.4 20.4 L 7.6 14 L 3 9.6 L 9.2 8.8 Z",
+            "wave", "M 2 12 Q 4.5 3 7 12 Q 9.5 21 12 12 Q 14.5 3 17 12 Q 19.5 21 22 12|", "filter", "M 2 8 L 11 8 Q 14 8 15 5.5 Q 16 3.5 17 6.5 L 21 19|",
+            "envelope", "M 2.5 20 L 7 4 L 12 12 L 17 12 L 21.5 20|", "matrix", "O 5 6 2 2 O 5 18 2 2 O 19 12 2 2 M 7 7 L 17 11.3 M 7 17 L 17 12.7|",
+            "effects", "R 3 6 21 18 3 O 8.5 12 2 2 O 15.5 12 2 2|", "library", "M 5 4 L 5 20 M 9.5 4 L 9.5 20 M 13.5 4.5 L 18.5 19.5|",
+            "piano", "R 3 4 21 20 2 M 9 13 L 9 20 M 15 13 L 15 20 M 7.5 4 L 7.5 13 L 10.5 13 L 10.5 4 M 13.5 4 L 13.5 13 L 16.5 13 L 16.5 4|",
+            "timeline", "R 3 5 12 9 1.5 R 8 10.5 18 14.5 1.5 R 13 16 21 20 1.5|", "settings", "O 12 12 3 3 M 12 3 L 12 6 M 12 18 L 12 21 M 3 12 L 6 12 M 18 12 L 21 12 M 5.6 5.6 L 7.8 7.8 M 16.2 16.2 L 18.4 18.4 M 5.6 18.4 L 7.8 16.2 M 16.2 7.8 L 18.4 5.6|",
+            "bolt", "M 13 3 L 5 13.5 L 11.5 13.5 L 11 21 L 19 10.5 L 12.5 10.5 Z|", "chords", "O 12 6.5 3 3 O 6.5 16 3 3 O 17.5 16 3 3|",
+            "pads", "R 4 4 11 11 2 R 13 4 20 11 2 R 4 13 11 20 2 R 13 13 20 20 2|", "school", "M 12 5 L 22 10 L 12 15 L 2 10 Z M 6.5 12.5 L 6.5 17 Q 12 20.5 17.5 17 L 17.5 12.5|",
+            "image", "O 12 12 9 9 O 12 12 5 5 O 12 12 1 1|", "lock", "R 5 11 19 21 2.5 M 8 11 L 8 8 Q 8 4 12 4 Q 16 4 16 8 L 16 11|", "up", "M 6 14.5 L 12 8.5 L 18 14.5|", "record", "O 12 12 7 7|O 12 12 7 7",
             // controls
             "play", "|", "stop", "|",
             "undo", "M 9 5 L 4 10 L 9 15 M 4 10 L 14 10 Q 20 10 20 15.5 Q 20 20 15 20 L 11 20|",
@@ -78,13 +97,21 @@ final class Icons {
     private static final Map<String, Path[]> CACHE = new HashMap<>();
     private static final Paint PAINT = new Paint(Paint.ANTI_ALIAS_FLAG);
 
+    private static final Path PLAY = new Path();
+
     private Icons() {}
 
-    static void sound(Canvas c, Project p, int t, float cx, float cy, float size, int color) {
-        draw(c, p.engine[t] == Tones.KIT ? p.sound(t) : engine(p.engine[t]), cx, cy, size, color);
+    /** Picture for a track: its first drum or its role. */
+    static String track(Project.Track t) {
+        switch (t.role) {
+            case Project.DRUMS: return "SNARE";
+            case Project.BASS: return "BASS";
+            case Project.CHORDS: return "KEYS";
+            case Project.MELODY: return "MONO";
+            case Project.ARP: return "POLY";
+            default: return "DRONE";
+        }
     }
-
-    static String engine(int e) { return e == Tones.KIT ? "SPEAKER" : Tones.NAMES[e].toUpperCase(java.util.Locale.US); }
 
     static void draw(Canvas c, String name, float cx, float cy, float size, int color) {
         Path[] p = CACHE.get(name);
@@ -96,12 +123,24 @@ final class Icons {
             CACHE.put(name, p);
         }
         float k = size / 24;
+        if (name.equals("play") || name.equals("stop")) {
+            PAINT.setStyle(Paint.Style.FILL);
+            PAINT.setColor(color);
+            if (name.equals("stop")) { c.drawRoundRect(cx - 6.5f * k, cy - 6.5f * k, cx + 6.5f * k, cy + 6.5f * k, 2 * k, 2 * k, PAINT); return; }
+            PLAY.rewind();
+            PLAY.moveTo(cx - 5 * k, cy - 8 * k);
+            PLAY.lineTo(cx + 8.5f * k, cy);
+            PLAY.lineTo(cx - 5 * k, cy + 8 * k);
+            PLAY.close();
+            c.drawPath(PLAY, PAINT);
+            return;
+        }
         c.save();
         c.translate(cx - size / 2, cy - size / 2);
         c.scale(k, k);
         PAINT.setStyle(Paint.Style.FILL);
         PAINT.setColor(color);
-        PAINT.setAlpha(64);
+        PAINT.setAlpha(android.graphics.Color.alpha(color) / 5);
         c.drawPath(p[1], PAINT);
         PAINT.setColor(color);
         PAINT.setStyle(Paint.Style.STROKE);

@@ -1,717 +1,616 @@
 package app.monogrid;
 
+import java.util.Arrays;
 import java.util.Random;
 
 /**
- * Sequencer, voices and effects. Plain Java with no Android calls and no allocation in render(),
- * so the same code plays live, exports files and runs in tests.
+ * The clock: plays clips and the song, hands notes to the instruments and mixes the tracks. Plain Java without
+ * Android calls or allocation while rendering, so the same code plays live, exports files and runs in tests.
  */
-final class Engine {
-    static final int SR = Synth.SR;
-    private static final int BLOCK = 64, T = Project.TRACKS;
-    private static final int[] DELAY_NUM = {1, 2, 3, 4, 6}; // delay time in 16th notes
+final class Engine implements Pool.Job {
+    static final int SR = Synth.SR, BLOCK = 64;
+    /** Most blocks worked out in one go. */
+    private static final int BURST = 4, SPAN = BLOCK * BURST, TRACKS = Project.MAX_TRACKS, NONE = -2;
 
     volatile Project project;
-    volatile float[][] kit;
-    volatile boolean songMode;
-    /** Pattern to play, or the one queued to start at the next pattern end. */
-    volatile int pattern, queued = -1;
-    volatile int chainPos;
-    volatile boolean loopSong = true, songEnded;
-    /** Peak level per track, written here and decayed by the screen. */
-    final float[] peak = new float[T];
-    /** Recent output for the scope. */
+    /** Follow the timeline rather than the clip grid. */
+    volatile boolean song;
+    /** Go round at the end of the song, or between loopFrom and loopTo (in bars) when loopTo is larger. */
+    volatile boolean loop = true, ended;
+    volatile int loopFrom, loopTo;
+    /** Where the song starts from when play is pressed, in bars. */
+    volatile int startBar;
+    /** Clips change on multiples of this many steps. */
+    volatile int launchSteps = 16;
+    volatile boolean click;
+    final Punch punch = new Punch();
+    /** Renders one track alone, with its share of echo and reverb. -1 for the mix. */
+    int stem = -1;
+    Pool pool;
+    /** Lighten sounds when the phone falls behind. Off for exports. */
+    boolean live;
+    /** Share of the available time that rendering takes, 0 to 1. */
+    volatile float load;
+
     final float[] scope = new float[2048];
     volatile int scopePos;
+    final float[] peakL = new float[TRACKS], peakR = new float[TRACKS];
+    volatile float outL, outR;
 
-    // Live effects, held or latched on the LIVE screen. Bits for {@link #live}.
-    static final int L_REPEAT4 = 1, L_REPEAT8 = 2, L_REPEAT16 = 4, L_REPEAT32 = 8, L_REVERSE = 16, L_STOP = 32,
-            L_CRUSH = 64, L_ECHO = 128, L_DIVE = 256, L_RISE = 512, L_NO_KICK = 1024, L_FILL = 2048,
-            L_HALF = 4096, L_GATE = 8192, L_WOBBLE = 16384, L_FREEZE = 32768;
-    volatile int live;
-    /** Renders just this track, with its share of the effects, for stem export. -1 for the full mix. */
-    int stem = -1;
-    private boolean first;
-    private int fillCount;
-    private final float[] tapeL = new float[1 << 18], tapeR = new float[1 << 18];
-    private int tapePos, grabMode, grabAt, grabCount;
-    private double grabRead;
-    private float grabMix, dry = 1, sweep, crushL, crushR;
-    private final Synth.Svf sweepL = new Synth.Svf(), sweepR = new Synth.Svf();
-    private boolean sweepHigh;
-
-    // Position history, so the screen can show the step being heard rather than the one being rendered.
-    private static final int HIST = 256;
-    private final long[] histFrame = new long[HIST];
-    private final int[] histPos = new int[HIST];
-    private volatile int histCount;
-    private volatile long frames;
+    private final Player[] players = new Player[TRACKS];
+    private final MasterBus bus = new MasterBus();
+    private final float[] sumL = new float[BLOCK], sumR = new float[BLOCK], sumEcho = new float[BLOCK], sumRoom = new float[BLOCK];
+    private final float[] masterNow = new float[Params.MASTER_COUNT];
+    private final float[] duck = new float[SPAN];
+    private float duckEnv, duckSmooth, scopeSum;
+    private final float[] fifo = new float[SPAN * 2];
+    private int fifoAt, fifoEnd;
+    private int blocks;
+    private Project now;
+    private final double[] blockTick = new double[BURST + 1];
+    private boolean moving;
+    private final Random random;
+    private int noteId;
+    private float clickEnv;
+    private double clickPhase, clickHz;
 
     private volatile boolean playing;
-    private volatile int startRequest, stopRequest;
+    private volatile int startAsk, stopAsk;
     private int startSeen, stopSeen;
-    private int step, chainRepeat;
-    private double toNextStep;
+    private double tick, freeBeat;
+    private volatile long frames;
 
-    // UI taps waiting to be heard: track | velocity << 8 | (note + 64) << 16 | what to do << 24
-    private static final int HIT = 0, HOLD = 1, LET_GO = 2;
-    private final int[] taps = new int[32];
-    private volatile int tapWrite;
-    private int tapRead;
+    // Where the song was at recent frames, so the screen shows what is heard rather than what is being worked out.
+    private static final int HIST = 512;
+    private final long[] histFrame = new long[HIST];
+    private final double[] histTick = new double[HIST];
+    private volatile int histCount;
 
-    // Hits waiting for their moment inside a step (swing and rolls).
-    private static final int MAX_PEND = 512, FROM_GRID = 999;
-    private final int[] pTrack = new int[MAX_PEND], pVel = new int[MAX_PEND], pNote = new int[MAX_PEND],
-            pLen = new int[MAX_PEND], pStep = new int[MAX_PEND], pLock = new int[MAX_PEND], pFrom = new int[MAX_PEND];
-    private final double[] pWait = new double[MAX_PEND];
-    private int pend;
+    // Fingers on keys and pads, waiting for the audio thread.
+    private static final int RING = 256;
+    private final int[] inTrack = new int[RING], inKey = new int[RING], inKind = new int[RING];
+    private final float[] inA = new float[RING], inB = new float[RING];
+    private volatile int inWrite;
+    private int inRead;
+    private static final int PRESS = 0, LIFT = 1, MOVE = 2;
 
-    // Live instruments.
-    private static final int NOTES = 8;
-    private final Tones.Note[][] notes = new Tones.Note[T][NOTES];
-    private final int[][] from = new int[T][NOTES]; // the key that is holding each note, or FROM_GRID
-    private final int[] nextNote = new int[T], lock = new int[T];
-    private final int[] chord = new int[8];
-    private final float[] macro = new float[4];
-    private double drift;
-    private float tiltL, tiltR, gateNow = 1;
-    private final Synth.Svf wobL = new Synth.Svf(), wobR = new Synth.Svf();
-    private int frozen;
+    /** One track's instruments and its place in its clip. */
+    private static final class Player {
+        final SynthTrack synth;
+        final FxRack rack = new FxRack();
+        final DrumTrack drums = new DrumTrack();
+        Project.Track track;
+        final float[] p = new float[Params.COUNT];
+        final float[] l = new float[BLOCK], r = new float[BLOCK], in = new float[BLOCK];
+        final float[] outL = new float[SPAN], outR = new float[SPAN], echo = new float[SPAN], room = new float[SPAN];
+        final boolean[] sounding = new boolean[BURST];
+        final double[] clipStep = new double[BURST];
+        final Project.Clip[] clipNow = new Project.Clip[BURST];
+        volatile int scene = -1, queued = NONE;
+        volatile double start;
+        float gl, gr, ge, gm, duckNow;
+        final Synth.Svf sl = new Synth.Svf(), sr = new Synth.Svf();
+        int sweepMode;
+        double sweep = 0.5;
+        boolean mixed;
 
-    private final Voice[][] voices = new Voice[T][2];
-    private final int[] active = new int[T];
-    private final Synth.Svf[] tone = new Synth.Svf[T];
-    private final int[] toneMode = new int[T];
-    private final float[] gl = new float[T], gr = new float[T], gd = new float[T], gv = new float[T];
-    private final float[] mono = new float[BLOCK], busL = new float[BLOCK], busR = new float[BLOCK];
-    private final float[] dly = new float[BLOCK], rev = new float[BLOCK], duckGain = new float[BLOCK];
-    private final Synth.Svf masterL = new Synth.Svf(), masterR = new Synth.Svf();
-    private int masterMode;
-    private double filterPos = 0.5;
-    private float duckEnv, duckSmooth, limiter = 1, masterGain;
-    private final Reverb reverb = new Reverb();
-    private final Random random;
+        // Hits and note ends waiting for their moment.
+        static final int MAX = 512;
+        final double[] when = new double[MAX];
+        final int[] id = new int[MAX], key = new int[MAX], bend = new int[MAX];
+        final float[] vel = new float[MAX]; // 0 marks the end of a note
+        int waiting;
 
-    private final float[] echoL = new float[SR * 2], echoR = new float[SR * 2];
-    private int echoPos;
-    private double echoTime = -1;
-    private float echoLpL, echoLpR;
+        Player(long seed) { synth = new SynthTrack(seed); }
 
-    private static final class Voice {
-        float[] data;
-        double pos, inc;
-        float env, envMul, gain, fade, fadeStep;
-        boolean on;
-    }
+        void add(double at, int id, int key, float vel, int bend) {
+            if (waiting == MAX) return;
+            when[waiting] = at;
+            this.id[waiting] = id;
+            this.key[waiting] = key;
+            this.vel[waiting] = vel;
+            this.bend[waiting++] = bend;
+        }
 
-    Engine(Project p, float[][] sounds, long seed) {
-        project = p;
-        kit = sounds;
-        random = new Random(seed);
-        for (int t = 0; t < T; t++) {
-            tone[t] = new Synth.Svf();
-            for (int i = 0; i < NOTES; i++) notes[t][i] = new Tones.Note();
-            voices[t][0] = new Voice();
-            voices[t][1] = new Voice();
+        void drop(int i) {
+            int j = --waiting;
+            when[i] = when[j]; id[i] = id[j]; key[i] = key[j]; vel[i] = vel[j]; bend[i] = bend[j];
+        }
+
+        /** Forgets what has not started and ends what has. */
+        void hush() {
+            for (int i = waiting - 1; i >= 0; i--) {
+                if (vel[i] > 0) drop(i);
+            }
+            for (int i = 0; i < waiting; i++) when[i] = 0;
         }
     }
 
-    // ---- control, called from the UI thread ----
+    Engine(Project p, long seed) {
+        project = p;
+        random = new Random(seed);
+        for (int i = 0; i < TRACKS; i++) players[i] = new Player(seed * 31 + i);
+    }
 
-    void start() { songEnded = false; startRequest++; playing = true; }
+    // ---- control, from the screen ----
 
-    void stop() { playing = false; stopRequest++; }
+    void start() { ended = false; startAsk++; playing = true; }
+
+    void stop() { playing = false; stopAsk++; }
 
     boolean isPlaying() { return playing; }
 
-    /** Plays a short note now. */
-    void tap(int track, int vel, int note) { queue(track, vel, note, HIT); }
+    /** Clip a track plays (a scene number) or -1. */
+    int sceneOf(int t) { return players[t].scene; }
 
-    /** Plays a note until {@link #letGo}. */
-    void press(int track, int vel, int note) { queue(track, vel, note, HOLD); }
+    /** Clip waiting for the next bar, -1 when the track is about to stop, -2 for nothing. */
+    int queuedOf(int t) { return players[t].queued; }
 
-    void letGo(int track, int note) { queue(track, 0, note, LET_GO); }
-
-    private void queue(int track, int vel, int note, int what) {
-        taps[tapWrite & 31] = track | vel << 8 | (note + 64) << 16 | what << 24;
-        tapWrite++;
+    /** Queues one clip, or -1 to stop the track. Takes effect at once while nothing plays. */
+    void launch(int t, int scene) {
+        if (playing && !song) { players[t].queued = scene; return; }
+        players[t].scene = scene;
+        players[t].queued = NONE;
     }
 
-    boolean hasWork() { return playing || tapRead != tapWrite; }
+    /** Starts a clip in the middle of the bar, in step with it, for recording into an empty track. */
+    void launchNow(int t, int scene, double tick) {
+        players[t].start = Math.floor(Math.max(0, tick) / Project.BAR) * Project.BAR;
+        players[t].queued = NONE;
+        players[t].scene = scene;
+    }
 
-    long framesRendered() { return frames; }
+    void launchScene(int s) {
+        Project.Track[] ts = project.tracks;
+        for (int t = 0; t < ts.length; t++) launch(t, ts[t].clips[s] == null ? -1 : s);
+    }
 
-    /** Position heard at an output frame: pattern << 16 | chain entry << 8 | step, or -1. */
-    int positionAt(long frame) {
+    /** Fits the players to another project. */
+    void adopt(Project p, int scene) {
+        for (int t = 0; t < TRACKS; t++) {
+            players[t].queued = NONE;
+            players[t].scene = t < p.tracks.length && scene >= 0 && p.tracks[t].clips[scene] != null ? scene : -1;
+        }
+        project = p;
+    }
+
+    void press(int t, int key, float vel, float y) { input(PRESS, t, key, vel, y); }
+
+    void lift(int t, int key) { input(LIFT, t, key, 0, 0); }
+
+    void move(int t, int key, float y) { input(MOVE, t, key, y, 0); }
+
+    private void input(int kind, int t, int key, float a, float b) {
+        int i = inWrite & RING - 1;
+        inKind[i] = kind;
+        inTrack[i] = t;
+        inKey[i] = key;
+        inA[i] = a;
+        inB[i] = b;
+        inWrite++;
+    }
+
+    boolean hasWork() { return playing || inRead != inWrite; }
+
+    long framesRendered() { return frames - (fifoEnd - fifoAt) / 2; }
+
+    /** Song or clock position, in ticks, at an output frame. -1 when unknown. */
+    double tickAt(long frame) {
         int n = histCount;
         for (int i = n - 1; i >= 0 && i > n - HIST + 8; i--) {
-            if (histFrame[i & (HIST - 1)] <= frame) return histPos[i & (HIST - 1)];
+            long at = histFrame[i & HIST - 1];
+            if (at <= frame) return histTick[i & HIST - 1] + Math.min(SPAN * 40, frame - at) * perFrame(project.bpm);
         }
         return -1;
     }
 
-    /** How far through the step in {@link #positionAt} the given frame is, 0 to 1. */
-    float fractionAt(long frame) {
-        int n = histCount;
-        for (int i = n - 1; i >= 0 && i > n - HIST + 8; i--) {
-            long at = histFrame[i & (HIST - 1)];
-            if (at <= frame) return (float) Math.min(1, (frame - at) * project.bpm / (SR * 15.0));
+    /** Position inside the clip a track plays, in ticks of that clip, or -1. */
+    double clipTick(int t, double tick) {
+        Project.Track[] ts = project.tracks;
+        if (t >= ts.length || tick < 0 || !playing) return -1;
+        double start = players[t].start;
+        Project.Clip c;
+        if (song) {
+            int bar = (int) (tick / Project.BAR);
+            Project.Block b = ts[t].at(bar);
+            if (b == null) return -1;
+            c = ts[t].clips[b.scene];
+            start = (b.bar - b.shift) * (double) Project.BAR;
+        } else {
+            int s = players[t].scene;
+            c = s < 0 ? null : ts[t].clips[s];
         }
-        return 0;
+        if (c == null) return -1;
+        double x = (tick - start) * Project.SPEEDS[c.speed], len = c.steps * Project.TICKS;
+        return x - Math.floor(x / len) * len;
     }
+
+    static double perFrame(double bpm) { return bpm * 4 * Project.TICKS / (60.0 * SR); }
+
+    float lfo(int t, int i) { return players[t].synth.lfo(i); }
+
+    float[] padPeaks(int t) { return players[t].drums.peak; }
 
     // ---- audio ----
 
-    /** Fills interleaved stereo, returning the peak level. */
-    float render(float[] out, int frameCount) {
-        if (startSeen != startRequest) {
-            startSeen = startRequest;
-            step = 0;
-            chainRepeat = 0;
-            toNextStep = 0;
-            pend = 0;
-            first = true;
-            queued = -1;
-            histCount = 0;
-            Project p = project;
-            if (songMode) {
-                if (p.chainAt(chainPos) == null) chainPos = 0;
-                int[] c = p.chainAt(chainPos);
-                if (c != null) pattern = c[0];
-            }
-        }
-        if (stopSeen != stopRequest) {
-            stopSeen = stopRequest;
-            pend = 0;
-            for (int t = 0; t < T; t++) for (int i = 0; i < NOTES; i++) if (from[t][i] == FROM_GRID) notes[t][i].release();
-        }
-        while (tapRead != tapWrite) {
-            int v = taps[tapRead++ & 31];
-            int t = v & 255, note = (v >> 16 & 255) - 64, what = v >> 24;
-            if (what == LET_GO) letGoNow(t, note);
-            else hit(t, v >> 8 & 255, note, what == HOLD ? 999 : 2, 0, 0, what == HOLD ? note : FROM_GRID, false);
-        }
+    /** Fills interleaved stereo and returns the peak level. */
+    float render(float[] out, int count) {
         float top = 0;
-        int done = 0;
-        while (done < frameCount) {
-            if (playing && toNextStep < 1) tick();
-            for (int i = 0; i < pend; ) {
-                if (pWait[i] < 1) {
-                    int t = pTrack[i], v = pVel[i], note = pNote[i], len = pLen[i], at = pStep[i], lk = pLock[i], fr = pFrom[i];
-                    drop(i);
-                    if (at < 0) sound(t, v, note, len, 0, fr); // one note of an arpeggio
-                    else hit(t, v, note, len, at, lk, fr, true);
-                } else {
-                    i++;
+        for (int i = 0; i < count; ) {
+            if (fifoAt == fifoEnd) {
+                long t0 = live ? System.nanoTime() : 0;
+                int n = Math.min(BURST, (count - i + BLOCK - 1) / BLOCK);
+                burst(n);
+                if (live) {
+                    float x = (System.nanoTime() - t0) * SR / (1e9f * n * BLOCK);
+                    load += (x - load) * (x > load ? 0.1f : 0.01f);
                 }
             }
-            int n = Math.min(BLOCK, frameCount - done);
-            if (playing) n = Math.min(n, (int) toNextStep);
-            for (int i = 0; i < pend; i++) n = Math.min(n, (int) pWait[i]);
-            n = Math.max(1, n);
-            top = Math.max(top, block(out, done, n));
-            toNextStep -= n;
-            for (int i = 0; i < pend; i++) pWait[i] -= n;
-            done += n;
-            frames += n;
+            int n = Math.min(count - i, (fifoEnd - fifoAt) / 2);
+            for (int k = 0; k < n * 2; k++) {
+                float x = fifo[fifoAt++];
+                out[i * 2 + k] = x;
+                if (x > top) top = x; else if (-x > top) top = -x;
+            }
+            i += n;
         }
         return top;
     }
 
-    private void tick() {
-        Project p = project;
-        Project.Pattern pt = p.patterns[pattern];
-        if (step >= pt.length) {
-            step = 0;
-            if (!nextPattern(p)) { playing = false; songEnded = true; return; }
-            pt = p.patterns[pattern];
+    private void burst(int n) {
+        Project p = now = project;
+        blocks = n;
+        if (startSeen != startAsk) { startSeen = startAsk; begin(p); }
+        if (stopSeen != stopAsk) {
+            stopSeen = stopAsk;
+            for (Player x : players) x.hush();
         }
-        double len = SR * 15.0 / p.bpm;
-        double swing = (step & 1) == 1 ? p.master[Project.M_SWING] * 0.5 * len : 0;
-        int h = histCount & (HIST - 1);
-        histFrame[h] = frames + (long) swing;
-        histPos[h] = pattern << 16 | chainPos << 8 | step;
-        histCount++;
-        int live = this.live, next = step + 1 >= pt.length ? 0 : step + 1;
-        double nextSwing = (next & 1) == 1 ? p.master[Project.M_SWING] * 0.5 * len : 0;
-        for (int t = 0; t < T; t++) {
-            if (!p.audible(t) || t == 0 && (live & L_NO_KICK) != 0) continue;
-            // Early hits are booked one step ahead. The very first step has no step before it, so it plays now.
-            if (pt.time[t][step] >= 0) book(pt, t, step, swing + len * pt.time[t][step] / 100, len - swing);
-            else if (first) book(pt, t, step, 0, len);
-            if (pt.time[t][next] < 0) book(pt, t, next, len + nextSwing + len * pt.time[t][next] / 100, len - nextSwing);
-        }
-        if ((live & L_FILL) != 0 && pend < MAX_PEND) {
-            fillCount = Math.min(fillCount + 1, 16);
-            add(Generator.FILL[p.kit], 35 + fillCount * 4, 0, swing, 1, step, 0, FROM_GRID);
-        } else fillCount = 0;
-        first = false;
-        step++;
-        toNextStep += len;
-    }
-
-    private void book(Project.Pattern pt, int t, int s, double at, double room) {
-        int v = pt.vel[t][s], ch = pt.chance[t][s], note = pt.note[t][s];
-        float dense = project.dream[Project.D_DENSITY];
-        if (v == 0) { // above half, Density fills gaps with quiet extra hits
-            if (dense < 0.52f || t == 0 || project.engine[t] == Tones.BREAK || random.nextFloat() > (dense - 0.5f) * 0.55f) return;
-            int k = 1;
-            while (k < pt.length && pt.vel[t][(s - k + pt.length) % pt.length] == 0) k++;
-            if (k >= pt.length) return;
-            add(t, 28 + random.nextInt(22), pt.note[t][(s - k + pt.length) % pt.length], at, 1, s, 0, FROM_GRID);
-            return;
-        }
-        if (ch < 100 && random.nextInt(100) >= ch) return;
-        if (dense < 0.48f) { // below half, it thins the beat out, main beats last
-            float keep = dense * 2;
-            if (random.nextFloat() > keep + (1 - keep) * (s % 8 == 0 ? 0.8f : s % 4 == 0 ? 0.3f : 0)) return;
-        }
-        int rolls = Math.max(1, pt.roll[t][s]);
-        for (int r = 0; r < rolls; r++) {
-            add(t, rolls == 1 ? v : (int) (v * (0.72 + 0.28 * r / (rolls - 1))), note, at + room * r / rolls,
-                    rolls == 1 ? pt.len[t][s] : 1, s, pt.lock[t][s], FROM_GRID);
-        }
-    }
-
-    private void drop(int i) {
-        pend--;
-        pTrack[i] = pTrack[pend]; pVel[i] = pVel[pend]; pNote[i] = pNote[pend]; pWait[i] = pWait[pend];
-        pLen[i] = pLen[pend]; pStep[i] = pStep[pend]; pLock[i] = pLock[pend]; pFrom[i] = pFrom[pend];
-    }
-
-    private void add(int t, int vel, int note, double wait, int len, int at, int lk, int fr) {
-        if (pend == MAX_PEND) return;
-        pTrack[pend] = t;
-        pVel[pend] = vel;
-        pNote[pend] = note;
-        pLen[pend] = len;
-        pStep[pend] = at;
-        pLock[pend] = lk;
-        pFrom[pend] = fr;
-        pWait[pend++] = Math.max(0, wait);
-    }
-
-    private boolean nextPattern(Project p) {
-        if (!songMode) {
-            if (queued >= 0) { pattern = queued; queued = -1; }
-            return true;
-        }
-        int[] c = p.chainAt(chainPos);
-        if (c != null && ++chainRepeat < c[1]) { pattern = c[0]; return true; }
-        chainRepeat = 0;
-        int next = chainPos + 1;
-        if (p.chainAt(next) == null) {
-            if (!loopSong) return false;
-            next = 0;
-        }
-        c = p.chainAt(next);
-        chainPos = next;
-        if (c != null) pattern = c[0];
-        return true;
-    }
-
-    /** Starts whatever a step or key asks for: a kit sound, one note, a chord or an arpeggio. */
-    private void hit(int t, int vel, int note, int len, int at, int lk, int fr, boolean grid) {
-        Project p = project;
-        if (t == 0) duckEnv = 1;
-        lock[t] = lk;
-        if (p.engine[t] == Tones.KIT) { kitHit(p, t, vel, note); return; }
-        int n = Tones.tonal(p.engine[t]) && !(Tones.mono(p.engine[t]) && p.arp[t] == 0) ? Tones.chord(p.chord[t], note, p.scale, chord) : 1;
-        if (n == 1) chord[0] = note;
-        int arp = p.arp[t];
-        if (arp > 0 && n == 1) { chord[1] = note + 12; n = 2; }
-        if (arp == 0 || !Tones.tonal(p.engine[t])) {
-            for (int i = 0; i < n; i++) sound(t, vel, chord[i], len, at, fr);
-            return;
-        }
-        double step = SR * 15.0 / p.bpm;
-        int run = Math.min(len, 64), loop = arp == 3 ? Math.max(1, n * 2 - 2) : n;
-        for (int i = 0; i < run; i++) {
-            int k = i % loop;
-            k = arp == 2 ? n - 1 - k : arp == 3 ? k < n ? k : loop - k : arp == 4 ? random.nextInt(n) : k;
-            if (i == 0) sound(t, vel, chord[k], 1, 0, fr);
-            else add(t, (int) (vel * (i % 4 == 0 ? 0.95 : 0.8)), chord[k], step * i, 1, -1, 0, fr);
-        }
-    }
-
-    /** Starts one note on a live instrument. */
-    private void sound(int t, int vel, int note, int len, int at, int fr) {
-        Project p = project;
-        int e = p.engine[t];
-        if (e == Tones.KIT) return; // switched while an arpeggio was waiting
-        for (Voice v : voices[t]) release(v);
-        double step = SR * 15.0 / p.bpm, midi = Tones.root(e, p.key) + note;
-        int frames = len > 900 ? Integer.MAX_VALUE : (int) (step * (len - 0.2));
-        int slot = 0;
-        if (Tones.mono(e)) {
-            for (int i = 1; i < NOTES; i++) if (notes[t][i].on) notes[t][i].cut();
-        } else {
-            slot = -1;
-            for (int i = 0; i < NOTES && slot < 0; i++) if (!notes[t][i].on) slot = i;
-            if (slot < 0) slot = nextNote[t] = (nextNote[t] + 1) % NOTES;
-        }
-        macros(p, t);
-        double rate = p.bpm / (double) Tones.BREAK_BPM;
-        Tones.Note n = notes[t][slot];
-        n.start(e, midi, note, (float) Math.pow(vel / 100.0, 1.3), frames, e == Tones.ACID || e == Tones.MONO, macro, at % 16 + note, rate);
-        n.tune(macro, p.track[t][Project.DECAY], rate);
-        from[t][slot] = fr;
-    }
-
-    private void letGoNow(int t, int note) {
-        for (int i = 0; i < NOTES; i++) if (from[t][i] == note && notes[t][i].on) notes[t][i].release();
-        for (int i = pend - 1; i >= 0; i--) if (pTrack[i] == t && pFrom[i] == note) drop(i);
-    }
-
-    /** The four macros as they sound now: step lock, Motion and Colour act on the first. */
-    private void macros(Project p, int t) {
-        System.arraycopy(p.tone[t], 0, macro, 0, 4);
-        if (p.engine[t] == Tones.BREAK) return;
-        if (lock[t] > 0) macro[0] = (lock[t] - 1) / 100f;
-        macro[0] += p.dream[Project.D_MOTION] * 0.4f * wander(t) + (p.dream[Project.D_COLOUR] - 0.5f) * 0.4f;
-        macro[0] = Math.max(0, Math.min(1, macro[0]));
-    }
-
-    /** Slow movement, different for every track. */
-    private float wander(int t) { return 0.6f * Tones.sin(drift * (1 + t * 0.13) + t * 0.31) + 0.4f * Tones.sin(drift * 0.43 + t * 0.17); }
-
-    private void kitHit(Project p, int t, int vel, int note) {
-        for (Tones.Note n : notes[t]) if (n.on) n.cut();
-        if (Generator.tonal(p.kit, t)) note += ((p.key - Kits.KEY[p.kit]) % 12 + 18) % 12 - 6;
-        int ch = Kits.CLOSED_HAT[p.kit];
-        if (t == ch) for (Voice v : voices[ch + 1]) release(v);
-        release(voices[t][active[t]]);
-        active[t] ^= 1;
-        Voice v = voices[t][active[t]];
-        float[] tr = p.track[t];
-        v.data = kit[t];
-        v.pos = 0;
-        v.inc = Math.pow(2, (semitones(tr[Project.PITCH]) + note) / 12.0);
-        v.env = 1;
-        float d = tr[Project.DECAY];
-        v.envMul = d > 0.98f ? 1 : (float) Math.exp(-1 / (decaySeconds(d) * SR));
-        v.gain = (float) Math.pow(vel / 100.0, 1.5);
-        v.fade = 1;
-        v.fadeStep = 0;
-        v.on = true;
-    }
-
-    private static void release(Voice v) { if (v.on) v.fadeStep = -1f / (SR * 0.004f); }
-
-    static int semitones(float v) { return Math.round((v - 0.5f) * 24); }
-
-    static double decaySeconds(float d) { return 0.012 * Math.pow(80, d); }
-
-    /** Cutoff for a filter control where the middle is off, left is low-pass and right is high-pass. */
-    static double cutoff(double v) {
-        return v < 0.5 ? 90 * Math.pow(200, v / 0.5) : 25 * Math.pow(280, (v - 0.5) / 0.5);
-    }
-
-    static int filterMode(double v) { return v < 0.485 ? 0 : v > 0.515 ? 2 : -1; }
-
-    static double echoSteps(float v) { return DELAY_NUM[Math.min(4, (int) (v * 5))]; }
-
-    private float block(float[] out, int offset, int n) {
-        Project p = project;
-        float[] m = p.master;
-        for (int i = 0; i < n; i++) {
-            busL[i] = busR[i] = dly[i] = rev[i] = 0;
-            duckEnv *= 0.99984f;
-            duckSmooth += (duckEnv - duckSmooth) * 0.012f;
-            duckGain[i] = 1 - m[Project.M_DUCK] * 0.92f * duckSmooth;
-        }
-        drift += n / (double) SR * 0.11;
-        for (int t = 0; t < T; t++) track(p, t, n);
-        // Echo out: everything feeds the echo while the direct sound drops away.
-        boolean echoOut = (live & L_ECHO) != 0;
-        if (echoOut || dry < 0.999f) {
-            for (int i = 0; i < n; i++) {
-                dry += ((echoOut ? 0 : 1) - dry) * 0.002f;
-                dly[i] += (busL[i] + busR[i]) * 0.4f * (1 - dry);
-                busL[i] *= dry;
-                busR[i] *= dry;
+        for (int t = 0; t < TRACKS; t++) {
+            Project.Track want = t < p.tracks.length ? p.tracks[t] : null;
+            Player x = players[t];
+            for (int j = t + 1; want != null && x.track != want && j < TRACKS; j++) { // a moved track keeps its instrument and place
+                if (players[j].track == want) { players[t] = players[j]; players[j] = x; x = players[t]; break; }
+            }
+            if (x.track != want) {
+                if (x.track == null || want == null || x.track.role != want.role) { x.synth.kill(); x.drums.kill(); }
+                x.waiting = 0;
+                x.synth.release();
+                x.track = want;
             }
         }
-
-        // Echo: ping-pong, with a read head that glides like tape when time or tempo changes.
-        double want = Math.min(echoSteps(m[Project.M_TIME]) * SR * 15.0 / p.bpm, echoL.length - 4);
-        if (echoTime < 0) echoTime = want;
-        float fb = m[Project.M_FEEDBACK] * 0.88f;
-        int size = echoL.length;
-        for (int i = 0; i < n; i++) {
-            echoTime += (want - echoTime) * 0.00012;
-            double rp = echoPos - echoTime;
-            if (rp < 0) rp += size;
-            int a = (int) rp;
-            float f = (float) (rp - a);
-            int b = a + 1 == size ? 0 : a + 1;
-            float l = echoL[a] + (echoL[b] - echoL[a]) * f, r = echoR[a] + (echoR[b] - echoR[a]) * f;
-            echoLpL += (l - echoLpL) * 0.42f;
-            echoLpR += (r - echoLpR) * 0.42f;
-            echoL[echoPos] = dly[i] + echoLpR * fb + 1e-18f;
-            echoR[echoPos] = echoLpL * (fb * 0.5f + 0.5f) + 1e-18f;
-            if (++echoPos == size) echoPos = 0;
-            float g = duckGain[i];
-            busL[i] += l * g;
-            busR[i] += r * g;
-            rev[i] += (l + r) * 0.08f;
-        }
-        boolean freeze = (live & L_FREEZE) != 0;
-        if (freeze) for (int i = 0; i < n; i++, frozen++) { // catch the whole mix for a moment, then hold it
-            rev[i] = frozen < SR / 4 ? rev[i] + (busL[i] + busR[i]) * 0.35f : 0;
-        }
-        else frozen = 0;
-        reverb.run(rev, busL, busR, duckGain, n, m[Project.M_SIZE], freeze);
-
-        float tilt = (p.dream[Project.D_COLOUR] - 0.5f) * 1.1f;
-        for (int i = 0; i < n; i++) {
-            tiltL += (busL[i] - tiltL) * 0.11f;
-            tiltR += (busR[i] - tiltR) * 0.11f;
-            busL[i] += (busL[i] - tiltL) * tilt - tiltL * tilt * 0.45f;
-            busR[i] += (busR[i] - tiltR) * tilt - tiltR * tilt * 0.45f;
-        }
-
-        // Master: drive, DJ filter, volume, limiter.
-        filterPos += (m[Project.M_FILTER] - filterPos) * (1 - Math.pow(0.9985, n));
-        int mode = filterMode(filterPos);
-        if (mode >= 0) {
-            if (mode != masterMode) { masterL.reset(); masterR.reset(); }
-            masterL.set(cutoff(filterPos), 1.3);
-            masterR.copyFrom(masterL);
-        }
-        masterMode = mode;
-        float dr = m[Project.M_DRIVE], pre = 1 + dr * 5, post = (float) (1 / Math.pow(pre, 0.62));
-        float target = m[Project.M_VOL] * m[Project.M_VOL] * 1.25f;
-        float top = 0;
-        for (int i = 0; i < n; i++) {
-            float l = busL[i], r = busR[i];
-            if (dr > 0.005f) {
-                l += ((float) Math.tanh(l * pre) * post * 1.15f - l) * Math.min(1, dr * 4);
-                r += ((float) Math.tanh(r * pre) * post * 1.15f - r) * Math.min(1, dr * 4);
+        double step = perFrame(p.bpm);
+        moving = playing;
+        for (int b = 0; b < n; b++) {
+            blockTick[b] = playing ? tick : freeBeat * 4 * Project.TICKS;
+            long f0 = frames + b * BLOCK;
+            if (playing) {
+                int h = histCount & HIST - 1;
+                histFrame[h] = f0;
+                histTick[h] = tick;
+                histCount++;
+                advance(p, f0, step, b);
             }
-            if (mode >= 0) { l = masterL.run(l, mode); r = masterR.run(r, mode); }
-            busL[i] = l;
-            busR[i] = r;
+            for (Player x : players) if (!playing) x.clipNow[b] = null;
+            freeBeat += BLOCK * step / (4 * Project.TICKS);
         }
-        perform(n, p);
-        for (int i = 0; i < n; i++) {
-            float l = busL[i], r = busR[i];
-            masterGain += (target - masterGain) * 0.002f;
-            l *= masterGain;
-            r *= masterGain;
-            float pk = Math.max(Math.abs(l), Math.abs(r));
-            float need = pk > 0.9f ? 0.9f / pk : 1;
-            limiter = need < limiter ? limiter + (need - limiter) * 0.35f : limiter + (1 - limiter) * 0.0002f;
-            l = clip(l * limiter);
-            r = clip(r * limiter);
-            out[(offset + i) * 2] = l;
-            out[(offset + i) * 2 + 1] = r;
-            top = Math.max(top, Math.abs(l));
-            if ((frames + i) % 12 == 0) {
-                int s = scopePos;
-                scope[s] = (l + r) * 0.5f;
-                scopePos = s + 1 & 2047;
-            }
-        }
-        return top;
+        readInput(p, frames);
+        pump(p, n);
+        int cap = load > 0.85f ? 2 : load > 0.7f ? 4 : load > 0.55f ? 6 : 9;
+        for (int t = 0; t < p.tracks.length; t++) players[t].synth.cap = live ? cap : 9;
+        if (pool != null) pool.run(p.tracks.length, this);
+        else for (int t = 0; t < p.tracks.length; t++) run(t);
+        for (int b = 0; b < n; b++) mix(p, b);
+        frames += n * BLOCK;
+        fifoAt = 0;
+        fifoEnd = n * BLOCK * 2;
     }
 
-    /** Beat repeats, reverse, tape stop, crush and filter sweeps on the finished mix. */
-    private void perform(int n, Project p) {
-        int live = this.live, mask = tapeL.length - 1;
-        int mode = live & (L_REPEAT4 | L_REPEAT8 | L_REPEAT16 | L_REPEAT32 | L_REVERSE | L_STOP | L_HALF);
-        mode = Integer.highestOneBit(mode);
-        if (mode != grabMode && mode != 0) { grabAt = tapePos; grabCount = 0; grabRead = 0; grabMode = mode; }
-        double step = SR * 15.0 / p.bpm;
-        int loop = (int) Math.min(mask / 2, grabMode == L_REPEAT4 || grabMode == L_REVERSE ? step * 4
-                : grabMode == L_REPEAT8 ? step * 2 : grabMode == L_REPEAT16 ? step : step / 2);
-        boolean gating = (live & L_GATE) != 0, wobble = (live & L_WOBBLE) != 0;
-        double phase = playing ? this.step + 1 - toNextStep / step : frames / step;
-        if (wobble) {
-            wobL.set(180 * Math.pow(38, 0.5 - 0.5 * Math.cos(phase * Math.PI)), 3);
-            wobR.copyFrom(wobL);
+    private void begin(Project p) {
+        tick = song ? (loopTo > loopFrom && (startBar < loopFrom || startBar >= loopTo) ? loopFrom : startBar) * (double) Project.BAR : 0;
+        if (song && tick >= p.songBars() * (double) Project.BAR) tick = 0;
+        freeBeat = tick / (4 * Project.TICKS);
+        histCount = 0;
+        for (Player x : players) {
+            x.hush();
+            x.start = 0;
+            if (x.queued != NONE) { x.scene = x.queued; x.queued = NONE; }
         }
-        float gateTo = gating && phase - Math.floor(phase) > 0.5 ? 0 : 1;
-        boolean sweeping = (live & (L_DIVE | L_RISE)) != 0;
-        if (sweeping && sweep < 0.001f) { sweepHigh = (live & L_RISE) != 0; sweepL.reset(); sweepR.reset(); }
-        sweep += ((sweeping ? 1 : 0) - sweep) * (1 - (float) Math.pow(sweeping ? 0.99997 : 0.9995, n));
-        boolean filter = sweep > 0.001f;
-        if (!sweeping && !filter) sweep = 0;
-        if (filter) {
-            sweepL.set(sweepHigh ? 30 * Math.pow(110, sweep) : 18000 * Math.pow(0.009, sweep), 1.8);
-            sweepR.copyFrom(sweepL);
+    }
+
+    /** Moves the clock over one block and books every note that starts inside it. */
+    private void advance(Project p, long f0, double step, int b) {
+        double from = tick, to = tick + BLOCK * step;
+        if (click && Math.floor(from / 96) != Math.floor((to - 1e-9) / 96) || click && from % 96 < 1e-9) {
+            clickEnv = 1;
+            clickHz = Math.round(to / 96 - 0.4) % 4 == 0 ? 1600 : 1000;
         }
-        for (int i = 0; i < n; i++) {
-            float l = busL[i], r = busR[i];
-            tapeL[tapePos] = l;
-            tapeR[tapePos] = r;
-            tapePos = tapePos + 1 & mask;
-            grabMix += ((mode != 0 ? 1 : 0) - grabMix) * 0.01f;
-            if (grabMix > 0.0005f) {
-                float gain = 1;
-                double at;
-                if (grabMode == L_STOP) {
-                    double rate = Math.max(0, 1 - grabCount / (SR * 0.8));
-                    grabRead += rate;
-                    at = grabAt + grabRead;
-                    gain = (float) Math.min(1, rate * 5);
-                } else if (grabMode == L_HALF) {
-                    int span = (int) step * 8, k = grabCount % span;
-                    at = grabAt + grabCount - k + k * 0.5;
-                    gain = Math.min(1, Math.min(k, span - k) / 96f);
-                } else {
-                    int k = grabCount % loop;
-                    at = grabMode == L_REVERSE ? grabAt - 2 - k + tapeL.length : grabAt - loop + k + tapeL.length;
-                    gain = Math.min(1, Math.min(k, loop - k) / 96f); // soften the seams
+        if (song) {
+            int end = loopTo > loopFrom ? loopTo : p.songBars();
+            double stop = end * (double) Project.BAR;
+            if (end == 0) { finish(); return; }
+            boolean over = to >= stop;
+            if (over) to = stop;
+            for (int t = 0; t < p.tracks.length; t++) scanSong(p, t, from, to, f0, from, step, b);
+            if (over) {
+                if (!loop) { finish(); return; }
+                double rest = tick + BLOCK * step - stop, back = loopTo > loopFrom ? loopFrom * (double) Project.BAR : 0;
+                for (int t = 0; t < p.tracks.length; t++) {
+                    scanSong(p, t, back, back + rest, f0, back - (stop - from), step, b);
                 }
-                grabCount++;
-                int a = (int) at;
-                float f = (float) (at - a);
-                float gl = tapeL[a & mask] + (tapeL[a + 1 & mask] - tapeL[a & mask]) * f;
-                float gr = tapeR[a & mask] + (tapeR[a + 1 & mask] - tapeR[a & mask]) * f;
-                l += (gl * gain - l) * grabMix;
-                r += (gr * gain - r) * grabMix;
-            } else if (mode == 0) grabMode = 0;
-            if ((live & L_CRUSH) != 0) {
-                if ((frames + i) % 7 == 0) { crushL = Math.round(l * 14) / 14f; crushR = Math.round(r * 14) / 14f; }
-                l = crushL;
-                r = crushR;
+                tick = back + rest;
+                return;
             }
-            if (filter) {
-                l = sweepL.run(l, sweepHigh ? 2 : 0);
-                r = sweepR.run(r, sweepHigh ? 2 : 0);
-            }
-            if (wobble) { l = wobL.run(l, 0); r = wobR.run(r, 0); }
-            gateNow += (gateTo - gateNow) * 0.01f;
-            busL[i] = l * gateNow;
-            busR[i] = r * gateNow;
-        }
-    }
-
-    /** Transparent up to 0.8, then rounds off so nothing passes 0.98. */
-    private static float clip(float x) {
-        float a = Math.abs(x);
-        if (a <= 0.8f) return x;
-        float y = 0.8f + 0.18f * (float) Math.tanh((a - 0.8f) / 0.18f);
-        return x < 0 ? -y : y;
-    }
-
-    private void track(Project p, int t, int n) {
-        float[] tr = p.track[t];
-        boolean any = false;
-        for (int i = 0; i < n; i++) mono[i] = 0;
-        for (Voice v : voices[t]) {
-            if (!v.on) continue;
-            any = true;
-            float[] d = v.data;
-            for (int i = 0; i < n; i++) {
-                int a = (int) v.pos;
-                if (a + 1 >= d.length) { v.on = false; break; }
-                float f = (float) (v.pos - a);
-                mono[i] += (d[a] + (d[a + 1] - d[a]) * f) * v.env * v.gain * v.fade;
-                v.pos += v.inc;
-                v.env *= v.envMul;
-                v.fade += v.fadeStep;
-                if (v.fade <= 0) { v.on = false; break; }
-            }
-            if (v.env < 1e-4f) v.on = false;
-        }
-        boolean live = false;
-        for (Tones.Note v : notes[t]) live |= v.on;
-        if (live) {
-            any = true;
-            macros(p, t);
-            double bend = Math.pow(2, semitones(tr[Project.PITCH]) / 12.0);
-            for (Tones.Note v : notes[t]) if (v.on) v.render(mono, n, macro, tr[Project.DECAY], bend);
-        }
-        float tune = tr[Project.FILTER];
-        if (lock[t] > 0 && p.engine[t] == Tones.KIT) tune = (lock[t] - 1) / 100f;
-        int mode = filterMode(tune);
-        if (mode != toneMode[t]) { tone[t].reset(); toneMode[t] = mode; }
-        boolean on = p.audible(t) && (stem < 0 || stem == t);
-        float vol = on ? tr[Project.VOL] * tr[Project.VOL] : 0;
-        float space = t == 0 ? 0 : p.dream[Project.D_SPACE], sway = t == 0 ? 0 : p.dream[Project.D_MOTION] * 0.22f * wander(t + 3);
-        double pan = Math.max(0, Math.min(1, tr[Project.PAN] + sway)) * Math.PI / 2;
-        float l = (float) (Math.cos(pan) * 1.414 * vol), r = (float) (Math.sin(pan) * 1.414 * vol);
-        float sd = (tr[Project.DELAY] + space * 0.25f) * vol, sv = (tr[Project.REVERB] + space * 0.6f) * vol;
-        if (!any && mode < 0) {
-            gl[t] = l; gr[t] = r; gd[t] = sd; gv[t] = sv;
+            tick = to;
             return;
         }
-        if (mode >= 0) {
-            tone[t].set(cutoff(tune), 1.4);
-            for (int i = 0; i < n; i++) mono[i] = tone[t].run(mono[i], mode);
+        double q = Math.max(1, launchSteps) * Project.TICKS, edge = Math.ceil(from / q - 1e-9) * q;
+        for (int t = 0; t < p.tracks.length; t++) {
+            Player x = players[t];
+            if (x.queued != NONE && edge < to) {
+                clipScan(p, t, x.scene, x.start, from, Math.max(from, edge), f0, from, step);
+                for (int i = x.waiting - 1; i >= 0; i--) if (x.vel[i] > 0 && x.when[i] >= f0 + (edge - from) / step) x.drop(i);
+                x.scene = x.queued;
+                x.queued = NONE;
+                x.start = edge;
+                clipScan(p, t, x.scene, x.start, edge, to, f0, from, step);
+            } else {
+                clipScan(p, t, x.scene, x.start, from, to, f0, from, step);
+            }
+            place(x, x.scene < 0 ? null : p.tracks[t].clips[x.scene], from - x.start, b);
         }
-        float dr = tr[Project.DRIVE];
-        if (dr > 0.005f) {
-            float pre = 1 + dr * dr * 24, post = (float) (1 / Math.pow(pre, 0.55));
-            for (int i = 0; i < n; i++) mono[i] = (float) Math.tanh(mono[i] * pre) * post * 1.1f;
-        }
-        float k = 1f / n, top = 0;
-        float dl = (l - gl[t]) * k, dR = (r - gr[t]) * k, dd = (sd - gd[t]) * k, dv = (sv - gv[t]) * k;
-        for (int i = 0; i < n; i++) {
-            float x = mono[i];
-            gl[t] += dl; gr[t] += dR; gd[t] += dd; gv[t] += dv;
-            float g = t == 0 ? 1 : duckGain[i];
-            busL[i] += x * gl[t] * g;
-            busR[i] += x * gr[t] * g;
-            dly[i] += x * gd[t];
-            rev[i] += x * gv[t];
-            top = Math.max(top, Math.abs(x));
-        }
-        if (top * vol > peak[t]) peak[t] = top * vol;
+        tick = to;
     }
 
-    /** Freeverb-style room: eight damped combs into four all-passes per side. */
-    private static final class Reverb {
-        private static final int[] COMB = {1215, 1293, 1390, 1476, 1548, 1623, 1695, 1760};
-        private static final int[] PASS = {605, 480, 371, 245};
-        private final float[][][] comb = new float[2][8][], pass = new float[2][4][];
-        private final int[][] ci = new int[2][8], pi = new int[2][4];
-        private final float[][] lp = new float[2][8];
-        private final float[] pre = new float[1024];
-        private int pp;
-        private float hp;
+    private void finish() {
+        playing = false;
+        ended = true;
+        for (Player x : players) x.hush();
+    }
 
-        Reverb() {
-            for (int c = 0; c < 2; c++) {
-                for (int i = 0; i < 8; i++) comb[c][i] = new float[COMB[i] + c * 25];
-                for (int i = 0; i < 4; i++) pass[c][i] = new float[PASS[i] + c * 25];
+    /** Notes where a clip is at the start of a block, for its moving controls. */
+    private static void place(Player x, Project.Clip c, double ticks, int b) {
+        x.clipNow[b] = c;
+        if (c == null) return;
+        double at = Math.max(0, ticks) * Project.SPEEDS[c.speed] / Project.TICKS;
+        x.clipStep[b] = at % c.steps;
+    }
+
+    private void scanSong(Project p, int t, double from, double to, long f0, double origin, double step, int b) {
+        Player x = players[t];
+        double at = from;
+        boolean placed = false;
+        while (at < to - 1e-9) {
+            int bar = (int) Math.floor(at / Project.BAR + 1e-9);
+            double end = Math.min(to, (bar + 1.0) * Project.BAR);
+            Project.Block k = p.tracks[t].at(bar);
+            int scene = k == null ? -1 : k.scene;
+            double start = k == null ? 0 : (k.bar - k.shift) * (double) Project.BAR;
+            x.scene = scene;
+            if (!placed) { place(x, scene < 0 ? null : p.tracks[t].clips[scene], at - start, b); placed = true; }
+            clipScan(p, t, scene, start, at, end, f0, origin, step);
+            at = end;
+        }
+    }
+
+    /** Books notes of a clip whose moment falls between two ticks. origin is the tick at frame f0. */
+    private void clipScan(Project p, int t, int scene, double start, double from, double to, long f0, double origin, double step) {
+        if (scene < 0 || to <= from) return;
+        Project.Clip c = p.tracks[t].clips[scene];
+        if (c == null || !p.audible(t)) return;
+        double speed = Project.SPEEDS[c.speed], len = c.steps * Project.TICKS;
+        double a = (from - start) * speed, z = (to - start) * speed;
+        if (z <= 0) return;
+        a = Math.max(0, a);
+        double swing = p.master[Params.M_SWING] * 0.5 * Project.TICKS;
+        Project.Note[] notes = c.notes;
+        long pass = (long) Math.floor(a / len);
+        for (double base = pass * len; base < z; base += len, pass++) {
+            for (Project.Note n : notes) {
+                double at = n.at;
+                if (at >= len) break;
+                if ((n.at / Project.TICKS & 1) == 1) at = Math.min(len - 0.01, at + swing);
+                at += base;
+                if (at < a || at >= z) continue;
+                strike(p, t, n, pass, f0 + (at / speed + start - origin) / step, step * speed);
             }
         }
+    }
 
-        void run(float[] in, float[] l, float[] r, float[] gain, int n, float size, boolean freeze) {
-            float fb = freeze ? 0.9998f : 0.70f + 0.275f * size;
-            float wet = 0.075f * (1.35f - 0.75f * size);
-            for (int i = 0; i < n; i++) {
-                float x = pre[pp];
-                pre[pp] = in[i];
-                pp = pp + 1 & 1023;
-                hp += (x - hp) * 0.025f; // keep lows out of the room
-                x = x - hp + 1e-18f;
-                for (int c = 0; c < 2; c++) {
-                    float s = 0;
-                    for (int j = 0; j < 8; j++) {
-                        float[] b = comb[c][j];
-                        int k = ci[c][j];
-                        float y = b[k];
-                        s += y;
-                        lp[c][j] = freeze ? y : y * 0.72f + lp[c][j] * 0.28f;
-                        b[k] = x + lp[c][j] * fb;
-                        ci[c][j] = k + 1 == b.length ? 0 : k + 1;
-                    }
-                    for (int j = 0; j < 4; j++) {
-                        float[] b = pass[c][j];
-                        int k = pi[c][j];
-                        float y = b[k];
-                        b[k] = s + y * 0.5f;
-                        s = y - s;
-                        pi[c][j] = k + 1 == b.length ? 0 : k + 1;
-                    }
-                    float o = s * wet * 4 * gain[i];
-                    if (c == 0) l[i] += o; else r[i] += o;
+    /** One note of a clip: chance, turns, repeats. rate: clip ticks per frame. */
+    private void strike(Project p, int t, Project.Note n, long pass, double at, double rate) {
+        if (n.of > 1 && pass % n.of != n.turn - 1) return;
+        if (n.chance < 100 && random.nextInt(100) >= n.chance) return;
+        Player x = players[t];
+        boolean drums = p.tracks[t].drums();
+        double len = n.len / rate / n.roll;
+        for (int i = 0; i < n.roll; i++) {
+            float v = n.vel / 100f;
+            if (n.roll > 1 && n.ramp != 0) {
+                float f = i / (n.roll - 1f), k = n.ramp / 100f;
+                v *= k > 0 ? 1 - k * (1 - f) : 1 + k * f;
+            }
+            int id = noteId = noteId + 1 & 0x3FFFFFFF;
+            v = Math.max(0.02f, v);
+            x.add(at + i * len, id, n.key, v, n.bend);
+            if (!drums) x.add(at + (i + (n.roll > 1 ? 0.85 : 1)) * len, id, n.key, 0, 0);
+        }
+    }
+
+    private void readInput(Project p, long f0) {
+        while (inRead != inWrite) {
+            int i = inRead++ & RING - 1, t = inTrack[i], key = inKey[i], id = 0x40000000 | key;
+            if (t >= p.tracks.length) continue;
+            Player x = players[t];
+            if (p.tracks[t].drums()) {
+                if (inKind[i] == PRESS) x.add(f0, id, key, Math.max(0.02f, inA[i]), 0);
+            } else if (inKind[i] == PRESS) x.synth.on(0, key + p.tuning[key % 12] / 100.0, inA[i], id, false, inB[i]);
+            else if (inKind[i] == LIFT) x.synth.off(0, id);
+            else x.synth.slide(id, inA[i]);
+        }
+    }
+
+    /** Works out the pump: a dip in level after every kick. */
+    private void pump(Project p, int n) {
+        float fall = (float) Math.exp(-1 / ((0.05 + 0.5 * p.master[Params.M_PUMP_TIME]) * SR));
+        for (int b = 0; b < n; b++) {
+            long f0 = frames + b * BLOCK;
+            int hit = -1;
+            for (int t = 0; t < p.tracks.length; t++) {
+                if (!p.tracks[t].drums()) continue;
+                Player x = players[t];
+                for (int i = 0; i < x.waiting; i++) {
+                    if (x.vel[i] > 0 && x.when[i] >= f0 && x.when[i] < f0 + BLOCK && x.key[i] < Params.PADS
+                            && Drums.role((int) p.tracks[t].p[Params.pad(x.key[i], Params.P_SOUND)]) == Drums.KICK) hit = (int) (x.when[i] - f0);
                 }
             }
+            for (int i = 0; i < BLOCK; i++) {
+                if (i == hit) duckEnv = 1;
+                duckEnv *= fall;
+                duckSmooth += (duckEnv - duckSmooth) * 0.012f;
+                duck[b * BLOCK + i] = Math.min(1, duckSmooth * 1.15f);
+            }
         }
+    }
+
+    /** Renders one track for the whole burst. Called from the audio thread or a helper. */
+    @Override public void run(int t) {
+        Player x = players[t];
+        for (int b = 0; b < blocks; b++) one(now, t, x, b);
+    }
+
+    private void one(Project p, int t, Player x, int b) {
+        Project.Track k = p.tracks[t];
+        float[] v = x.p;
+        System.arraycopy(k.p, 0, v, 0, Params.COUNT);
+        double beat = blockTick[b] / (4.0 * Project.TICKS);
+        if (song && moving) for (Project.Curve c : p.curves) if (c.track == t) curve(c, beat, v);
+        Project.Clip c = x.clipNow[b];
+        if (c != null) {
+            int s = (int) x.clipStep[b];
+            float f = (float) (x.clipStep[b] - s);
+            for (Project.Lane l : c.lanes) {
+                float a = l.v[s];
+                if (a != a) continue;
+                if (l.smooth) { float z = l.v[(s + 1) % c.steps]; if (z == z) a += (z - a) * f; }
+                v[l.param] = a;
+            }
+        }
+        long f0 = frames + b * BLOCK;
+        boolean drums = k.drums();
+        // Earliest first. When a note ends as the next begins, a slide starts first so the two join.
+        while (true) {
+            int best = -1;
+            double at = f0 + BLOCK;
+            for (int i = 0; i < x.waiting; i++) {
+                double w = x.when[i] + (x.vel[i] > 0 && x.bend[i] == 1 && !drums ? -0.75 : 0);
+                if (w < at) { at = w; best = i; }
+            }
+            if (best < 0) break;
+            int off = (int) Math.max(0, Math.min(BLOCK - 1, x.when[best] - f0));
+            if (x.vel[best] > 0) {
+                if (drums) x.drums.on(off, x.key[best], x.vel[best], x.bend[best]);
+                else x.synth.on(off, x.key[best] + p.tuning[x.key[best] % 12] / 100.0, x.vel[best], x.id[best], x.bend[best] == 1, 0);
+            } else x.synth.off(off, x.id[best]);
+            x.drop(best);
+        }
+        double bpm = p.bpm;
+        float[] l = x.l, r = x.r;
+        Arrays.fill(x.in, 0);
+        x.synth.effectMods(k, v, bpm, beat);
+        boolean on = drums ? x.drums.render(v, l, r, x.in) : x.synth.render(k, v, l, r, bpm, beat);
+        boolean tail = x.rack.run(k.order, v, l, r, bpm, beat, on);
+        x.sounding[b] = on || tail;
+        int o = b * BLOCK;
+        boolean heard = p.audible(t) && (stem < 0 || stem == t);
+        float vol = heard ? v[Params.VOLUME] * v[Params.VOLUME] * (drums ? 0.8f : 1.5f) : 0; // full drums peak far above one voice
+        double pan = v[Params.PAN] * Math.PI / 2;
+        float gl = (float) (Math.cos(pan) * 1.4142) * vol, gr = (float) (Math.sin(pan) * 1.4142) * vol;
+        float ge = v[Params.SEND_DELAY] * v[Params.SEND_DELAY] * vol, gm = v[Params.SEND_REVERB] * v[Params.SEND_REVERB] * vol, dk = v[Params.DUCK];
+        if (!x.sounding[b]) {
+            x.gl = gl; x.gr = gr; x.ge = ge; x.gm = gm; x.duckNow = dk;
+            for (int i = 0; i < BLOCK; i++) x.outL[o + i] = x.outR[o + i] = x.echo[o + i] = x.room[o + i] = 0;
+            return;
+        }
+        // Filter sweep: left of the middle closes from the top, right of it from the bottom.
+        x.sweep += (v[Params.SWEEP] - x.sweep) * 0.12;
+        int mode = x.sweep < 0.49 ? 1 : x.sweep > 0.51 ? 2 : 0;
+        if (mode != x.sweepMode) { x.sl.reset(); x.sr.reset(); x.sweepMode = mode; }
+        if (mode > 0) {
+            x.sl.set(mode == 1 ? 60 * Math.pow(300, x.sweep / 0.49) : 20 * Math.pow(400, (x.sweep - 0.51) / 0.49), 1.1);
+            x.sr.copyFrom(x.sl);
+            for (int i = 0; i < BLOCK; i++) { l[i] = x.sl.run(l[i], mode == 1 ? 0 : 2); r[i] = x.sr.run(r[i], mode == 1 ? 0 : 2); }
+        }
+        float side = v[Params.WIDTH] * 2, q = 1f / BLOCK;
+        float dl = (gl - x.gl) * q, dr = (gr - x.gr) * q, de = (ge - x.ge) * q, dm = (gm - x.gm) * q, dd = (dk - x.duckNow) * q;
+        float topL = 0, topR = 0, depth = p.master[Params.M_PUMP];
+        for (int i = 0; i < BLOCK; i++) {
+            x.gl += dl; x.gr += dr; x.ge += de; x.gm += dm; x.duckNow += dd;
+            float mid = (l[i] + r[i]) * 0.5f, s = (l[i] - r[i]) * 0.5f * side, g = 1 - duck[o + i] * x.duckNow * depth;
+            float a = (mid + s) * x.gl * g, z = (mid - s) * x.gr * g;
+            x.outL[o + i] = a;
+            x.outR[o + i] = z;
+            x.echo[o + i] = mid * x.ge;
+            x.room[o + i] = mid * x.gm + x.in[i] * (x.gl + x.gr) * 0.5f;
+            a = Math.abs(a); z = Math.abs(z);
+            if (a > topL) topL = a;
+            if (z > topR) topR = z;
+        }
+        if (topL > peakL[t]) peakL[t] = topL;
+        if (topR > peakR[t]) peakR[t] = topR;
+    }
+
+    /** Reads a song curve, sliding from beat to beat. Beats without a value leave the control alone. */
+    private static void curve(Project.Curve c, double beat, float[] into) {
+        float[] v = c.v;
+        if (c.param >= into.length || beat < 0 || beat >= v.length) return;
+        int i = (int) beat;
+        float x = v[i];
+        if (x != x) return;
+        if (i + 1 < v.length && v[i + 1] == v[i + 1]) x += (v[i + 1] - x) * (float) (beat - i);
+        into[c.param] = x;
+    }
+
+    private void mix(Project p, int b) {
+        int o = b * BLOCK;
+        Arrays.fill(sumL, 0);
+        Arrays.fill(sumR, 0);
+        Arrays.fill(sumEcho, 0);
+        Arrays.fill(sumRoom, 0);
+        for (int t = 0; t < p.tracks.length; t++) {
+            Player x = players[t];
+            if (!x.sounding[b]) continue;
+            for (int i = 0; i < BLOCK; i++) {
+                sumL[i] += x.outL[o + i];
+                sumR[i] += x.outR[o + i];
+                sumEcho[i] += x.echo[o + i];
+                sumRoom[i] += x.room[o + i];
+            }
+        }
+        System.arraycopy(p.master, 0, masterNow, 0, masterNow.length);
+        double beat = blockTick[b] / (4.0 * Project.TICKS);
+        if (song && moving) for (Project.Curve c : p.curves) if (c.track < 0) curve(c, beat, masterNow);
+        bus.run(masterNow, sumL, sumR, sumEcho, sumRoom, p.bpm, BLOCK);
+        punch.run(sumL, sumR, BLOCK, p.bpm, beat, moving);
+        float topL = 0, topR = 0;
+        for (int i = 0; i < BLOCK; i++) {
+            float l = sumL[i], r = sumR[i];
+            if (clickEnv > 0.001f) {
+                clickPhase += clickHz / SR;
+                float k = (float) Math.sin(clickPhase * Math.PI * 2) * clickEnv * 0.35f;
+                l += k;
+                r += k;
+                clickEnv *= 0.9975f;
+            }
+            l = Math.max(-1, Math.min(1, l));
+            r = Math.max(-1, Math.min(1, r));
+            fifo[(o + i) * 2] = l;
+            fifo[(o + i) * 2 + 1] = r;
+            topL = Math.max(topL, Math.abs(l));
+            topR = Math.max(topR, Math.abs(r));
+            scopeSum += l + r; // averaged, so high sounds do not show up as low ones
+            if ((i & 15) == 15) { scope[scopePos] = scopeSum / 32; scopePos = scopePos + 1 & 2047; scopeSum = 0; }
+        }
+        outL = Math.max(topL, outL * 0.99f);
+        outR = Math.max(topR, outR * 0.99f);
     }
 }

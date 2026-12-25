@@ -1,16 +1,20 @@
 # Monogrid
 
-Native Android drum machine and groovebox. Plain Java, no libraries, one custom view, every sound calculated on the phone.
+Native Android groovebox, synthesiser and small studio. Plain Java, no libraries, one custom view, every sound calculated on the phone.
 
-- Eight tracks, up to 64 steps, eight patterns, song chain. Rolls, notes, length, chance, timing and tone per step.
-- Any track can swap its kit sound for one of 12 live instruments: hard kick, break slicer, acid, mono, poly, FM, organ, string, bell, voice, drone, chip. 60 presets, chords and arpeggios.
-- Play screen: in-key keyboard, drum pads, recording into the pattern, 16 live effects, morphing between two stored mixes.
-- Density, Motion, Colour and Space over the whole piece. 13 worlds to start from, plus random new ones.
-- Eight full-screen visuals, 12 lessons for beginners, a tour, and an explanation for every control.
-- Exports WAV, stems and MIDI to Music/Monogrid. Reads beats saved by every earlier version.
+- **Song**: a grid of tracks and scenes, and a timeline. "Next scene" writes a build, drop, break or fill from a scene; "Arrange for me" lays out a whole song. Curves for any control.
+- **Notes**: drum grid and piano roll that only offers notes in key, with loudness, length, chance, repeats, timing and slides per note, automation lanes, and tools that write or vary a part.
+- **Play**: keys, chord pads, Flow, drum pads and 16 live effects, all recordable. Hum a tune or beatbox and a song is built around it.
+- **Sound**: wavetable synth with three oscillators, 14 warps, 9-voice unison, two filters (16 types), three envelopes, four drawable LFOs, a 16-wire matrix, four macros and eight effects in any order. 194 factory sounds, drum kits with their own editor.
+- **Mix**: strips, master, and a balance stage where tracks are dragged closer or further away.
+- 22 styles, ten lessons, an explanation for every control, five visuals.
+- Exports 24-bit WAV, one file per track, and MIDI to Music/Monogrid. Opens beats saved by every earlier version.
+
+`DESIGN.md` describes how the parts fit together.
 
 ## Install
-Open `Monogrid-2.0.apk` on the phone. It installs over earlier versions. If Samsung blocks it: Settings, Security and privacy, Auto Blocker, off.
+Open `Monogrid-3.0.apk` on the phone. It installs over earlier versions. If Samsung blocks it: Settings, Security and privacy, Auto Blocker, off.
+The microphone is used only for humming. The recording is analysed on the phone and not saved. The app has no internet permission.
 
 ## Build
 See the top of `build.sh`. Updates must be signed with the same key. Raise versionCode in `AndroidManifest.xml` each time.

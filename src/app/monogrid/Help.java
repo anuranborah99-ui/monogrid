@@ -1,175 +1,303 @@
 package app.monogrid;
 
-/** Every word of in-app help: the tour, the explanations and the gesture list. */
+/** Every explanation in the app: one for each control, and a page for each screen. */
 final class Help {
-    /** Tour stops: {tab to show or -1, control to point at, control index or -1, title, text}. */
-    static final Object[][] TOUR = {
-        {0, GrooveView.H_PLAY, 0, "Press play", "A beat is loaded. The bright column on the grid is the step you are hearing."},
-        {0, GrooveView.H_ROW, 1, "Pick a sound", "Each row is one of eight sounds, and each sound has its own colour. Tap a row to select it."},
-        {0, GrooveView.H_STEP, -1, "Place a hit", "Tap a step to add a hit, tap again to remove it. Drag sideways to paint a run of steps."},
-        {0, GrooveView.H_STEP, -1, "Go deeper on one step",
-            "Drag up or down for louder or softer. Hold it for rolls, notes, length, chance and more."},
-        {0, GrooveView.H_GEN, 0, "Let it write for you",
-            "Create writes a whole new beat or tune in this style, spreads hits evenly, or varies what is there."},
-        {1, GrooveView.H_ENGINE, 0, "Change the instrument",
-            "Every sound can become an acid bass, a warm poly synth, strings, bells, a choir, a broken-up drum loop and more."},
-        {1, GrooveView.H_SLIDER, -1, "Shape it", "Drag any control up or down while it plays. Tap twice to put it back."},
-        {4, GrooveView.H_PLAYMODE, 0, "Play it yourself",
-            "The keys only hold notes that fit together. Turn on a chord and one finger plays them all. The red button records you."},
-        {4, GrooveView.H_LIVE, -1, "Perform the mix",
-            "Hold these while the beat plays. Below them you can store two versions of the mix and morph between them."},
-        {2, GrooveView.H_SLIDER, -1, "Move the whole piece",
-            "Density, Motion, Colour and Space change everything at once. Start here when a loop feels flat."},
-        {3, GrooveView.H_BANK, 1, "Switch patterns", "A to H are eight patterns. Tap one while playing and it comes in when the current one ends."},
-        {3, GrooveView.H_CHAIN_ADD, 0, "Build a song", "Tap plus to add the current pattern. Then switch from one pattern to the whole song."},
-        {-1, GrooveView.H_VISUAL, 0, "Watch your beat",
-            "Tap here for full-screen visuals: shapes on a clock, creatures, a flower, towers and more, all drawn from your beat."},
-        {-1, GrooveView.H_KITS, 0, "Visit other worlds",
-            "Thirteen ready-made pieces, from techno to ambient, or roll the dice for a new one. Tap the question mark any time for help."}};
-
-    /** First tour stop when there is no beat to listen to. */
-    static final String EMPTY = "This pattern is empty, so it plays silence for now. "
-            + "Place some hits next, or open a world with the button at the top left.";
-
-    static final String[][] GESTURES = {
-        {"Tap a step", "Add or remove a hit"}, {"Drag across steps", "Paint or erase"},
-        {"Drag a step up or down", "Louder or softer"}, {"Hold a step", "Roll, note, length, chance"},
-        {"Hold a sound", "Mute it"}, {"Tap a control twice", "Reset it"},
-        {"Drag the tempo", "Change it fast"}, {"Hold a live effect", "Works while held"},
-        {"Slide along the keys", "Glide between notes"}, {"Tap the waveform", "Full-screen visuals"}, {"Hold a song part", "Remove it"}};
-
-    private static final String[] TRACK = {
-        "How loud this sound is in the mix.",
-        "Tunes the whole sound up or down by as much as 12 semitones.",
-        "How long the sound rings. Lower is tighter.",
-        "Moves the sound left or right.",
-        "Middle is off. Down removes highs, up removes lows.",
-        "Adds grit and weight.",
-        "How much of this sound goes to the echo. Set the echo time in Mix.",
-        "How much of this sound goes to the reverb. Set the room size in Mix."};
-    private static final String[] MASTER = {
-        "Overall loudness.",
-        "Delays every second step for a looser, shuffled feel.",
-        "Filters the whole mix, like a DJ mixer. Middle is off. Down removes highs, up removes lows.",
-        "Warms, then crunches, the whole mix.",
-        "Dips everything else each time the first track (kick) hits, for a pumping feel.",
-        "Echo time, locked to the tempo.",
-        "How many times the echo repeats.",
-        "Reverb size, from small room to large hall."};
-    private static final String[] TAB = {
-        "Program hits for the selected sound.", "Shape the selected sound.",
-        "Effects and mix controls for everything.", "Patterns, song order and export.",
-        "Play keys and pads, record yourself, and use live effects."};
-    private static final String[] STEP = {
-        "How hard this hit plays.", "Repeats the hit up to 4 times inside one step. Great for trap hats.",
-        "Plays this hit higher or lower. Use it for basslines and melodies.",
-        "How often this hit plays. Below 100% the beat changes a little every time round.",
-        "Spreads this many hits as evenly as possible over 16 steps. This replaces the track.",
-        "Slides the even pattern later, one step at a time.",
-        "The notes that tunes may use. Minor is dark, major is bright, penta is the safest. Free allows every note.",
-        "Moves this hit a little early or late. Late feels lazy, early feels urgent.",
-        "How long the note is held. On acid and mono, a note that reaches the next one slides into it.",
-        "Gives this one step its own tone. Slide fully left to follow the main control."};
-    private static final String[][] LIVE = {
-        {"REPEAT 1/4", "Loops the last beat while held."}, {"REPEAT 1/8", "Loops the last half beat."},
-        {"REPEAT 1/16", "Loops the last step. A classic build-up."}, {"REPEAT 1/32", "Loops half a step, for a buzz."},
-        {"REVERSE", "Plays the last beat backwards."}, {"TAPE STOP", "Slows to a halt like a tape machine losing power."},
-        {"CRUSH", "Old game console sound."}, {"ECHO OUT", "Drops the beat and leaves its echoes ringing."},
-        {"DIVE", "Sinks the mix underwater. Let go for the drop."}, {"RISE", "Thins the mix out to build tension."},
-        {"NO KICK", "Takes the kick away. Bring it back on step 1."}, {"DRUM FILL", "Plays a growing roll while held."},
-        {"HALF SPEED", "Drops the whole mix to half speed, one octave down."}, {"GATE", "Chops the mix on and off, in time."},
-        {"WOBBLE", "Swings a filter up and down in time."}, {"FREEZE", "Catches this moment in the reverb and holds it."}};
-    private static final String[] DREAM = {
-        "Middle plays the beat as written. Down thins it out, up adds quiet extra hits.",
-        "Lets tones and positions wander slowly, so a loop never sounds quite the same.",
-        "Down is dark and warm, up is bright and thin.",
-        "Moves everything except the kick further away, into echo and reverb."};
-    private static final String[] MACRO = {"The main tone of this instrument. Steps can have their own setting."};
-
     private Help() {}
 
-    /** {title, text} for whatever was touched, or null when there is nothing to say. */
-    static String[] explain(int kind, int a, Project p, int track) {
-        String sound = Look.nice(p.sound(track));
-        switch (kind) {
-            case GrooveView.H_STEP: return t("Step", "Tap to add or remove a hit. Drag across to paint. "
-                    + "Drag up or down for level. Hold for roll, note, length and chance.");
-            case GrooveView.H_ROW: return t(Look.nice(p.sound(a)), "Tap to select this sound. Hold to mute it.");
-            case GrooveView.H_PAGE: return t("Page " + (a + 1), "Shows steps " + (a * 16 + 1) + " to " + (a * 16 + 16)
-                    + ". A plus makes the pattern longer, starting as a copy of page 1.");
-            case GrooveView.H_LEN: return t("Pattern length", "16, 32, 48 or 64 steps. Shortening keeps the hidden steps.");
-            case GrooveView.H_FOLLOW: return t("Follow", "On: the grid moves with the music. Off: it stays on the page you are editing.");
-            case GrooveView.H_TAB: return t(new String[]{"Beat", "Sound", "Mix", "Song", "Play"}[a], TAB[a]);
-            case GrooveView.H_SLIDER:
-                if (a < 8) return t(sound + ": " + new String[]{"level", "pitch", "decay", "pan", "filter", "drive", "echo", "reverb"}[a], TRACK[a] + " Tap twice to reset.");
-                if (a < 16) return t(new String[]{"Master level", "Swing", "Master filter", "Master drive", "Duck", "Echo time", "Echo repeats", "Room size"}[a - 8], MASTER[a - 8] + " Tap twice to reset.");
-                if (a < 24) return t(Look.nice(p.sound(a - 16)) + " level", "How loud this sound is in the mix.");
-                if (a < 28) return t(Tones.MACROS[p.engine[track]][a - 24], a == 24 ? MACRO[0] : "Changes the character of the " + Tones.NAMES[p.engine[track]].toLowerCase(java.util.Locale.US)
-                        + " instrument. Turn it while playing to hear what it does. Tap twice to reset.");
-                return t(new String[]{"Density", "Motion", "Colour", "Space"}[a - 28], DREAM[a - 28] + " Tap twice to reset.");
-            case GrooveView.H_PLAY: return t("Play and stop", "Starts from the top of the pattern or song.");
-            case GrooveView.H_REC: return t("Record", "Notes you play on the keys and pads are written into the pattern, in time. "
-                    + "Moving the first control in Sound is recorded too, one setting per hit.");
-            case GrooveView.H_BPM: return t("Tempo", "Drag up or down to change it quickly, 50 to 220 beats per minute.");
-            case GrooveView.H_NUDGE: return t("Tempo", "One beat per minute at a time. Hold to keep going.");
-            case GrooveView.H_MUTE: return t("Mute", "Silences this sound.");
-            case GrooveView.H_SOLO: return t("Solo", "Plays only the soloed sounds.");
-            case GrooveView.H_GEN: return t("Create", "Writes beats and tunes, or varies the ones you have.");
-            case GrooveView.H_AUDITION: return t(sound, "Tap to hear the selected sound.");
-            case GrooveView.H_ENGINE: return t("Instrument", "Swaps the instrument on this sound. The steps stay, even while it plays.");
-            case GrooveView.H_USE_ENGINE: return t(Tones.NAMES[a], Tones.ABOUT[a] + ".");
-            case GrooveView.H_PRESET: return t("Preset", "Steps through ready-made versions of this instrument.");
-            case GrooveView.H_CHORD: return t("Chord", "One note plays a whole chord that fits the scale. Bass + triad adds a low note too. "
-                    + "Acid and mono play one note at a time, so for them it only works with the arp.");
-            case GrooveView.H_ARP: return t("Arpeggio", "Plays the notes of the chord one after another instead of together.");
-            case GrooveView.H_ROOT: return t("Key", "The home note. Every instrument that plays notes moves with it.");
-            case GrooveView.H_SCALE: return t("Scale", STEP[6]);
-            case GrooveView.H_KEY: return t("Key", "Hold to play, slide to glide. The strong coloured keys are the home note.");
-            case GrooveView.H_PAD: return t(Look.nice(p.sound(a)), "Tap to play this sound. With record on, it goes into the pattern.");
-            case GrooveView.H_PLAYMODE: return a == 0 ? t("Keys and pads", "Play the selected sound with your fingers.") : t("Live effects", "Effects over the whole mix, to play by hand.");
-            case GrooveView.H_SCENE: return t("Version " + (a == 0 ? "A" : "B"), "Stores how everything sounds right now. Store A, change things, store B, then slide between them.");
-            case GrooveView.H_MORPH: return t("Morph", "Moves every control smoothly from version A to version B.");
-            case GrooveView.H_MIXMODE: return a == 0 ? t("Master effects", "Swing, filter, pumping, echo and room for the whole mix.") : t("Track levels", "The volume of all eight sounds side by side.");
-            case GrooveView.H_KITMODE: return a == 0 ? t("Worlds", "Complete pieces to start from.") : t("Drum kits", "Other drums under the beat you already have.");
-            case GrooveView.H_COLOURS: return t("Colours", "Follow the world you are playing, or your phone's wallpaper.");
-            case GrooveView.H_BANK: return t("Pattern " + (char) ('A' + a),
-                    "Eight patterns per beat. While playing, the one you tap comes in when the current one ends.");
-            case GrooveView.H_COPY: return t("Copy", "Copies the pattern on screen.");
-            case GrooveView.H_PASTE: return t("Paste", "Replaces the pattern on screen with the copied one.");
-            case GrooveView.H_CLEAR: return t("Clear", "Empties the pattern on screen. Undo brings it back.");
-            case GrooveView.H_CHAIN: return t("Song part", "Tap to repeat this part 2, 4 or 8 times. Hold to remove it.");
-            case GrooveView.H_CHAIN_ADD: return t("Add to the song", "Adds the current pattern to the end of the song.");
-            case GrooveView.H_MODE: return t("Pattern or song", "Loop one pattern, or play the song parts in order.");
-            case GrooveView.H_EXPORT: return t("Export", "Saves a pattern or the whole song as a sound file you can share.");
-            case GrooveView.H_KITS: return t("Worlds", "Ready-made pieces, drum kits and a dice for something new.");
-            case GrooveView.H_PROJECTS: return t("My beats", "Eight beats, saved automatically as you work.");
-            case GrooveView.H_UNDO: return t("Undo", "Steps back through your last 40 changes.");
-            case GrooveView.H_USE_KIT: return t(Worlds.NAMES[a] + " kit", "Plays your steps with these drums. The track mixer returns to the kit's own settings.");
-            case GrooveView.H_DEMO: return a == Worlds.COUNT ? t("Surprise me", "Makes a new piece from scratch. Undo brings yours back.")
-                    : t(Worlds.NAMES[a], Worlds.ABOUT[a] + ". Replaces this beat; undo brings yours back.");
-            case GrooveView.H_SLOT: return t("Beat " + (a + 1), "Tap to open it. The beat you are leaving is saved first.");
-            case GrooveView.H_DELETE: return t("Delete", "Deletes this beat. It asks once more before doing it.");
-            case GrooveView.H_STEP_VALUE: return t(new String[]{"Level", "Roll", "Note", "Chance", "Hits", "Shift", "Scale", "Timing", "Length", "Tone"}[a], STEP[a]);
-            case GrooveView.H_STEP_OFF: return t("Remove step", "Deletes this hit and closes the panel.");
-            case GrooveView.H_VARY: return t("Vary", "Makes small random changes to this sound. Tap again for more, or undo to go back.");
-            case GrooveView.H_CLEAR_TRACK: return t("Clear", "Removes every hit of this sound in this pattern.");
-            case GrooveView.H_RENDER: return t("Render", a == Session.STEMS ? "Saves each sound as its own file, for mixing in studio software."
-                    : a == Session.MIDI ? "Saves the notes as a MIDI file, to use with other instruments and software."
-                    : a == 0 ? "Saves every song part in order."
-                    : "Saves this pattern played " + a + (a == 1 ? " time." : " times."));
-            case GrooveView.H_VISUAL: return t("Now playing", "Shows the pattern, step and sound. Tap it for full-screen visuals that move with your beat.");
-            case GrooveView.H_LIVE: return t(Look.nice(LIVE[a][0]), LIVE[a][1]);
-            case GrooveView.H_TEMPO_TAP: return t("Tap tempo", "Tap along to any music, at least three times, to copy its speed.");
-            case GrooveView.H_LATCH: return t("Latch", "On: a tap keeps an effect running until you tap it again, so your hand is free.");
-            case GrooveView.H_EVOLVE: return t("Evolve", "Changes the beat a little on every loop, with a fill now and then. Turn it off and your original returns.");
-            case GrooveView.H_SHIFT: return t("Earlier and later", "Moves the whole sound by one step.");
-            case GrooveView.H_HUMANISE: return t("Humanise", "Adds small level and timing differences, like a real player.");
-            case GrooveView.H_NEW_BEAT: return t("New beat", "Writes a new beat for all eight sounds in this kit's style. Keep tapping until you like one.");
-            case GrooveView.H_NEW_TUNE: return t("New tune", "Writes new notes for the bass and melody sounds, in the chosen scale.");
-            case GrooveView.H_SHARE: return t("Share", "Sends your last export to another app.");
-            default: return null;
+    // ---- controls ----
+
+    private static final String[] OSC = {
+        "Turns # on or off. More oscillators make a fuller sound.",
+        "The basic wave # plays. This choice sets its character more than any other: smooth, buzzy, hollow, vocal or metallic.",
+        "Moves through the shapes stored in the wave of #. Let an LFO move it for a sound that keeps changing.",
+        "Moves # up or down by whole octaves. One octave down adds weight, one up adds sparkle.",
+        "Moves # in single semitones. Try 7 for a strong, open sound, or 12 for an octave.",
+        "Detunes # by a hair, up to a semitone. A few cents against another oscillator give a slow, warm shimmer.",
+        "How the wave of # is bent out of shape. Sync tears, FM rings like metal, Pulse width thins, Stairs sounds like an old console.",
+        "How strongly the chosen warp bends #. At zero you hear the plain wave. It is a good target for an envelope.",
+        "How many copies of # play at once. One is clear and focused, seven is the wide wall of trance and pop.",
+        "How far the unison copies of # drift apart in pitch. Low is a gentle chorus, high is a rough swarm. Needs unison above 1.",
+        "How loud the side copies of # are next to the middle one. Lower it to keep the note clear inside a wide sound.",
+        "Spreads the unison copies of # between left and right. Keep it low on basses so they stay solid.",
+        "How loud # is compared with the other sources in this sound.",
+        "Places # left or right inside the sound. Two oscillators on opposite sides sound wide.",
+        "At 100% each note catches the wave of # at a random point, which sounds alive. At 0% every note starts the same, for a firm punch."};
+
+    private static final String[] FILTERS = {
+        "What # does with the tone. Low-pass darkens, high-pass thins, band-pass sounds like a telephone, vowel talks, comb rings like a string.",
+        "Where # starts to work. On a low-pass, turn it down for dark and muffled, up for bright and open. The most important knob of a synth.",
+        "Boosts the tone right at the cutoff of #. A little adds focus, a lot whistles and squelches when the cutoff moves.",
+        "Pushes the sound harder into #. It gets thicker first, then growls.",
+        "How far the filter envelope moves the cutoff of #. Right opens it on each note for a pluck or a wah, left does the opposite.",
+        "Opens # further on high notes, so they do not sound duller than low ones. At 0% all notes meet the same filter.",
+        "Blends the sound before # with the sound after it. At 100% you hear only the filtered one."};
+
+    private static final String[] AMP = {
+        "How long a note takes to reach full loudness. Short hits at once, long fades in like a pad.",
+        "How long a note stays at full loudness before it starts to fall. Useful for solid, punchy basses.",
+        "How long a note takes to fall from its peak to the sustain level. Short is a pluck, long is a piano.",
+        "How loud a note stays while the key is held. At 0% it dies away by itself, however long you hold it.",
+        "How long a note rings after you let go. Long tails blur together nicely in pads and get muddy in basses."};
+    private static final String[] TONE = {
+        "How long the filter takes to open when a note starts. Longer turns a pluck into a slow wah.",
+        "How long the filter stays fully open before it closes again.",
+        "How long the filter takes to close. Short clicks and plucks, long sweeps down through the note.",
+        "How open the filter stays while a note is held.",
+        "How the brightness fades after you let go of the key."};
+    private static final String[] FREE = {
+        "How long the extra envelope takes to rise. It does nothing until it is set to move a control, such as pitch or wave position.",
+        "How long the extra envelope stays at the top before it falls.",
+        "How long the extra envelope takes to fall. Aim it at pitch with a short decay for a drum-like knock.",
+        "Where the extra envelope rests while a key is held.",
+        "How long the extra envelope takes to return to zero after you let go."};
+
+    private static final String[] LFOS = {
+        "The path # follows as it moves a control. Sine sways, square jumps between two values, steps are random, and drawn is your own shape.",
+        "How fast # goes round. Slow drifts over many bars, fast wobbles, very fast turns into a buzz.",
+        "Locks # to the tempo, so its movement lands on the beat. Off lets it run at its own speed.",
+        "When # begins. Free never stops, each note restarts it with every key, once runs through a single time like an envelope.",
+        "How long # takes to reach full strength after a note starts. Good for vibrato that arrives late, as singers do it."};
+
+    private static final String[][] FX = {
+        {"Turns drive on. It adds grit and warmth, and helps a sound cut through a busy mix.",
+            "The kind of dirt. Warm and tube are gentle, hard is a guitar pedal, fold turns metallic, bits and rate sound like old game consoles.",
+            "How hard the sound is driven. Low warms it, high tears it apart.",
+            "Balance of the driven sound. Left is darker and heavier, right is brighter and sharper.",
+            "How loud the driven sound comes out. Turn it down if drive makes everything jump forward.",
+            "Blends the clean sound with the driven one. Half and half keeps the punch and adds the dirt."},
+        {"Turns chorus on. It makes one sound seem like several, wider and softer.",
+            "The kind of doubling. Chorus one and two are classic synth choruses, ensemble is lush, flanger sweeps like a jet, wide only spreads.",
+            "How fast the doubled copies wander. Slow is dreamy, fast is a wobble.",
+            "How far the copies wander in pitch. Low is a gentle glow, high is seasick.",
+            "Sends the chorus back into itself. It turns sharper and more hollow, most of all with the flanger.",
+            "How much of the doubled sound you hear next to the original."},
+        {"Turns the phaser on. It sends a slow swoosh through the sound, as on old electric pianos.",
+            "How fast the swoosh goes up and down.",
+            "How far the swoosh travels. Low is a shimmer, high sweeps through everything.",
+            "Makes the swoosh sharper and more vocal.",
+            "Where in the sound the swoosh sits. Lower touches the body, higher touches the air.",
+            "How much of the phased sound is mixed in. Half gives the deepest swoosh."},
+        {"Turns the equaliser on. It makes the lows, middles and highs of this track louder or quieter.",
+            "Bass of this track. Lift for weight, cut when it fights with the kick.",
+            "Turns the range chosen by Middle at up or down. A small cut there removes a boxy or nasal tone.",
+            "Which range the middle control works on. Lift Middle, sweep this until the bad spot jumps out, then cut Middle.",
+            "Treble of this track. Lift for air and detail, cut to push it further back.",
+            "Removes everything below this point. Raise it on chords and melodies to leave the lows to kick and bass."},
+        {"Turns the compressor on. It evens out loud and quiet moments, so the sound stays in front.",
+            "How it squeezes. Smooth levels gently, punch keeps the hit of each note, multiband makes everything loud and dense.",
+            "How strongly loud moments are held down. Low is hardly noticed, high is thick and flat.",
+            "How quickly it reacts and lets go. Fast is tight and can pump, slow breathes more naturally.",
+            "Makes up for the loudness that squeezing takes away.",
+            "Blends the squeezed sound with the untouched one. Half keeps the life and still adds body."},
+        {"Turns the gate on. It chops a held sound into a rhythm, a favourite for pads.",
+            "The length of one step of the chopping pattern. Smaller values chop faster.",
+            "The rhythm of the chopping. Even is regular, offbeat fills the gaps between kicks, trance and broken skip about.",
+            "How long each chop stays open. Short is choppy, long almost joins up.",
+            "Rounds the edges of each chop. Low clicks open and shut, high swells.",
+            "How deep the chopping cuts. Below 100% some of the held sound stays between the chops."},
+        {"Turns on an echo for this track alone. The echo in the mixer is shared by all tracks.",
+            "The gap between repeats, in time with the tempo. 1/8 dotted is the classic bouncing echo.",
+            "How much of each repeat is fed back. More means more repeats, close to the top they hardly end.",
+            "Colour of the repeats. Left gets darker each time, right gets thinner.",
+            "How the repeats behave. Ping-pong jumps between the ears, tape wavers and warms, clean repeats exactly.",
+            "How loud the repeats are next to the sound itself."},
+        {"Turns on a reverb for this track alone. The reverb in the mixer puts all tracks in one shared room.",
+            "The kind of space. Room is close, hall is large, plate is bright and dense, shimmer adds a glow an octave up, gated stops short.",
+            "How big the space is, and so how long the sound hangs in the air.",
+            "Colour of the space. Left is soft and dark, right is bright and airy.",
+            "A short wait before the reverb starts. It keeps the note clear in front of a large space.",
+            "How much space you hear. Low sits the sound in a room, high carries it far away."}};
+
+    private static final String[] MIXER = {
+        "How loud this track is in the mix. Set the drums and bass first, then bring the rest up until you can just hear each part.",
+        "Places this track left or right. Keep the kick and bass in the middle and spread the others for a wide mix.",
+        "How much of this track goes to the echo that all tracks share. Lovely on leads and stabs, messy on basses.",
+        "How much of this track goes into the shared room. More places it further away. Keep basses and kicks almost dry.",
+        "Ducks this track each time the kick hits. It clears room for the kick and gives dance music its breathing feel.",
+        "One sweep for the whole track. Middle is off, left takes the highs away, right takes the lows away. Good for building tension.",
+        "How far this track spreads between the ears. 0% is a single point, 50% is as made, 100% is extra wide."};
+
+    private static final String[] PADS = {
+        "Which drum sound # plays.",
+        "How loud # is compared with the other pads of this kit.",
+        "Tunes # up or down by as much as 12 semitones. Lower is heavier, higher is lighter.",
+        "How long # rings. Shorten it for a tight, dry beat.",
+        "Places # left or right. Small moves on hats and percussion make a kit feel wide.",
+        "Changes the tone of #. Middle is off, left takes the highs away, right takes the lows away.",
+        "Adds grit and loudness to #. A little makes it hit harder.",
+        "How much of # goes into the shared room. Try it on the snare or clap, and keep the kick dry."};
+
+    private static final String[] MASTER = {
+        "How loud the finished song is. Leave it near 80% and use Loudness when you want it to feel stronger.",
+        "Plays every second step a little late. Zero marches straight, 10 to 30% dances. Turn it up while the hats play to hear it.",
+        "Gently squeezes the whole mix, so that the parts sound like one record. Too much makes it flat.",
+        "Soft saturation over the whole mix, like old tape. Low values are felt more than heard.",
+        "Bass of the whole mix. Small moves go a long way. Compare with a song you know on the same headphones.",
+        "Treble of the whole mix. Lift for sparkle, lower for a softer, older sound.",
+        "How far the whole mix spreads between the ears. 50% is as made. The deep bass stays in the middle.",
+        "The gap between the repeats of the shared echo, in time with the tempo. Each track has its own amount, called To echo.",
+        "How many times the shared echo repeats. Low is one or two, high trails on for bars.",
+        "Colour of the shared echo. Left is dark and stays in the background, right is thin and clear.",
+        "Size of the shared room, from a small studio to a cathedral. Slow music can take more than fast music.",
+        "Colour of the shared room. Left is soft and dark, right is bright and splashy.",
+        "How deep the pump goes for all tracks that use it. Each track sets its own share with its Pump knob.",
+        "How long the pump takes to let the sound back in after a kick. Match it to the tempo until the music breathes.",
+        "One filter over the whole song, as on a DJ mixer. Middle is off, left goes under water, right takes the bass away.",
+        "Pushes the song into a limiter, so quiet parts come up while peaks stay safe. High is loud and dense, low keeps the punch."};
+
+    private static String of(String text, String what) { return text.replace("#", what); }
+
+    /** What a control does, in one or two sentences. track -1: a master control. */
+    static String control(int track, int param) {
+        if (track < 0) return MASTER[param];
+        if (param < Params.SUB_LEVEL) return of(OSC[param % Params.OSC_SIZE], "oscillator " + (param / Params.OSC_SIZE + 1));
+        if (param == Params.SUB_LEVEL) return "Adds a plain, deep tone below the note. It gives basses a floor you can feel.";
+        if (param == Params.SUB_SHAPE) return "The wave of the sub. Sine is pure depth, the others can also be heard on small speakers.";
+        if (param == Params.SUB_OCTAVE) return "How far below the note the sub plays. One octave is usual, two is for shaking walls.";
+        if (param == Params.NOISE_LEVEL) return "Mixes in noise, like breath or wind. A little brings strings, flutes and plucks to life.";
+        if (param == Params.NOISE_COLOUR) return "Tone of the noise. Left rumbles like the sea, right hisses like steam.";
+        if (param == Params.NOISE_DECAY) return "How long the noise lasts on each note. Short is a click or a breath at the start, fully up follows the note.";
+        if (param < Params.F_ROUTE) return of(FILTERS[(param - Params.FILTER) % Params.FILTER_SIZE], "filter " + ((param - Params.FILTER) / Params.FILTER_SIZE + 1));
+        if (param == Params.F_ROUTE) return "How the two filters are connected. One into two shapes the sound twice, side by side mixes two different colours.";
+        if (param < Params.LFO) {
+            int e = (param - Params.ENV) / Params.ENV_SIZE, slot = (param - Params.ENV) % Params.ENV_SIZE;
+            return (e == 0 ? AMP : e == 1 ? TONE : FREE)[slot];
         }
+        if (param < Params.V_MODE) return of(LFOS[(param - Params.LFO) % Params.LFO_SIZE], "LFO " + ((param - Params.LFO) / Params.LFO_SIZE + 1));
+        if (param == Params.V_MODE) return "Poly plays chords. Mono plays one note at a time. Legato is like mono, but joined notes flow on without a new attack.";
+        if (param == Params.V_GLIDE) return "How long the pitch slides from one note to the next. Short is a scoop, long is a siren.";
+        if (param == Params.V_VOICES) return "How many notes can sound at once. Lower saves the phone some work, and old synths had only a few.";
+        if (param == Params.V_DRIFT) return "Lets tuning and tone wander a little, as in old hardware that never quite settles. Low is clean, high is worn out.";
+        if (param == Params.V_VELOCITY) return "How much harder notes play louder. At 0% every note is equally loud.";
+        if (param == Params.V_LEVEL) return "Loudness of the sound before the effects. Use the track volume for mixing and this to feed drive or compression.";
+        if (param == Params.V_PITCH) return "Moves the whole sound up or down in semitones. 12 is one octave.";
+        if (param < Params.FX) {
+            int m = param - Params.MACRO + 1;
+            return "Macro " + m + " moves several controls of this sound at once. What it changes was chosen by whoever made the sound, so turn it and listen.";
+        }
+        if (param < Params.PATCH_END) return FX[(param - Params.FX) / Params.FX_SIZE][(param - Params.FX) % Params.FX_SIZE];
+        if (param < Params.PAD) return MIXER[param - Params.VOLUME];
+        if (param < Params.COUNT) return of(PADS[(param - Params.PAD) % Params.PAD_SIZE], "pad " + ((param - Params.PAD) / Params.PAD_SIZE + 1));
+        return "Moves the pitch of the whole sound.";
     }
 
-    private static String[] t(String title, String text) { return new String[]{title, text}; }
+    // ---- pages: key, title, picture, then pairs of heading and text ----
+
+    static final String[][] TOPICS = {
+        {"start", "How it all fits together", "help",
+            "Tracks", "A track is one player: the drums, the bass, a piano. Each track has its own sound.",
+            "Clips", "A clip is a short loop that a track plays, usually one to four bars long.",
+            "Scenes", "A scene is a set of clips that belong together, such as a verse or a drop. Start a scene and all its clips play.",
+            "Timeline", "The timeline puts clips in order from left to right. That is your finished song.",
+            "Nothing can break", "Every change can be undone, and songs save themselves. Hold any knob or slider to read what it does."},
+        {"song", "Song: scenes", "grid",
+            "The grid", "Every row is a track and every column is a scene. A filled box is a clip. Tap one to play it, and it joins in on the next bar.",
+            "Whole scenes", "Tap the name of a scene to start all its clips together. Going from one scene to the next is already half a song.",
+            "Ideas", "New scenes can be written for you from one you have: a build, a drop, a break or a fill.",
+            "Chords", "The chords of a scene lead every track in it. Change them and the notes move along."},
+        {"timeline", "Song: timeline", "timeline",
+            "Left to right", "The timeline shows the song as blocks. Each block plays one clip for as many bars as it is wide.",
+            "Arrange for me", "Automatic arranging lays out an intro, builds, drops and an ending from the scenes you have. You can move everything afterwards.",
+            "Hear it", "Switch the player at the bottom from Scenes to Song to hear the timeline from start to end."},
+        {"notes", "Notes", "roll",
+            "Drums", "Each row is a drum and each box is a moment in the loop, sixteen to a bar. Tap to add a hit, tap again to remove it.",
+            "Notes", "For other tracks, higher is a higher note and wider is a longer one. Only notes that fit the key are offered, so nothing sounds wrong.",
+            "One note in depth", "A note can have its own loudness, a chance of playing, quick repeats and a slide from the note before.",
+            "Automation", "A control can move along with the clip. Draw its path here, or press record and turn the knob while the loop plays."},
+        {"play", "Play", "piano",
+            "Keys and pads", "Play the selected track with your fingers. The keys only hold notes that fit the song.",
+            "Chords and Flow", "Chords gives you eight chords that suit the song, each on one pad. Flow plays by itself while you hold and slide a finger, and every note fits.",
+            "Record", "Press the red dot at the bottom and what you play is written into the clip. If you forgot to record, the last minute can still be kept.",
+            "Live effects", "Hold an effect while the music plays: repeats, tape stop, filters. Let go and the song is back as it was."},
+        {"sound", "Sound", "wave",
+            "Pick a sound", "Start from the library. It holds basses, keys, pads, leads, bells and noises, many in the manner of famous old instruments.",
+            "Four macros", "The macros are the quickest way to change a sound. Each one moves several controls in a way that suits it.",
+            "Build your own", "Underneath is a complete synth. Oscillators make the raw tone, filters carve it, envelopes shape it over time and LFOs keep it moving.",
+            "Movement", "Hold a control and add something under Moved by. A thin ring around the knob shows how far it is moved."},
+        {"mix", "Mix", "mixer",
+            "Tracks", "One strip per track. The fader sets how loud it is, and the bars next to it show what is coming out. Tap a name to select it, hold it to rename.",
+            "Mute and solo", "Mute silences a track. Solo lets you hear only the tracks where it is on.",
+            "Balance", "Every track is a dot on a stage in front of you. Drag it closer to make it louder, or to a side to place it there.",
+            "Master", "These controls work on the finished song. The ready-made styles already set them, so small moves are enough.",
+            "A good order", "Drums and bass first, then the main tune, then everything else, quieter than you think."},
+        {"tempo", "Tempo and key", "metronome",
+            "Tempo", "The speed in beats per minute. Around 80 is relaxed, 125 is house, 140 is trance and 174 is drum and bass. You can also tap along to a song you like.",
+            "Swing", "Plays every second step a little late. It turns a stiff beat into one that dances.",
+            "Key", "The home note of the song. Changing it moves every tune and chord up or down together.",
+            "Scale", "The set of notes that fit together, and with it the mood. Major sounds happy, minor sounds dark."},
+        {"songs", "Your songs", "folder",
+            "Saved as you go", "There is no save button. The open song is written to the phone a moment after each change.",
+            "New song", "Pick a style and it starts to play. Tap the same style again for another version. The song you had stays in the list.",
+            "Duplicate", "Make a copy before trying something bold. Then you have both."},
+        {"styles", "Starting a new song", "magic",
+            "Styles", "Each style is written fresh when you tap it: drums, bass, chords, melody, four scenes and a whole song. No two are the same.",
+            "Try many", "Tap one after the other and listen. Only the last one is kept.",
+            "Empty", "Begin with a drum track and a keyboard track and nothing in them."},
+        {"hum", "Hum a tune", "mic",
+            "Sing the idea", "Hum, sing or whistle a melody. The app listens for the notes and the speed, and writes a beat, bass and chords around them.",
+            "For a good result", "Go to a quiet place and use short, clear sounds, such as doo or dah. Leave a small gap between the notes.",
+            "Beats too", "Make drum noises with your mouth, boom for the kick and ka for the snare, and they become a beat."},
+        {"export", "Export", "share",
+            "Finished mix", "One sound file of everything, ready to send or upload. WAV keeps the full quality.",
+            "One file per track", "Each track by itself, for mixing in a studio program on a computer.",
+            "MIDI", "Only the notes, without any sound. Other music programs can play them with their own instruments.",
+            "Where it goes", "Files are saved on this phone in Music, in the folder Monogrid. Nothing is uploaded."},
+        {"settings", "Settings", "settings",
+            "Recording snap", "Moves recorded notes to the nearest step, so small timing slips disappear. Turn it off to keep your timing exactly.",
+            "Clip start", "How long a clip waits after you tap it. One bar keeps everything together.",
+            "Tuning", "Most music divides the octave into twelve equal steps. Older tunings make some chords purer and others rougher."},
+        {"visuals", "Visuals", "image",
+            "Watch the music", "Full-screen pictures drawn from what is playing. Tap or swipe to change them, and use the back gesture to return."},
+        {"learn", "Lessons", "school",
+            "One idea at a time", "Each lesson takes about a minute: read, compare, then try it.",
+            "Your song is safe", "Lessons open a practice song of their own. At the end you can keep it or go back to yours."}};
+
+    /** The page for a key. Unknown keys lead to the overview. */
+    static String[] topic(String key) {
+        for (String[] t : TOPICS) if (t[0].equals(key)) return t;
+        return TOPICS[0];
+    }
+}
+
+/** One page of help. */
+final class HelpSheet extends Screen {
+    private final String[] topic;
+
+    HelpSheet(String key) { topic = Help.topic(key); }
+
+    @Override String title() { return topic[1]; }
+
+    @Override void shown() { v.u.scroll("sheet " + title()).to(0, 0); }
+
+    @Override float height(float width) {
+        float h = 12;
+        for (int i = 3; i < topic.length; i += 2) h += 22 + v.u.wrap(topic[i + 1], width - 40, Ui.BODY).size() * 20 + 14;
+        return h + 48;
+    }
+
+    @Override void draw(Ui u, float l, float t, float r, float b) {
+        float y = t;
+        for (int i = 3; i < topic.length; i += 2) {
+            u.text(topic[i], l + 20, y + 10, Ui.SUBHEAD, u.k.on, Ui.LEFT);
+            y = u.paragraph(topic[i + 1], l + 20, y + 22, r - l - 40, Ui.BODY, u.k.soft) + 14;
+        }
+        u.button(1, 0, l + 10, y, l + 30 + u.width("All help topics", Ui.SMALL), y + 36, "All help topics", null, Ui.PLAIN, true);
+    }
+
+    @Override void tap(int id, int a, int b, float x, float y) { v.closeSheet(); if (!(v.topSheet() instanceof HelpTopics)) v.open(new HelpTopics()); }
+}
+
+/** The list of help pages. */
+final class HelpTopics extends Screen {
+    @Override String title() { return "Help"; }
+
+    @Override float height(float width) { return Help.TOPICS.length * 48 + 52; }
+
+    @Override void draw(Ui u, float l, float t, float r, float b) {
+        u.text("Hold any knob or slider to read what it does.", l + 20, t + 10, Ui.NOTE, u.k.faint, Ui.LEFT, r - l - 40);
+        float y = t + 32;
+        for (int i = 0; i < Help.TOPICS.length; i++) y = u.row(1, i, l + 4, y, r - 4, Help.TOPICS[i][2], Help.TOPICS[i][1], null, null, false);
+    }
+
+    @Override void tap(int id, int a, int b, float x, float y) { v.open(new HelpSheet(Help.TOPICS[a][0])); }
 }
