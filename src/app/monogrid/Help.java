@@ -185,30 +185,39 @@ final class Help {
 
     static final String[][] TOPICS = {
         {"start", "How it all fits together", "help",
+            "In one sentence", "Tracks play clips, clips that play together are a scene, and scenes one after another are a song.",
             "Tracks", "A track is one player: the drums, the bass, a piano. Each track has its own sound.",
             "Clips", "A clip is a short loop that a track plays, usually one to four bars long.",
             "Scenes", "A scene is a set of clips that belong together, such as a verse or a drop. Start a scene and all its clips play.",
-            "Timeline", "The timeline puts clips in order from left to right. That is your finished song.",
+            "Timeline", "The timeline puts the scenes in order from left to right. That is your finished song. Changing a clip changes it everywhere it is used.",
             "Three places", "Song shows everything, Track is one player up close, Mix is the balance between them. The chosen track and scene stay the same wherever you go.",
             "Nothing can break", "Every change can be undone, and songs save themselves. Hold any knob or slider to read what it does."},
         {"song", "Song: scenes", "grid",
             "The grid", "Every row is a track and every column is a scene. A filled box is a clip. Tap one to play it, and it joins in on the next bar. Tap it again to open it.",
             "Whole scenes", "Tap the name of a scene to start all its clips together. Going from one scene to the next is already half a song.",
-            "Ideas", "New scenes can be written for you from one you have: a build, a drop, a break or a fill.",
+            "Next scene", "Writes a new scene from the chosen one: a build, a drop, a break or a fill.",
+            "The next step", "Beside Add track is always one suggestion that brings this song further, from the first beat to the finished file.",
+            "Mixing scenes", "Each track plays one clip at a time, but they need not be from the same scene. Tap single boxes to combine them.",
             "Chords", "The chords of a scene lead every track in it. Change them and the notes move along."},
         {"timeline", "Song: timeline", "timeline",
             "Left to right", "The timeline shows the song as blocks. Each block plays one clip for as many bars as it is wide.",
             "Arrange for me", "Automatic arranging lays out an intro, builds, drops and an ending from the scenes you have. You can move everything afterwards.",
+            "One scene after another", "The buttons under Add to the end put a whole scene behind everything that is there.",
+            "One track only", "Pick a clip of the chosen track at the bottom and drag over the bars where it should play. The eraser clears bars.",
+            "Curves", "A curve moves a control while the song runs, such as a filter that opens before the drop.",
             "Hear it", "Press play while the timeline is open. While the scenes are open, play starts the chosen scene."},
         {"track", "Track", "piano",
             "One page for one player", "The notes are on top, the sound is in the middle and the keys are below. What you play can be kept, and the knobs change it while it runs.",
             "Another track", "The row above shows all tracks. Tap one and the whole page follows. Tap the chosen one again for mute, rename and more.",
             "Zoom in", "The arrows in the corner of a part give it the whole page, with all its tools. Go back with the arrow on the left or the back gesture.",
             "Keep that", "Play along with the music. When you liked it, tap Keep that and it becomes a clip, even though nothing was recording."},
-        {"ideas", "Ideas", "magic",
-            "Stuck? Tap Ideas", "The button at the bottom is on every page. The card on top is the next good step for this song, from the first beat to the finished file.",
-            "Change what is there", "A new idea, a variation, simpler or busier: each tap changes the part you are looking at while the music goes on. Undo takes it back.",
-            "Your own idea", "Hum a tune or tap a beat and it becomes the part."},
+        {"ideas", "Changing a clip", "dice",
+            "New idea", "Writes a new clip for this track that fits the chords and the style.",
+            "Vary", "Keeps the clip and changes a few notes.",
+            "Simpler and Busier", "Take away the less important notes, or add some between the others.",
+            "Fill", "Ends the clip with a run-up into whatever comes next.",
+            "Mangle", "Chops, repeats and turns around pieces of the clip. Good for surprises.",
+            "Hum it, Tap a beat", "Your own idea: sing a tune or tap a rhythm and it becomes the clip."},
         {"notes", "Notes", "roll",
             "Drums", "Each row is a drum and each box is a moment in the loop, sixteen to a bar. Tap to add a hit, tap again to remove it.",
             "Notes", "For other tracks, higher is a higher note and wider is a longer one. Only notes that fit the key are offered, so nothing sounds wrong.",
@@ -301,13 +310,14 @@ final class HelpSheet extends Screen {
 final class HelpTopics extends Screen {
     @Override String title() { return "Help"; }
 
-    @Override float height(float width) { return Help.TOPICS.length * 48 + 52; }
+    @Override float height(float width) { return Help.TOPICS.length * 48 + 116; }
 
     @Override void draw(Ui u, float l, float t, float r, float b) {
         u.text("Hold any knob or slider to read what it does.", l + 20, t + 10, Ui.NOTE, u.k.faint, Ui.LEFT, r - l - 40);
-        float y = t + 32;
+        u.button(2, 0, l + 16, t + 28, r - 16, t + 68, "Show me around this page", "help", Ui.TONAL, true);
+        float y = t + 82;
         for (int i = 0; i < Help.TOPICS.length; i++) y = u.row(1, i, l + 4, y, r - 4, Help.TOPICS[i][2], Help.TOPICS[i][1], null, null, false);
     }
 
-    @Override void tap(int id, int a, int b, float x, float y) { v.open(new HelpSheet(Help.TOPICS[a][0])); }
+    @Override void tap(int id, int a, int b, float x, float y) { if (id == 2) v.startTour(); else v.open(new HelpSheet(Help.TOPICS[a][0])); }
 }

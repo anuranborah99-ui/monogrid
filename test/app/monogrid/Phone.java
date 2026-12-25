@@ -7,7 +7,7 @@ import org.robolectric.*; import org.robolectric.android.controller.ActivityCont
 /** Drives the real app in a simulated phone. Subclass it, annotate like UiTest, call launch() first. */
 public abstract class Phone {
   ActivityController<MainActivity> ctl; StudioView v; Session s; Bitmap bmp; long t0;
-  void launch() throws Exception { Wavetables.prepare(); RuntimeEnvironment.getApplication().getSharedPreferences("monogrid", 0).edit().putBoolean("welcomed3", true).commit();
+  void launch() throws Exception { Wavetables.prepare(); RuntimeEnvironment.getApplication().getSharedPreferences("monogrid", 0).edit().putBoolean("welcomed3", true).putBoolean("toured", true).commit();
     ctl = Robolectric.buildActivity(MainActivity.class).setup();
     v = (StudioView) ((ViewGroup) ctl.get().findViewById(android.R.id.content)).getChildAt(0); s = v.s;
     java.lang.reflect.Field f = MainActivity.class.getDeclaredField("audio"); f.setAccessible(true); AudioOut a = (AudioOut) f.get(ctl.get()); a.quit(); a.join(2000); s.engine.live = false; draw(); }

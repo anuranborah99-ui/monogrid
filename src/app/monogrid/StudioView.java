@@ -129,13 +129,14 @@ final class StudioView extends View implements Session.Listener {
     /** One step out: from a part to its track, from anywhere else to the song. False at the top. */
     boolean back() {
         if (closeSheet()) return true;
+        if (tour != null) { endTour(); return true; }
         if (tab == SONG) return false;
         go(part(tab) ? TRACK : SONG);
         return true;
     }
 
     /** Tells the host whether the back gesture has something to do here. */
-    private void covered() { host.sheetOpen(!sheets.isEmpty() || full != null || tab != SONG); }
+    private void covered() { host.sheetOpen(!sheets.isEmpty() || full != null || tour != null || tab != SONG); }
 
     /** Where the new page grows from, or null when it only fades in. */
     private float[] grow;
@@ -376,7 +377,7 @@ final class StudioView extends View implements Session.Listener {
     @Override protected void onConfigurationChanged(android.content.res.Configuration c) { super.onConfigurationChanged(c); colours(); invalidate(); }
 
     private static final int S_PLAY = 1, S_RECORD = 2, S_TEMPO = 3, S_TAB = 5, S_TITLE = 6, S_UNDO = 7, S_REDO = 8, S_MORE = 9, S_MODE = 10,
-            S_CLOSE = 11, S_SCRIM = 12, S_HELP = 13, S_SAID = 14, S_GRIP = 15, S_NOTHING = 16, S_IDEAS = 17, S_TRACK = 18, S_ADD = 19, S_BACK = 20;
+            S_CLOSE = 11, S_SCRIM = 12, S_HELP = 13, S_SAID = 14, S_GRIP = 15, S_NOTHING = 16, S_GUIDE = 17, S_TRACK = 18, S_ADD = 19, S_BACK = 20;
 
     @Override protected void onDraw(Canvas canvas) {
         check();
@@ -393,6 +394,7 @@ final class StudioView extends View implements Session.Listener {
             u.owner(full);
             full.draw(u, insetL, insetT, width - insetR, height - insetB);
         } else if (wide()) drawWide(); else drawTall();
+        if (tour != null && full == null && sheets.isEmpty()) { u.owner(tour); tour.draw(u, insetL, insetT, width - insetR, height - insetB); }
         drawSheets(now);
         drawSaid(now);
         canvas.restore();
@@ -463,6 +465,7 @@ final class StudioView extends View implements Session.Listener {
     /** All tracks in a row, the same on every page about one track. */
     private void strip(float l, float t, float r) {
         u.owner(shell);
+        u.spot("strip", l + 4, t + 2, r - 4, t + 44);
         if (part(tab)) { u.iconButton(S_BACK, 0, l + 26, t + 22, "left", false, true); l += 44; }
         Ui.Scroll q = u.scroll("tracks", l, t, r, t + 46, stripWide, 46, -1);
         Project.Track[] ks = project().tracks;
@@ -486,6 +489,7 @@ final class StudioView extends View implements Session.Listener {
     /** The same row, upright and with pictures only, for wide windows. */
     private void column(float l, float t, float b) {
         u.owner(shell);
+        u.spot("strip", l + 4, t, l + 56, b - 4);
         if (part(tab)) { u.iconButton(S_BACK, 0, l + 30, t + 20, "left", false, true); t += 42; }
         Project.Track[] ks = project().tracks;
         Ui.Scroll q = u.scroll("track column", l, t, l + 56, b, 56, ks.length * 42 + 50, -1);
@@ -522,7 +526,7 @@ final class StudioView extends View implements Session.Listener {
         u.hit(S_TITLE, 0, 0, l, t, l + 16 + room + 22, t + 50);
     }
 
-    /** Play, record, position, tempo and ideas in one 52 high row. */
+    /** Play, record, what is heard, tempo and the guide in one 52 high row. */
     private void transport(float l, float t, float r) {
         float cy = t + 26;
         boolean on = playing();
@@ -538,16 +542,63 @@ final class StudioView extends View implements Session.Listener {
         String where = "1.1";
         if (tick >= 0) where = (int) (tick / Project.BAR) + 1 + "." + ((int) (tick / 96) % 4 + 1);
         else if (song) where = s.engine.startBar + 1 + ".1";
-        u.text(where, x, cy - 7, Ui.HEAD, look.on, Ui.LEFT);
-        u.text(song ? "Song" : "Scenes", x, cy + 11, Ui.TINY, look.faint, Ui.LEFT);
-        u.hit(S_MODE, 0, 0, x - 6, t, x + 62, t + 52);
-        float iw = u.width("Ideas", Ui.LABEL) + 50;
-        u.button(S_IDEAS, 0, r - iw, cy - 19, r, cy + 19, "Ideas", "magic", Ui.TONAL, true);
-        x = r - iw - 8;
+        float room = r - 44 - 66 - x - 14;
+        String name = heardName();
+        if (u.hot(S_MODE, 0, 0)) u.round(x - 8, cy - 21, x + room + 12, cy + 21, 10, look.highest);
+        u.text(name, x, cy - 8, Ui.LABEL, look.on, Ui.LEFT, room - 14);
+        u.icon("down", x + Math.min(room - 14, u.width(name, Ui.LABEL)) + 9, cy - 7, 13, look.soft);
+        String line = (song ? "Song, bar " : "Scene, bar ") + where;
+        u.text(u.width(line, Ui.TINY) > room + 8 ? "Bar " + where : line, x, cy + 11, Ui.TINY, look.faint, Ui.LEFT, room + 8);
+        u.hit(S_MODE, 0, 0, x - 8, t, x + room + 12, t + 52);
+        u.iconButton(S_GUIDE, 0, r - 18, cy, "help", tour != null, true);
+        u.spot("bar", l - 4, t + 2, r, t + 50);
+        x = r - 44;
         u.text("" + project().bpm, x - 10, cy - 7, Ui.HEAD, look.on, Ui.RIGHT);
         u.text("tempo", x - 10, cy + 11, Ui.TINY, look.faint, Ui.RIGHT);
         u.hit(S_TEMPO, 0, 0, x - 56, t, x + 2, t + 52);
     }
+
+    /** Name of what plays, or of what Play would start: a scene or a section of the song. */
+    private String heardName() {
+        Project p = project();
+        if (s.engine.song) {
+            int bar = tick >= 0 ? (int) (tick / Project.BAR) : s.engine.startBar;
+            String n = "Whole song";
+            for (Project.Mark m : p.marks) if (m.bar <= bar) n = m.name;
+            return n;
+        }
+        int one = -1;
+        if (playing()) for (int t = 0; t < p.tracks.length; t++) {
+            int q = s.engine.sceneOf(t);
+            if (q < 0) continue;
+            if (one >= 0 && one != q) return "Mixed scenes";
+            one = q;
+        }
+        return SongEdit.scene(p, one >= 0 ? one : scene);
+    }
+
+    /** Asks whether the scenes or the timeline should be heard. */
+    private void chooseHeard() {
+        choose("What do you want to hear?", new String[]{"One scene", "The whole song"}, new String[]{"It goes round until you start another scene", "The timeline, from beginning to end"},
+                new String[]{"grid", "timeline"}, s.engine.song ? 1 : 0, new Pick() {
+            @Override public void picked(int i) { setSong(i == 1); }
+        });
+    }
+
+    // ---- the tour ----
+
+    /** Explains the page that is open, or null. Waits while a sheet is open. */
+    Tour tour;
+
+    void startTour() {
+        closeSheets();
+        tour = new Tour();
+        tour.v = this;
+        covered();
+        invalidate();
+    }
+
+    void endTour() { tour = null; s.setFlag("toured", true); covered(); invalidate(); }
 
     /** Loudness as a bar length: -48 dB to 0 dB. */
     static float level(float peak) { return peak < 0.004f ? 0 : (float) Math.min(1, 1 + Math.log10(peak) * 20 / 48); }
@@ -615,7 +666,7 @@ final class StudioView extends View implements Session.Listener {
                 case S_PLAY: if (!playing() && tab == SONG) ((SongScreen) pages[SONG]).heed(); setPlaying(!playing()); if (!playing()) recorder.on = false; break;
                 case S_RECORD: setRecording(!recorder.on); break;
                 case S_TEMPO: StudioView.this.open(new TempoSheet()); break;
-                case S_IDEAS: StudioView.this.open(new IdeasSheet()); break;
+                case S_GUIDE: startTour(); break;
                 case S_TRACK: if (a == track) StudioView.this.open(new TrackSheet(a)); else select(a, -1); break;
                 case S_ADD: ((SongScreen) pages[SONG]).addTrack(); break;
                 case S_BACK: go(TRACK); break;
@@ -624,7 +675,7 @@ final class StudioView extends View implements Session.Listener {
                 case S_UNDO: s.undo(); break;
                 case S_REDO: s.redo(); break;
                 case S_MORE: StudioView.this.open(new MoreSheet()); break;
-                case S_MODE: setSong(!s.engine.song); break;
+                case S_MODE: chooseHeard(); break;
                 case S_CLOSE: case S_SCRIM: closeSheet(); break;
                 case S_HELP: StudioView.this.open(new HelpSheet(topSheet().help())); break;
                 case S_SAID: { Runnable d = saidDo; said = null; if (d != null) d.run(); break; }

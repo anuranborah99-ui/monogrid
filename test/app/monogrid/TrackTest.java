@@ -40,16 +40,30 @@ public class TrackTest extends Phone {
     v.track().clips[3] = null; draw(); shot("track_empty"); tap(NotesScreen.class, NotesScreen.MAKE, 0, 0); assertNotNull(v.clip());
   }
 
-  @Test public void ideas() throws Exception {
-    open(2); shell(17, 0); shot("ideas"); String was = s.project.save(); tap(IdeasSheet.class, IdeasSheet.PART, 0, 0); assertNotEquals(was, s.project.save()); assertTrue(v.topSheet() instanceof IdeasSheet); shot("ideas_used"); s.undo(); assertEquals(was, s.project.save());
-    v.closeSheets(); v.setPlaying(false); s.create(new Project()); draw(); assertEquals(IdeasSheet.STYLE, IdeasSheet.next(v));
-    v.pages[0].tap(0, 0, 0, 0, 0); ((SongScreen) v.pages[0]).addRole(0); draw(); int[] want = {1, 2, 3, IdeasSheet.SCENES};
-    for (int w : want) { assertEquals(w, IdeasSheet.next(v)); shell(17, 0); if (w == 2) shot("ideas_grow"); tap(IdeasSheet.class, IdeasSheet.NEXT, w, 0); }
-    tap(ChoiceSheet.class, 1, 0, 0); shell(17, 0); tap(IdeasSheet.class, IdeasSheet.NEXT, IdeasSheet.SCENES, 0); tap(ChoiceSheet.class, 1, 1, 0); assertEquals(3, s.project.sceneCount());
-    tab(StudioView.TRACK); shell(17, 0); tap(IdeasSheet.class, IdeasSheet.NEXT, IdeasSheet.ARRANGE, 0); tap(ChoiceSheet.class, 1, 0, 0); assertEquals(StudioView.SONG, v.tab); assertTrue(s.project.songBars() > 0); assertEquals(IdeasSheet.EXPORT, IdeasSheet.next(v)); shot("ideas_song");
+  static final Class<?> S = SongScreen.class; static final int STEP = 19;
+  @Test public void steps() throws Exception {
+    open(2); tab(StudioView.TRACK); String was = s.project.save(); tap(S, 9, SongScreen.IDEA, 0); assertNotEquals(was, s.project.save()); assertEquals(StudioView.TRACK, v.tab); s.undo(); assertEquals(was, s.project.save());
+    v.select(1, 3); draw(); v.u.scroll("track ideas").to(900, 0); shot("steps_row"); tap(S, 9, SongScreen.CHORD, 0); assertTrue(v.topSheet() instanceof ChordSheet); v.closeSheets(); tap(S, 9, SongScreen.HUM, 0); assertTrue(v.topSheet() instanceof HumSheet); v.closeSheets();
+    tab(StudioView.SONG); v.setPlaying(false); s.create(new Project()); draw(); assertEquals(NextStep.STYLE, NextStep.of(v)); ((SongScreen) v.pages[0]).addRole(0); wait(5000); draw();
+    for (int w : new int[]{1, 2, 3}) { assertEquals(w, NextStep.of(v)); if (w == 2) shot("steps_grow"); tap(S, STEP, w, 0); wait(5000); }
+    for (int i = 0; i < 2; i++) { tap(S, STEP, NextStep.SCENES, 0); tap(ChoiceSheet.class, 1, i, 0); wait(5000); } assertEquals(3, s.project.sceneCount()); assertEquals(NextStep.ARRANGE, NextStep.of(v));
+    // By hand: scenes one after another.
+    SongScreen g = (SongScreen) v.pages[0]; tap(S, 1, 1, 0); shot("steps_time"); tap(S, 17, 0, 0); shot("steps_hand"); tap(S, 20, 0, 0); int n = s.project.songBars(); assertTrue(n >= 4); wait(5000); tap(S, 20, 1, 0); tap(S, 20, 1, 0); assertTrue(s.project.songBars() >= n + 8); assertEquals(2, s.project.marks.length); assertEquals(1, s.project.tracks[0].at(n).scene); wait(5000); shot("steps_added"); s.undo(); s.undo(); assertEquals(n, s.project.songBars());
+    assertEquals(NextStep.EXPORT, NextStep.of(v)); shell(10, 0); shot("steps_hear"); tap(ChoiceSheet.class, 1, 0, 0); assertFalse(s.engine.song);
   }
 
-  void around(String n, int theme) throws Exception { open(theme); shot(n + "_song"); tab(StudioView.TRACK); for (int t = 0; t < 3; t++) { v.select(t, 3); shot(n + "_" + t); } tab(StudioView.SOUND); shot(n + "_sound"); tab(StudioView.PLAY); shot(n + "_play"); tab(StudioView.NOTES); shot(n + "_notes"); v.open(new IdeasSheet()); shot(n + "_ideas"); }
+  void look(String n) throws Exception { String page = ""; for (int i = 0; i < 45 && v.tour != null; i++) { shot(n + (i < 10 ? "0" : "") + i); tap(Tour.class, Tour.NEXT, 0, 0); } assertNull(v.tour); assertTrue(s.flag("toured", false)); }
+  void tour(String n, int theme) throws Exception { open(theme); v.select(1, 1); s.setFlag("toured", false); Learn.welcome(v); assertNotNull(v.tour); look(n); assertEquals(StudioView.MIX, v.tab); }
+  @Test public void tours() throws Exception { tour("tour_", 2);
+    for (int p : new int[]{StudioView.NOTES, StudioView.SOUND, StudioView.PLAY}) { tab(p); shell(17, 0); look("tourp" + p + "_"); assertEquals(p, v.tab); }
+    // What is lit can be used, and the tour follows.
+    tab(StudioView.SONG); ((SongScreen) v.pages[0]).view = 0; draw(); v.startTour(); tap(Tour.class, Tour.NEXT, 0, 0); tap(S, 7, 1, 1); assertEquals(StudioView.TRACK, v.tab); assertNotNull(v.tour); shot("tour_follow"); assertTrue(v.back()); assertNull(v.tour); assertEquals(StudioView.TRACK, v.tab);
+    v.open(new HelpTopics()); shot("help_topics"); v.open(new HelpSheet("song")); shot("help_song"); v.closeSheet(); tap(HelpTopics.class, 2, 0, 0); assertNotNull(v.tour); v.endTour();
+  }
+  @Test @Config(qualifiers = "w780dp-h360dp-land-xxhdpi") public void tourLand() throws Exception { tour("tourland_", 1); }
+  @Test @Config(qualifiers = "w320dp-h568dp-port-xhdpi") public void tourSmall() throws Exception { tour("toursmall_", 1); tab(StudioView.SONG); ((SongScreen) v.pages[0]).view = 1; shot("small_time"); int n = s.project.songBars(); tap(S, 14, 6, 0); tap(ChoiceSheet.class, 1, 0, 0); assertEquals(n + 4, s.project.songBars()); }
+
+  void around(String n, int theme) throws Exception { open(theme); shot(n + "_song"); tab(StudioView.TRACK); for (int t = 0; t < 3; t++) { v.select(t, 3); shot(n + "_" + t); } tab(StudioView.SOUND); shot(n + "_sound"); tab(StudioView.PLAY); shot(n + "_play"); tab(StudioView.NOTES); shot(n + "_notes"); }
   @Test public void light() throws Exception { around("tracklight", 1); }
   @Test @Config(qualifiers = "w780dp-h360dp-land-xxhdpi") public void land() throws Exception { around("trackland", 2); }
   @Test @Config(qualifiers = "w320dp-h568dp-port-xhdpi") public void small() throws Exception { around("tracksmall", 2); }

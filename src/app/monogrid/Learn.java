@@ -12,6 +12,7 @@ final class Learn {
     static void welcome(StudioView v) {
         SettingsSheet.restore(v);
         if (!v.s.flag("welcomed3", false)) v.open(new WelcomeSheet());
+        else if (!v.s.flag("toured", false)) v.startTour();
     }
 
     /** What a page of a lesson offers. */
@@ -91,9 +92,9 @@ final class Learn {
 
 /** First steps, over the running app. */
 final class WelcomeSheet extends Screen {
-    private static final String[] NAMES = {"Pick a style", "Hum a tune", "Look around"};
-    private static final String[] MORE = {"Hear a finished beat and make it yours", "Sing it, and a beat grows around it", "Start with the song that is already here"};
-    private static final String[] ICONS = {"magic", "mic", "play"};
+    private static final String[] NAMES = {"Pick a style", "Hum a tune", "Show me around"};
+    private static final String[] MORE = {"Hear a finished beat and make it yours", "Sing it, and a beat grows around it", "A short tour that explains every part of the app"};
+    private static final String[] ICONS = {"magic", "mic", "help"};
     private static final String TEXT = "Make music right away, without knowing how. Everything can be undone, so nothing can go wrong.";
 
     @Override String title() { return "Welcome to Monogrid"; }
@@ -119,8 +120,7 @@ final class WelcomeSheet extends Screen {
         if (a == 0) v.open(new NewSongSheet());
         else if (a == 1) v.open(new HumSheet());
         else {
-            v.setPlaying(true);
-            v.say("Lessons and help are in the menu at the top");
+            v.startTour();
         }
     }
 }

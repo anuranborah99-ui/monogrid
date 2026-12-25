@@ -339,7 +339,7 @@ final class TrackSheet extends Screen {
         Project.Track k = k();
         t = u.row(1, 0, l, t, r, Icons.track(k), "Plays the " + Project.ROLE_NAMES[k.role].toLowerCase(java.util.Locale.US), "Steers new ideas for this track", "Change", false);
         t = u.row(2, 0, l, t, r, "wave", "Sound", k.patch.isEmpty() ? "Choose or build one" : "Now: " + k.patch, null, false);
-        t = u.row(3, 0, l, t, r, "copy", "Duplicate", "The same sound, clips and song blocks", null, false);
+        t = u.row(3, 0, l, t, r, "copy", "Duplicate", "The same sound, clips and timeline", null, false);
         u.row(4, 0, l, t, r, "mute", "Mute", null, null, false);
         u.toggle(4, 0, r - 20, t + 24, k.mute);
         t += 48;

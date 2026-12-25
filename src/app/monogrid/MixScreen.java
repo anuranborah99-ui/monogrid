@@ -17,10 +17,13 @@ final class MixScreen extends Screen {
     @Override void draw(Ui u, float l, float t, float r, float b) {
         boolean wide = r - l > 560;
         float end = wide ? Math.min(l + 16 + 300, r - 16) : r - 16;
+        u.spot("modes", l + 12, t + 2, end + 4, t + 46);
         u.segments(H_MODE, l + 16, t + 6, end, new String[]{"Tracks", "Master", "Balance"}, mode);
         if (mode == TRACKS) {
             float x = wide ? end + 16 : l + 16, y = wide ? t + 8 : t + 50;
             for (int i = 0; i < PAIRS.length; i++) x = u.chip(H_PAIR, i, x, y, PAIR_NAMES[i], null, i == pair);
+            u.spot("pairs", wide ? end + 12 : l + 12, y - 3, Math.min(r - 4, x), y + 35);
+            u.spot("strips", l + 4, wide ? t + 48 : t + 88, r - 4, b - 6);
             strips(u, l, wide ? t + 50 : t + 90, r, b - 8);
         } else if (mode == MASTER) master(u, l, t + 50, r, b);
         else balance(u, l, t, r, b, wide ? end : -1);

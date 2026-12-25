@@ -5,7 +5,7 @@ package app.monogrid;
  * sound and playing in small. The arrow on a part gives it the whole page.
  */
 final class TrackScreen extends Screen {
-    static final int SCENE = 1, ZOOM = 2, KEEP = 3, HEAR = 4, NAME = 5, STEP = 6, PAD = 7, MODE = 8;
+    static final int SCENE = 1, ZOOM = 2, KEEP = 3, HEAR = 4, NAME = 5, STEP = 6, PAD = 7, MODE = 8, DICE = 9;
 
     /** Places of the three parts, so that a part can grow out of its place. */
     final float[][] place = new float[StudioView.PAGES][4];
@@ -28,16 +28,27 @@ final class TrackScreen extends Screen {
             float mid = Math.round(l + (r - l) * 0.52f);
             head(u, l, t, mid);
             notes(u, l, t + 40, mid, b);
-            float y = sound(u, mid + 4, t, r, b - t < 300);
+            float y = t;
+            if (b - t >= 280) { ideas(u, mid, t, r); y += 40; }
+            y = sound(u, mid + 4, y, r, b - y < 300);
             keys(u, mid + 4, y, r, b);
             return;
         }
-        float fixed = 40 + (low ? 48 : 112) + 44, room = b - t - fixed - 8;
+        float fixed = 80 + (low ? 48 : 112) + 44, room = b - t - fixed - 8;
         float n = Math.round(room * (v.track().drums() ? 0.60f : 0.52f));
         head(u, l, t, r);
         notes(u, l, t + 40, r, t + 40 + n);
-        float y = sound(u, l, t + 44 + n, r, low);
+        ideas(u, l, t + 40 + n, r);
+        float y = sound(u, l, t + 82 + n, r, low);
         keys(u, l, y, r, b);
+    }
+
+    private void ideas(Ui u, float l, float t, float r) {
+        SongScreen s = (SongScreen) v.pages[StudioView.SONG];
+        u.spot("ideas", l + 4, t, r - 4, t + 40);
+        u.owner(s);
+        s.ideas(u, l, t, r);
+        u.owner(this);
     }
 
     private void set(int page, float l, float t, float r, float b) { float[] q = place[page]; q[0] = l; q[1] = t; q[2] = r; q[3] = b; }
@@ -66,13 +77,15 @@ final class TrackScreen extends Screen {
         u.hit(SCENE, 0, 0, l, t, x + w + 30, t + 40);
         Project.Clip c = v.clip();
         x += w + 34;
-        String more = c == null ? "No part here yet" : c.steps % 16 == 0 ? c.steps == 16 ? "1 bar" : c.steps / 16 + " bars" : c.steps + " steps";
+        String more = c == null ? "No clip here yet" : c.steps % 16 == 0 ? c.steps == 16 ? "1 bar" : c.steps / 16 + " bars" : c.steps + " steps";
         if (end - x > 34) u.text(more, x, cy, Ui.NOTE, u.k.faint, Ui.LEFT, end - x);
-        if (c != null) zoom(u, StudioView.NOTES, r, cy);
+        u.spot("scene", l + 6, t + 2, x - 4, t + 38);
+        if (c != null) { zoom(u, StudioView.NOTES, r, cy); u.spot("zoom", r - 46, t + 1, r - 6, t + 39); }
     }
 
     private void notes(Ui u, float l, float t, float r, float b) {
         set(StudioView.NOTES, l, t, r, b);
+        u.spot("notes", l + 4, t, r - 4, b);
         NotesScreen n = notes();
         u.owner(n);
         n.little = true;
@@ -87,6 +100,7 @@ final class TrackScreen extends Screen {
         Look q = u.k;
         float a = l + 12, z = r - 12, b = t + (low ? 44 : 108), cy = t + 22;
         set(StudioView.SOUND, a, t, z, b);
+        u.spot("sound", a, t, z, b);
         u.round(a, t, z, b, 14, q.low);
         zoom(u, StudioView.SOUND, r - 2, cy);
         float end = z - 42;
@@ -102,6 +116,7 @@ final class TrackScreen extends Screen {
             u.hit(PAD, pad, 0, end, t, end + w, t + 44);
             end -= 6;
         }
+        if (!k.drums()) { u.iconButton(DICE, 0, end - 18, cy, "dice", false, true); end -= 38; }
         String name = k.patch.isEmpty() ? "Choose a sound" : k.patch;
         u.icon("left", a + 18, cy, 18, q.soft);
         u.icon("right", end - 14, cy, 18, q.soft);
@@ -120,6 +135,7 @@ final class TrackScreen extends Screen {
     private void keys(Ui u, float l, float t, float r, float b) {
         PlayScreen p = play();
         set(StudioView.PLAY, l, t, r, b);
+        u.spot("keys", l + 4, t, r - 4, b);
         u.owner(p);
         p.little = true;
         p.draw(u, l, t, r - 38, b);
@@ -138,6 +154,7 @@ final class TrackScreen extends Screen {
             case HEAR: v.s.engine.launch(v.track, v.scene); break;
             case NAME: v.open(new SoundSheet()); break;
             case STEP: sound().step(a); break;
+            case DICE: sound().dice(); break;
             case PAD: v.open(new NotesPadSheet(a)); break;
             default:
         }
@@ -152,7 +169,7 @@ final class TrackScreen extends Screen {
         for (int i = 0; i < n; i++) {
             names[i] = i >= p.sceneCount() ? "New scene" : NotesScreen.scene(p, i);
             Project.Clip c = v.track().clips[i];
-            more[i] = c == null ? "No part for " + v.track().name : NotesScreen.length(c.steps) + ", " + c.notes.length + " notes";
+            more[i] = c == null ? "No clip for " + v.track().name : NotesScreen.length(c.steps) + ", " + c.notes.length + " notes";
         }
         v.choose("Scene", names, more, null, v.scene, new StudioView.Pick() {
             @Override public void picked(int i) {

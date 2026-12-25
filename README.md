@@ -4,7 +4,7 @@ Native Android groovebox, synthesiser and small studio. Plain Java, no libraries
 
 - **Song**: a grid of tracks and scenes, and a timeline. "Next scene" writes a build, drop, break or fill from a scene; "Arrange for me" lays out a whole song. Curves for any control.
 - **Track**: one page per player with its notes, its sound and something to play it on. Each part grows to the full page; the track row, the scene and what is heard stay the same everywhere.
-- **Ideas**: one button on every page with the next good step for the song.
+- **Guide**: the question mark on every page explains it on the open song, one thing at a time. Beside Add track is always the next good step.
 - **Notes**: drum grid and piano roll that only offers notes in key, with loudness, length, chance, repeats, timing and slides per note, automation lanes, and tools that write or vary a part.
 - **Play**: keys, chord pads, Flow, drum pads and 16 live effects, all recordable. Hum a tune or beatbox and a song is built around it.
 - **Sound**: wavetable synth with three oscillators, 14 warps, 9-voice unison, two filters (16 types), three envelopes, four drawable LFOs, a 16-wire matrix, four macros and eight effects in any order. 194 factory sounds, drum kits with their own editor.
@@ -15,7 +15,7 @@ Native Android groovebox, synthesiser and small studio. Plain Java, no libraries
 `DESIGN.md` describes how the parts fit together.
 
 ## Install
-Open `Monogrid-3.1.apk` on the phone. It installs over earlier versions. If Samsung blocks it: Settings, Security and privacy, Auto Blocker, off.
+Open `Monogrid-3.2.apk` on the phone. It installs over earlier versions. If Samsung blocks it: Settings, Security and privacy, Auto Blocker, off.
 The microphone is used only for humming. The recording is analysed on the phone and not saved. The app has no internet permission.
 
 ## Build

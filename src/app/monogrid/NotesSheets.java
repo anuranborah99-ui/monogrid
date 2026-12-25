@@ -146,7 +146,7 @@ final class NoteSheet extends NotesForm {
             u.segments(TURN, l, t, r, turns, n.turn - 1);
             t += 42;
         }
-        t = u.paragraph("Counts how often the part has gone round, so a short loop can change over time.", l, t, r - l, Ui.NOTE, u.k.faint) + 14;
+        t = u.paragraph("Counts how often the clip has gone round, so a short loop can change over time.", l, t, r - l, Ui.NOTE, u.k.faint) + 14;
         int off = off(0);
         t = slider(u, NUDGE, "Timing", off == 0 ? "On the grid" : off < 0 ? -off + " early" : off + " late", off / 24f + 0.5f, 0.5f,
                 "A little early pushes, a little late feels lazy. 24 make one step.", l, t, r);
@@ -555,7 +555,7 @@ final class NotesToolsSheet extends NotesForm {
         Project.Clip c = v.clip();
         boolean drums = v.track().drums();
         if (tab == 0) {
-            t = action(u, NEW, 0, "New idea", "Writes a fresh part for this track that fits the chords and the style.", "New", "dice", Ui.TONAL, l, t, r);
+            t = action(u, NEW, 0, "New idea", "Writes a fresh clip for this track that fits the chords and the style.", "New", "dice", Ui.TONAL, l, t, r);
             t = three(u, l, t - 4, r, new int[]{ENERGY, BUSY, ADVENTURE}, new String[]{"Energy", "Busyness", "Adventure"}, new float[]{n.feel.energy, n.feel.density, n.feel.adventure});
             t = gap(u, l, t, r);
             t = action(u, VARY, 0, "Vary", "Changes a few notes. The idea stays.", "Vary", "magic", Ui.TONAL, l, t, r);
@@ -588,7 +588,7 @@ final class NotesToolsSheet extends NotesForm {
             u.text(c.steps == 1 ? "step" : "steps", cx, t + 28, Ui.TINY, u.k.faint, Ui.CENTRE);
             t = slider(u, STEPS, "Steps", c.steps % 16 == 0 ? c.steps / 16 + (c.steps == 16 ? " bar" : " bars") : NotesScreen.length(c.steps), (c.steps - 1) / 127f, 0, null, l, t + 46, r);
             t = gap(u, l, t, r);
-            t = action(u, SPEED, 0, "Speed", "How fast this part runs against the song.", Project.SPEED_NAMES[c.speed], "down", Ui.OUTLINED, l, t, r);
+            t = action(u, SPEED, 0, "Speed", "How fast this clip runs against the song.", Project.SPEED_NAMES[c.speed], "down", Ui.OUTLINED, l, t, r);
             t = gap(u, l, t, r);
             u.text("Turn around", l, t + 10, Ui.LABEL, u.k.on, Ui.LEFT);
             t = u.paragraph("Moves everything one step, with the end coming in at the start, or plays it backwards.", l, t + 21, r - l, Ui.NOTE, u.k.faint) + 10;
@@ -683,21 +683,21 @@ final class NotesToolsSheet extends NotesForm {
         Random q = v.random;
         v.s.snapshot();
         switch (id) {
-            case NEW: { Project.Clip k = Maker.make(q, p, v.track, v.scene, p.style, n.feel); n.put(k); v.sayUndo("New part made"); break; }
-            case VARY: n.put(Maker.vary(q, p, v.track, v.scene, n.vary)); v.sayUndo("Part varied"); break;
+            case NEW: { Project.Clip k = Maker.make(q, p, v.track, v.scene, p.style, n.feel); n.put(k); v.sayUndo("New clip made"); break; }
+            case VARY: n.put(Maker.vary(q, p, v.track, v.scene, n.vary)); v.sayUndo("Clip varied"); break;
             case FILL: n.put(Maker.fill(q, p, v.track, v.scene)); v.sayUndo("Fill added"); break;
             case ACID: n.put(Maker.acid(q, p, v.scene, n.density, n.slides, n.accents, n.octaves, n.acidSteps)); v.sayUndo("Acid line written"); break;
-            case MANGLE: n.put(Maker.mangle(q, c, n.mangle)); v.sayUndo("Part mangled"); break;
+            case MANGLE: n.put(Maker.mangle(q, c, n.mangle)); v.sayUndo("Clip mangled"); break;
             case HALVE: resize(c, c.steps / 2); break;
             case DOUBLE: resize(c, c.steps * 2); break;
             case ONE: resize(c, c.steps + a); break;
-            case REVERSE: turn(c, true, 0); v.sayUndo("Part reversed"); break;
+            case REVERSE: turn(c, true, 0); v.sayUndo("Clip reversed"); break;
             case LATER: turn(c, false, a); break;
             case TIDY: tighten(c, n.tighten, n.grid()); v.sayUndo("Timing tightened"); break;
             case HUMAN: loosen(c, n.human, q); v.sayUndo("Timing loosened"); break;
             case OCTAVE: octave(c, a); break;
             case FOLLOW: c.follow = !c.follow; break;
-            case CLEAR: { Project.Clip k = new Project.Clip(c.steps); k.speed = c.speed; k.follow = c.follow; n.put(k); v.sayUndo("Part cleared"); break; }
+            case CLEAR: { Project.Clip k = new Project.Clip(c.steps); k.speed = c.speed; k.follow = c.follow; n.put(k); v.sayUndo("Clip cleared"); break; }
             default:
         }
         v.s.touched();

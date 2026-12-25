@@ -136,7 +136,7 @@ final class NotesScreen extends Screen {
         }
         if (!little) { header(u, k, c, l, t, r, wide); t += 48; }
         if (c == null) { bubble = null; empty(u, k, l, t, r, b); return; }
-        if (!wide && !little) { chips(u, k, c, l, t, r); t += 40; }
+        if (!wide && !little) { u.spot("chips", l + 4, t, r - 4, t + 40); chips(u, k, c, l, t, r); t += 40; } else if (!little) u.spot("chips", l + 138, t - 46, r - 4, t - 2);
         if (lane != LOUDNESS && !canMove(k, lane)) lane = LOUDNESS;
         boolean open = !little && (laneOpen != null ? laneOpen : b - t >= 300);
         float side = wide ? 104 : drums ? 86 : 44, end = b - 8, height = b - t < 260 ? 48 : b - t > 700 ? 88 : 64;
@@ -147,6 +147,8 @@ final class NotesScreen extends Screen {
         if (open) { lb = end; lt = end - height; end = wide ? lt - 6 : lt - 36; } else { lt = lb = end; if (little) end = b - 2; else end -= 32; }
         geometry(u, c, t, end);
         ruler(u, k, c, t);
+        u.spot("grid", l + 4, t, r - 4, end);
+        if (open) u.spot("lane", l + 4, wide ? lt - 6 : end, r - 4, lb);
         if (drums) grid(u, k, c, l); else roll(u, k, c, l);
         if (!little) laneBar(u, k, c, l, end, r, side, wide, open);
         if (open) lane(u, k, c);
@@ -163,7 +165,7 @@ final class NotesScreen extends Screen {
         if (u.hot(SCENE, 0, 0)) u.round(x - 6, cy - 21, x + room - 4, cy + 21, 12, u.k.high);
         u.text(s, x, cy - 8, Ui.LABEL, u.k.on, Ui.LEFT, w);
         u.icon("down", x + Math.min(w, u.width(s, Ui.LABEL)) + 9, cy - 7, 13, u.k.soft);
-        u.text(c == null ? "No part here" : length(c.steps) + (c.speed == 2 ? "" : ", " + Project.SPEED_NAMES[c.speed].toLowerCase(java.util.Locale.US)),
+        u.text(c == null ? "No clip here" : length(c.steps) + (c.speed == 2 ? "" : ", " + Project.SPEED_NAMES[c.speed].toLowerCase(java.util.Locale.US)),
                 x, cy + 9, Ui.TINY, u.k.faint, Ui.LEFT, w + 14);
         u.hit(SCENE, 0, 0, x - 6, t, x + room - 4, t + 48);
         if (wide && c != null) chips(u, k, c, l + 12 + room - 8, t + 4, tools - 10);
@@ -206,10 +208,10 @@ final class NotesScreen extends Screen {
         float w = 104, wide = side ? n * w + (n - 1) * 8 : 200, tall = 34 + 26 + 40 + (side ? 40 : n * 48 - 8), y = Math.max(t + 4, t + (b - t - tall) * 0.42f);
         u.icon(Icons.track(k), cx, y + 12, 28, u.k.faint);
         u.text("Nothing here yet", cx, y + 46, Ui.HEAD, u.k.on, Ui.CENTRE);
-        u.text(drums ? "Get a finished beat, or build your own" : "Get a finished part, or write your own", cx, y + 68, Ui.NOTE, u.k.soft, Ui.CENTRE);
+        u.text(drums ? "Get a finished beat, or build your own" : "Get a finished clip, or write your own", cx, y + 68, Ui.NOTE, u.k.soft, Ui.CENTRE);
         float x = cx - wide / 2;
         y += 92;
-        String[] names = {"Make a part", "Empty clip", drums ? "Tap a beat" : "Hum it"}, icons = {"magic", null, null};
+        String[] names = {"Make a clip", "Empty clip", drums ? "Tap a beat" : "Hum it"}, icons = {"magic", null, null};
         for (int i = 0; i < n; i++) {
             u.button(MAKE + i, 0, x, y, side ? x + w : x + wide, y + 40, names[i], side ? null : icons[i], i == 0 ? Ui.TONAL : Ui.OUTLINED, true);
             if (side) x += w + 8; else y += 48;
@@ -1083,7 +1085,7 @@ final class NotesScreen extends Screen {
                 v.s.snapshot();
                 put(Maker.make(v.random, p, v.track, v.scene, p.style, feel));
                 v.s.touched();
-                v.sayUndo("New part made");
+                v.sayUndo("New clip made");
                 break;
             case EMPTY:
                 v.s.snapshot();
@@ -1234,7 +1236,7 @@ final class NotesScreen extends Screen {
             for (int i = all.size() - 1; i >= 0; i--) if (all.get(i).at >= c.steps * T) all.remove(i);
             for (Project.Lane l : c.lanes) for (int s = c.steps; s < need; s++) l.v[s] = Float.NaN;
             c.steps = need;
-            v.sayUndo("Copied. The part is now " + need + " steps long");
+            v.sayUndo("Copied. The clip is now " + need + " steps long");
         }
         all.addAll(made);
         c.set(all);

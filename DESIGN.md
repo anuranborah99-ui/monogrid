@@ -169,3 +169,7 @@ Styles, in this order: Techno, Dubstep, Industrial, Synthwave, Trap, Acid, House
 
 ## 3.1: one flow
 Three places: Song, Track, Mix. `TrackScreen` joins small versions of NotesScreen, SoundScreen's macros and PlayScreen (`little` = draw only the core). Notes, Sound and Play remain pages (`StudioView.part`) that grow out of the Track page; `StudioView.back()` steps out again. The shell draws the track row for all of them. `IdeasSheet` holds everything generative; `IdeasSheet.next` picks the suggested step. Choosing a scene also launches it, and Play on the Song page starts whichever view is open.
+
+## 3.2: no Ideas sheet, everything explained
+`IdeasSheet` is gone. Its actions stand where they belong: the clip panel in Song, a row on the Track page (`SongScreen.ideas`), dice in the sound header, Export in the timeline tools. `NextStep` is the suggestion beside Add track. `SongScreen.append` puts a whole scene at the end of the timeline.
+`Tour` is an overlay drawn over the page: pages mark places with `Ui.spot(name, box)` while they draw, `Tour.steps()` has the texts per page, built from the open song. The lit place stays usable; when the page changes, the tour follows. Pref `toured`. Words: track, clip, scene, block (a clip placed on the timeline), section. Never "part" for a clip.

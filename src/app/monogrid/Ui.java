@@ -76,7 +76,7 @@ final class Ui {
         text.setFontFeatureSettings("tnum");
     }
 
-    void begin(Canvas canvas, long time) { c = canvas; now = time; hits.clear(); clips.clear(); cl = ct = -1e6f; cr = cb = 1e6f; }
+    void begin(Canvas canvas, long time) { c = canvas; now = time; hits.clear(); spots.clear(); clips.clear(); cl = ct = -1e6f; cr = cb = 1e6f; }
 
     /** Whose touches the next widgets report. */
     void owner(Screen s) { owner = s; }
@@ -251,6 +251,11 @@ final class Ui {
         float y = Math.max(0, (44 - (b - t)) / 2), x = Math.max(0, (44 - (r - l)) / 2);
         return hit(id, a, b2, l - x, t - y, r + x, b + y);
     }
+
+    /** Places on the page that {@link Tour} can point at, by name. */
+    final java.util.Map<String, float[]> spots = new java.util.HashMap<>();
+
+    void spot(String name, float l, float t, float r, float b) { spots.put(name, new float[]{l, t, r, b}); }
 
     /** Round icon button, 40 across. on: selected look. */
     void iconButton(int id, int a, float cx, float cy, String icon, boolean on, boolean enabled) {

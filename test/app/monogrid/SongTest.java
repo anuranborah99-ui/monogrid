@@ -87,7 +87,7 @@ public class SongTest extends Phone {
 
   void around(String n, int theme) throws Exception {
     open(theme); v.select(1, 1); shot(n + "_scenes"); v.select(1, 4); shot(n + "_cell"); tap(S, VIEW, 1, 0); wait(300); shot(n + "_time"); Ui.Hit h = need(S, LANES, 0, 0); Project.Block b = p().tracks[0].song[0]; tapAt(h.l + 4 + 18 * b.bar, h.t + 15); shot(n + "_block");
-    tap(S, TOOL, 2, 0); tap(ChoiceSheet.class, 1, 0, 0); shot(n + "_curve"); v.open(new ChordSheet(1)); shot(n + "_chords"); v.closeSheet(); v.open(new TrackSheet(1)); shot(n + "_track"); v.closeSheet(); act(43); s.create(new Project()); draw(); shot(n + "_nothing");
+    if (find(S, TOOL, 2, 0) == null) v.u.scroll("song tools").to(120, 0); tap(S, TOOL, 2, 0); tap(ChoiceSheet.class, 1, 0, 0); shot(n + "_curve"); v.open(new ChordSheet(1)); shot(n + "_chords"); v.closeSheet(); v.open(new TrackSheet(1)); shot(n + "_track"); v.closeSheet(); act(43); s.create(new Project()); draw(); shot(n + "_nothing");
   }
   @Test @Config(qualifiers = "w780dp-h360dp-land-xxhdpi") public void land() throws Exception { around("songland", 2); }
   @Test @Config(qualifiers = "w320dp-h568dp-port-xhdpi") public void small() throws Exception { around("songsmall", 2); }

@@ -96,6 +96,7 @@ final class SoundScreen extends Screen {
     private void header(float l, float top, float r) {
         float cy = top + 24;
         // Sound, with one step back and on.
+        u.spot("name", l - 6, top, r + 6, top + 48);
         float x = l, e = r - 76;
         u.round(x, cy - 20, e, cy + 20, 12, u.hot(T_NAME, 0, 0) ? u.k.highest : u.k.high);
         String name = k.patch.isEmpty() ? "Choose a sound" : k.patch;
@@ -129,6 +130,7 @@ final class SoundScreen extends Screen {
         int[] all = k.drums() ? DRUM : SYNTH;
         float w = 24;
         for (int i : all) w += u.width(NAMES[i], Ui.SMALL) + 22;
+        u.spot("tabs", l + 4, top, r - 4, top + 44);
         Ui.Scroll s = u.scroll(k.drums() ? "drum tabs" : "sound tabs", l, top, r, top + 46, w, 46, -1);
         float at = l + (split ? 4 : 12), cy = top + (split ? 24 : 21);
         if (tabSeen != tab()) { // bring the chosen one into sight

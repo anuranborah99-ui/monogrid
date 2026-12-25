@@ -118,7 +118,7 @@ public class MixTest extends Phone {
   }
   @Test public void welcome() throws Exception {
     begin(2); s.setFlag("welcomed3", false); Learn.welcome(v); shot("welcome"); tap(WelcomeSheet.class, 1, 0, 0); assertTrue(v.topSheet() instanceof NewSongSheet); assertTrue(s.flag("welcomed3", false)); v.closeSheets();
-    Learn.welcome(v); assertNull(v.topSheet()); v.open(new WelcomeSheet()); tap(WelcomeSheet.class, 1, 2, 0); assertTrue(v.playing()); v.setPlaying(false); v.open(new WelcomeSheet()); tap(WelcomeSheet.class, 1, 1, 0); assertTrue(v.topSheet() instanceof HumSheet);
+    Learn.welcome(v); assertNull(v.topSheet()); v.open(new WelcomeSheet()); tap(WelcomeSheet.class, 1, 2, 0); assertNotNull(v.tour); v.endTour(); v.open(new WelcomeSheet()); tap(WelcomeSheet.class, 1, 1, 0); assertTrue(v.topSheet() instanceof HumSheet);
   }
 
   /** Every state in one shape and theme. */

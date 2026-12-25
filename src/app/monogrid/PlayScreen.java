@@ -758,6 +758,7 @@ final class PlayScreen extends Screen {
     private void modes(Ui u, float l, float t, float r) {
         int[] all = v.track().drums() ? new int[]{PADS, EFFECTS} : new int[]{KEYS, CHORDS, FLOW, EFFECTS};
         float w = (r - l + 2) / all.length;
+        u.spot("modes", l - 4, t - 4, r + 4, t + 38);
         for (int i = 0; i < all.length; i++) {
             float x = l + i * w, z = x + w - 2;
             boolean on = all[i] == mode;
@@ -1200,7 +1201,7 @@ final class PlayScreen extends Screen {
         refit(p, sc, now);
         writing = null;
         v.s.touched();
-        v.sayUndo("New chords, and every part follows");
+        v.sayUndo("New chords, and every track follows");
     }
 
     static void refit(Project p, int scene, Project.Chord[] now) {
