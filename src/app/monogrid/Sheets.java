@@ -144,7 +144,7 @@ final class TempoSheet extends Screen {
 
     @Override String help() { return "tempo"; }
 
-    @Override float height(float width) { return 330; }
+    @Override float height(float width) { return 378; }
 
     @Override void draw(Ui u, float l, float t, float r, float b) {
         l += 20;
@@ -172,6 +172,9 @@ final class TempoSheet extends Screen {
         }
         t += 82;
         u.button(5, 0, l, t, r, t + 40, Theory.SCALE_NAMES[v.project().scale] + ": " + Theory.SCALE_MOODS[v.project().scale].toLowerCase(java.util.Locale.US), "down", Ui.OUTLINED, true);
+        t += 48;
+        u.text("Metronome", l, t + 24, Ui.BODY, u.k.on, Ui.LEFT);
+        u.toggle(6, 0, r, t + 24, v.s.engine.click);
     }
 
     private int from;
@@ -185,7 +188,8 @@ final class TempoSheet extends Screen {
 
     @Override void tap(int id, int a, int b, float x, float y) {
         final Project p = v.project();
-        if (id == 2) { v.s.snapshot(); bpm(p.bpm + a); }
+        if (id == 6) v.s.engine.click = !v.s.engine.click;
+        else if (id == 2) { v.s.snapshot(); bpm(p.bpm + a); }
         else if (id == 3) {
             long now = SystemClock.uptimeMillis();
             if (taps.length > 0 && now - taps[taps.length - 1] > 2000) taps = new long[0];

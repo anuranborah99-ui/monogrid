@@ -26,16 +26,23 @@ final class SongScreen extends Screen {
     private static final int VIEW = 1, NEXT = 2, ARRANGE = 3, TRACK = 4, SCENE = 5, CHORDS = 6, CELL = 7, ADD = 8, ACT = 9, LANES = 10, RULER = 11, MARK = 12,
             BRUSH = 13, TOOL = 14, DRAW = 15, MORE = 16, FRESH = 17, STOP_TAPE = 18;
     /** Things the chips do. */
-    static final int EDIT = 0, IDEA = 1, VARY = 2, FILL = 3, SIMPLER = 4, BUSIER = 5, MANGLE = 6, COPY = 7, CLEAR = 8, MAKE = 20, MAKE_ALL = 21, EMPTY = 22, RECORD = 23,
+    static final int EDIT = 0, IDEA = 1, VARY = 2, FILL = 3, SIMPLER = 4, BUSIER = 5, MANGLE = 6, COPY = 7, CLEAR = 8, STOP = 9, MAKE = 20, MAKE_ALL = 21, EMPTY = 22, RECORD = 23,
             B_EDIT = 30, B_AGAIN = 31, B_SPLIT = 32, B_DELETE = 33, C_CHOOSE = 40, C_ERASE = 41, C_CLEAR = 42, C_DONE = 43;
-    private static final int[] FULL_ACTS = {EDIT, IDEA, VARY, FILL, SIMPLER, BUSIER, MANGLE, COPY, CLEAR}, EMPTY_ACTS = {MAKE, MAKE_ALL, EMPTY, RECORD},
-            BLOCK_ACTS = {B_EDIT, B_AGAIN, B_SPLIT, B_DELETE}, CURVE_ACTS = {C_CHOOSE, C_ERASE, C_CLEAR, C_DONE};
+    private static final int[] FULL_ACTS = {EDIT, IDEA, VARY, STOP}, EMPTY_ACTS = {MAKE, MAKE_ALL, EMPTY, RECORD},
+            STILL_ACTS = {EDIT, IDEA, VARY}, BLOCK_ACTS = {B_EDIT, B_AGAIN, B_SPLIT, B_DELETE}, CURVE_ACTS = {C_CHOOSE, C_ERASE, C_CLEAR, C_DONE};
 
     private static final float ROW = 44, LANE = 40;
 
-    private static String label(int act) {
+    /** What to say after an idea was used. */
+    static String done(int act) {
+        return act == IDEA ? "New idea" : act == VARY ? "Varied" : act == FILL ? "Fill added" : act == SIMPLER ? "Made simpler" : act == BUSIER ? "Made busier" : act == MANGLE ? "Mangled"
+                : act == MAKE_ALL ? "Scene filled" : "New part made";
+    }
+
+    static String label(int act) {
         switch (act) {
-            case EDIT: case B_EDIT: return "Edit";
+            case EDIT: case B_EDIT: return "Open";
+            case STOP: return "Stop";
             case IDEA: return "New idea";
             case VARY: return "Vary";
             case FILL: return "Fill";
@@ -60,7 +67,8 @@ final class SongScreen extends Screen {
 
     private static String icon(int act) {
         switch (act) {
-            case EDIT: case B_EDIT: return "edit";
+            case EDIT: case B_EDIT: return "expand";
+            case STOP: return "stop";
             case IDEA: return "dice";
             case MAKE: case MAKE_ALL: return "magic";
             case EMPTY: return "plus";
@@ -247,7 +255,7 @@ final class SongScreen extends Screen {
         u.text("Add track", l + 34, y + ROW / 2, Ui.TINY, more ? k.primary : k.faint, Ui.LEFT, nw - 36);
         u.hit(ADD, 0, 0, l, y, l + nw, y + ROW);
         u.endScroll();
-        if (gb - y >= ROW - 2) u.text("Hold a track, scene or block for more", l + nw + 6, y + ROW / 2, Ui.NOTE, k.faint, Ui.LEFT, gridW - 12);
+        if (gb - y >= ROW - 2) u.text("Tap a block twice to open it, hold for more", l + nw + 6, y + ROW / 2, Ui.NOTE, k.faint, Ui.LEFT, gridW - 12);
 
         strip(u, side ? gr + 8 : l, side ? t : gb, r, b, Math.min(cols - 1, v.scene));
     }
@@ -304,7 +312,7 @@ final class SongScreen extends Screen {
         Project.Track k = p.tracks[tr];
         Project.Clip c = k.clips[s];
         String where = s >= p.sceneCount() ? "new scene" : SongEdit.scene(p, s);
-        if (c != null) chips(u, "song acts", FULL_ACTS, Icons.track(k), u.k.track(tr), k.name + ", " + where + ", " + SongEdit.length(c), null, true, l, t, r, b);
+        if (c != null) chips(u, "song acts", v.playing() && (v.s.engine.queuedOf(tr) == -2 ? v.s.engine.sceneOf(tr) : v.s.engine.queuedOf(tr)) == s ? FULL_ACTS : STILL_ACTS, Icons.track(k), u.k.track(tr), k.name + ", " + where + ", " + SongEdit.length(c), null, true, l, t, r, b);
         else chips(u, "song empty", EMPTY_ACTS, Icons.track(k), u.k.track(tr), k.name + ", " + where, side ? "Nothing here yet. A new part fits the chords." : b - t > 125 ? "Nothing here yet. A new part fits the chords of the scene." : null, false, l, t, r, b);
     }
 
@@ -862,10 +870,12 @@ final class SongScreen extends Screen {
         final Project p = v.project();
         Engine e = v.s.engine;
         switch (id) {
-            case VIEW: view = a; break;
+            case VIEW: view = a; if (!v.playing()) heed(); break;
             case NEXT: next(); break;
             case ARRANGE: arrange(); break;
-            case TRACK: v.select(a, -1); selBar = -1; if (brush >= 0 && p.tracks[a].clips[brush] == null) brush = -2; break;
+            case TRACK:
+                if (a == v.track && view == SCENES) { v.go(StudioView.TRACK); break; } // again: open it
+                v.select(a, -1); selBar = -1; if (brush >= 0 && p.tracks[a].clips[brush] == null) brush = -2; break;
             case SCENE: if (a >= p.sceneCount()) fresh(); else { v.select(v.track, a); launchScene(a); } break;
             case CHORDS: v.select(v.track, a); v.open(new ChordSheet(a)); break;
             case CELL: cellTap(a, b); break;
@@ -953,40 +963,49 @@ final class SongScreen extends Screen {
     private void cellTap(int t, int s) {
         Engine e = v.s.engine;
         boolean on = t == v.track && s == v.scene, runs = v.playing() && !e.song && (e.queuedOf(t) == -2 ? e.sceneOf(t) : e.queuedOf(t)) == s;
+        if (on) { v.go(StudioView.TRACK); return; } // again: open it
         v.select(t, s);
-        if (v.project().tracks[t].clips[s] == null) return;
-        if (!runs) launch(t, s); else if (on) e.launch(t, -1);
+        if (v.project().tracks[t].clips[s] != null && !runs) launch(t, s);
     }
 
     // ---- making things ----
 
-    private void addTrack() {
+    /** Play starts what this page shows: the scenes or the timeline. */
+    void heed() {
+        boolean song = view == TIMELINE;
+        if (v.s.engine.song != song && (!song || v.project().songBars() > 0)) v.setSong(song);
+    }
+
+    void addTrack() {
         if (v.project().tracks.length >= Project.MAX_TRACKS) { v.say("A song holds " + Project.MAX_TRACKS + " tracks"); return; }
         v.choose("Add a track", Project.ROLE_NAMES, ROLE_ABOUT, ROLE_ICONS, -1, new StudioView.Pick() {
-            @Override public void picked(int i) {
-                Project p = v.project();
-                v.s.snapshot();
-                Project.Track k = new Project.Track(i);
-                k.name = SongEdit.unique(Project.ROLE_NAMES[i], SongEdit.trackNames(p));
-                SongEdit.fit(v.random, p, k);
-                int t = p.tracks.length, n = p.sceneCount();
-                Project.Track[] a = Arrays.copyOf(p.tracks, t + 1);
-                a[t] = k;
-                p.tracks = a;
-                if (n == 0) { n = 1; v.scene = 0; }
-                for (int s = 0; s < n; s++) {
-                    if (t > 0 && Session.filled(p, s) == 0 && n > 1) continue;
-                    SongEdit.chords(v.random, p, s);
-                    k.clips[s] = Maker.make(v.random, p, t, s, p.style, SongEdit.feel(v.random));
-                }
-                v.s.prepare(p);
-                v.track = t;
-                v.s.touched();
-                if (k.clips[v.scene] != null) hear(t, v.scene);
-                v.u.scroll("song grid").y = 1e5f;
-                v.sayUndo(k.name + ": " + k.patch);
-            }
+            @Override public void picked(int i) { addRole(i); }
         });
+    }
+
+    /** A new track with a sound and a part for every scene. */
+    void addRole(int i) {
+        Project p = v.project();
+        v.s.snapshot();
+        Project.Track k = new Project.Track(i);
+        k.name = SongEdit.unique(Project.ROLE_NAMES[i], SongEdit.trackNames(p));
+        SongEdit.fit(v.random, p, k);
+        int t = p.tracks.length, n = p.sceneCount();
+        Project.Track[] a = Arrays.copyOf(p.tracks, t + 1);
+        a[t] = k;
+        p.tracks = a;
+        if (n == 0) { n = 1; v.scene = 0; }
+        for (int s = 0; s < n; s++) {
+            if (t > 0 && Session.filled(p, s) == 0 && n > 1) continue;
+            SongEdit.chords(v.random, p, s);
+            k.clips[s] = Maker.make(v.random, p, t, s, p.style, SongEdit.feel(v.random));
+        }
+        v.s.prepare(p);
+        v.track = t;
+        v.s.touched();
+        if (k.clips[v.scene] != null) hear(t, v.scene);
+        v.u.scroll("song grid").y = 1e5f;
+        v.sayUndo(k.name + ": " + k.patch);
     }
 
     private void style() {
@@ -1033,7 +1052,7 @@ final class SongScreen extends Screen {
         });
     }
 
-    private void arrange() {
+    void arrange() {
         final Project p = v.project();
         if (empty(p)) { v.say("Make some clips in Scenes first"); return; }
         final boolean had = p.songBars() > 0;
@@ -1044,6 +1063,7 @@ final class SongScreen extends Screen {
                 v.s.snapshot();
                 Arranger.song(v.random, p, i);
                 e.startBar = e.loopFrom = e.loopTo = 0;
+                v.go(StudioView.SONG);
                 view = TIMELINE;
                 brush = -2;
                 selBar = -1;
@@ -1093,7 +1113,8 @@ final class SongScreen extends Screen {
         Project.Clip c = k.clips[s], now = null;
         Project.Block q = chosen();
         switch (what) {
-            case EDIT: v.go(StudioView.NOTES); return;
+            case EDIT: v.go(StudioView.TRACK); return;
+            case STOP: if (v.s.engine.song) v.setPlaying(false); else v.s.engine.launch(t, -1); return;
             case COPY: if (c != null) copyTo(); return;
             case CLEAR:
                 if (c == null) return;
@@ -1119,10 +1140,10 @@ final class SongScreen extends Screen {
                 name(p, s);
                 k.clips[s] = new Project.Clip(Project.range(Theory.total(p.scenes[s].chords), 16, 64));
                 v.s.touched();
-                if (what == EMPTY) { v.go(StudioView.NOTES); return; }
+                if (what == EMPTY) { v.go(StudioView.TRACK); return; }
                 hear(t, s);
                 v.setRecording(true);
-                v.go(StudioView.PLAY);
+                v.go(StudioView.TRACK);
                 return;
             case VARY: case FILL: case SIMPLER: case BUSIER: case MANGLE:
                 if (c == null) return;
@@ -1132,7 +1153,7 @@ final class SongScreen extends Screen {
                 if (now == null) { v.say("Only one note is left"); return; }
                 v.s.snapshot();
                 break;
-            case B_EDIT: if (q != null) { v.select(selT, q.scene); v.go(StudioView.NOTES); } return;
+            case B_EDIT: if (q != null) { v.select(selT, q.scene); v.go(StudioView.TRACK); } return;
             case B_AGAIN: {
                 if (q == null) return;
                 int to = q.bar + q.bars;

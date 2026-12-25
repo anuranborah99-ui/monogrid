@@ -49,8 +49,8 @@ public class SoundTest extends Phone {
     tap(C, SoundScreen.T_STEP_SOUND, 1, 0); assertNotEquals(was, v.track().patch); tap(C, SoundScreen.T_STEP_SOUND, -1, 0); assertEquals(was, v.track().patch);
     v.track().p[Params.VOLUME] = 0.33f; tap(C, SoundScreen.T_DICE, 0, 0); drain(); assertNotEquals(was, v.track().patch); assertEquals(0.33f, v.track().p[Params.VOLUME], 1e-6); shot("snd_dice");
     s.undo(); assertEquals(was, v.track().patch);
-    int t = v.track; tap(C, SoundScreen.T_TRACK, 0, 0); assertTrue(v.topSheet() instanceof ChoiceSheet); tap(ChoiceSheet.class, 1, (t + 1) % v.project().tracks.length, 0); assertNotEquals(t, v.track);
-    v.select(t, -1); draw(); Ui.Hit h = need(C, SoundScreen.T_KEY, 0, 0); ev(0, h.l + 20, cy(h)); run(0.3); assertTrue("silent", s.engine.outL > 0.01f); shot("snd_key"); wait(10); ev(2, h.r - 20, cy(h)); run(0.1); ev(1, h.r - 20, cy(h)); }
+    
+    int t = v.track;    v.select(t, -1); draw(); Ui.Hit h = need(C, SoundScreen.T_KEY, 0, 0); ev(0, h.l + 20, cy(h)); run(0.3); assertTrue("silent", s.engine.outL > 0.01f); shot("snd_key"); wait(10); ev(2, h.r - 20, cy(h)); run(0.1); ev(1, h.r - 20, cy(h)); }
 
   @Test public void simple() throws Exception {
     open(2); look(0); float m = v.track().p[Params.MACRO]; turn(v.track, Params.MACRO, 0, -60); assertTrue(v.track().p[Params.MACRO] > m || m > 0.9f); s.undo(); assertEquals(m, v.track().p[Params.MACRO], 1e-3);

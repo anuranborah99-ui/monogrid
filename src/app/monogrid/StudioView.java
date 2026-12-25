@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * The whole screen: top bar, one of five pages, transport and navigation, sheets on top. Sends fingers to the
+ * The whole screen: top bar, one of three places (song, track, mix), transport and navigation, sheets on top. Sends fingers to the
  * screens and offers them the shared widgets for track controls.
  */
 final class StudioView extends View implements Session.Listener {
@@ -35,8 +35,10 @@ final class StudioView extends View implements Session.Listener {
     /** Result of {@link #choose}. */
     interface Pick { void picked(int i); }
 
-    static final int SONG = 0, NOTES = 1, PLAY = 2, SOUND = 3, MIX = 4;
-    private static final String[] TABS = {"Song", "Notes", "Play", "Sound", "Mix"}, TAB_ICONS = {"grid", "roll", "piano", "wave", "mixer"};
+    /** Pages. Notes, play and sound are the parts of a track, each with the whole page to itself. */
+    static final int SONG = 0, NOTES = 1, PLAY = 2, SOUND = 3, MIX = 4, TRACK = 5, PAGES = 6;
+    private static final String[] TABS = {"Song", "Track", "Mix"}, TAB_ICONS = {"grid", "piano", "mixer"};
+    private static final int[] TAB_PAGE = {SONG, TRACK, MIX};
 
     final Session s;
     final Host host;
@@ -47,7 +49,7 @@ final class StudioView extends View implements Session.Listener {
     /** Selected track and scene, shared by all pages. */
     int track, scene;
     int tab;
-    final Screen[] pages = new Screen[TABS.length];
+    final Screen[] pages = new Screen[PAGES];
     private final List<Screen> sheets = new ArrayList<>();
     /** Set by a page that wants the whole screen, such as the visuals. Tap handling stays with it; {@link #closeSheet} ends it. */
     Screen full;
@@ -72,6 +74,7 @@ final class StudioView extends View implements Session.Listener {
         pages[PLAY] = new PlayScreen();
         pages[SOUND] = new SoundScreen();
         pages[MIX] = new MixScreen();
+        pages[TRACK] = new TrackScreen();
         for (Screen p : pages) p.v = this;
         for (int i = 0; i < Project.SCENES; i++) if (Session.filled(s.project, i) > Session.filled(s.project, scene)) scene = i;
         colours();
@@ -111,10 +114,32 @@ final class StudioView extends View implements Session.Listener {
     void go(int page) {
         if (page == tab) return;
         pages[tab].hidden();
+        grow = null;
+        if (tab == TRACK && part(page)) grow = ((TrackScreen) pages[TRACK]).place[page].clone();
+        turnAt = SystemClock.uptimeMillis();
         tab = page;
         pages[tab].shown();
+        covered();
         invalidate();
     }
+
+    /** Is this page one part of a track, grown to full size? */
+    static boolean part(int page) { return page == NOTES || page == PLAY || page == SOUND; }
+
+    /** One step out: from a part to its track, from anywhere else to the song. False at the top. */
+    boolean back() {
+        if (closeSheet()) return true;
+        if (tab == SONG) return false;
+        go(part(tab) ? TRACK : SONG);
+        return true;
+    }
+
+    /** Tells the host whether the back gesture has something to do here. */
+    private void covered() { host.sheetOpen(!sheets.isEmpty() || full != null || tab != SONG); }
+
+    /** Where the new page grows from, or null when it only fades in. */
+    private float[] grow;
+    private long turnAt;
 
     void colours() {
         int seed = Styles.COLOURS[Project.range(s.project.style, 0, Styles.COLOURS.length - 1)];
@@ -143,6 +168,9 @@ final class StudioView extends View implements Session.Listener {
     }
 
     void lift(int t, int key) { s.engine.lift(t, key); recorder.up(t, key); invalidate(); }
+
+    /** Is a finger holding this key on the selected track? */
+    boolean sounding(int key) { Hands h = ((PlayScreen) pages[PLAY]).hands; return h != null && h.sounding(track, key); }
 
     /** A short preview, for steps and notes being edited. Not recorded. */
     void preview(final int t, final int key, float vel) {
@@ -185,7 +213,7 @@ final class StudioView extends View implements Session.Listener {
         sheetAt = SystemClock.uptimeMillis();
         sheetDrop = 0;
         sheet.shown();
-        host.sheetOpen(true);
+        covered();
         invalidate();
     }
 
@@ -196,7 +224,7 @@ final class StudioView extends View implements Session.Listener {
             full.hidden();
             full = null;
         } else sheets.remove(sheets.size() - 1).hidden();
-        host.sheetOpen(!sheets.isEmpty() || full != null);
+        covered();
         sheetDrop = 0;
         invalidate();
         return true;
@@ -206,7 +234,7 @@ final class StudioView extends View implements Session.Listener {
 
     Screen topSheet() { return sheets.isEmpty() ? null : sheets.get(sheets.size() - 1); }
 
-    void fill(Screen page) { page.v = this; full = page; page.shown(); host.sheetOpen(true); invalidate(); }
+    void fill(Screen page) { page.v = this; full = page; page.shown(); covered(); invalidate(); }
 
     /** Opens a list to pick one thing from. icons and more (second lines) may be null. The sheet closes after a pick. */
     void choose(String title, String[] items, String[] more, String[] icons, int chosen, Pick then) {
@@ -347,8 +375,8 @@ final class StudioView extends View implements Session.Listener {
 
     @Override protected void onConfigurationChanged(android.content.res.Configuration c) { super.onConfigurationChanged(c); colours(); invalidate(); }
 
-    private static final int S_PLAY = 1, S_RECORD = 2, S_TEMPO = 3, S_CLICK = 4, S_TAB = 5, S_TITLE = 6, S_UNDO = 7, S_REDO = 8, S_MORE = 9, S_MODE = 10,
-            S_CLOSE = 11, S_SCRIM = 12, S_HELP = 13, S_SAID = 14, S_GRIP = 15, S_NOTHING = 16;
+    private static final int S_PLAY = 1, S_RECORD = 2, S_TEMPO = 3, S_TAB = 5, S_TITLE = 6, S_UNDO = 7, S_REDO = 8, S_MORE = 9, S_MODE = 10,
+            S_CLOSE = 11, S_SCRIM = 12, S_HELP = 13, S_SAID = 14, S_GRIP = 15, S_NOTHING = 16, S_IDEAS = 17, S_TRACK = 18, S_ADD = 19, S_BACK = 20;
 
     @Override protected void onDraw(Canvas canvas) {
         check();
@@ -370,7 +398,7 @@ final class StudioView extends View implements Session.Listener {
         canvas.restore();
         drawing = false;
         if (s.engine.ended && !s.engine.isPlaying()) { s.engine.ended = false; host.setPlaying(false); }
-        boolean busy = s.engine.isPlaying() || s.engine.hasWork() || s.exportProgress >= 0 || now - sheetAt < 260 || sheetDrop > 0 || rolling || now - lastTouch < 1500;
+        boolean busy = s.engine.isPlaying() || s.engine.hasWork() || s.exportProgress >= 0 || now - sheetAt < 260 || now - turnAt < 260 || sheetDrop > 0 || rolling || now - lastTouch < 1500;
         if (busy) postInvalidateOnAnimation();
         else if (said != null) postInvalidateDelayed(300);
         for (int t = 0; t < s.engine.peakL.length; t++) { s.engine.peakL[t] *= 0.88f; s.engine.peakR[t] *= 0.88f; }
@@ -380,10 +408,9 @@ final class StudioView extends View implements Session.Listener {
     private void drawTall() {
         float l = insetL, r = width - insetR, b = height - insetB, nav = b - 60, bar = nav - 52;
         top(l, insetT, r);
-        u.owner(pages[tab]);
-        u.c.save();
-        pages[tab].draw(u, l, insetT + 50, r, bar);
-        u.c.restore();
+        float t = insetT + 50;
+        if (tab == TRACK || part(tab)) { strip(l, t, r); t += 46; }
+        page(l, t, r, bar);
         u.owner(shell);
         u.fill.setColor(look.container);
         u.c.drawRect(0, bar, width, height, u.fill);
@@ -393,7 +420,7 @@ final class StudioView extends View implements Session.Listener {
     }
 
     private void tabItem(int i, float cx, float t, float w) {
-        boolean on = i == tab;
+        boolean on = TAB_PAGE[i] == tab || i == 1 && part(tab);
         if (on) u.round(cx - 26, t + 4, cx + 26, t + 32, 14, look.second);
         else if (u.hot(S_TAB, i, 0)) u.round(cx - 26, t + 4, cx + 26, t + 32, 14, look.highest);
         u.icon(TAB_ICONS[i], cx, t + 18, 21, on ? look.onSecond : look.soft);
@@ -411,10 +438,73 @@ final class StudioView extends View implements Session.Listener {
         float mid = Math.max(rail + 200, r - 430);
         top(rail, insetT, mid);
         transport(mid + 4, insetT, r - 12);
+        if (tab == TRACK || part(tab)) { column(rail, insetT + 52, b); rail += 56; }
+        page(rail, insetT + 52, r, b);
+    }
+
+    /** The page. A part of a track grows out of its place, everything else fades in. */
+    private void page(float l, float t, float r, float b) {
+        float q = Math.min(1, (u.now - turnAt) / 200f), e = 1 - (1 - q) * (1 - q) * (1 - q);
         u.owner(pages[tab]);
-        u.c.save();
-        pages[tab].draw(u, rail, insetT + 52, r, b);
-        u.c.restore();
+        int saved;
+        if (q >= 1) saved = u.c.save();
+        else if (grow == null) saved = u.c.saveLayerAlpha(l, t, r, b, (int) (90 + 165 * e));
+        else {
+            saved = u.c.save();
+            u.c.clipRect(grow[0] + (l - grow[0]) * e, grow[1] + (t - grow[1]) * e, grow[2] + (r - grow[2]) * e, grow[3] + (b - grow[3]) * e);
+        }
+        pages[tab].draw(u, l, t, r, b);
+        u.c.restoreToCount(saved);
+    }
+
+    private float stripWide;
+    private int stripTrack = -1;
+
+    /** All tracks in a row, the same on every page about one track. */
+    private void strip(float l, float t, float r) {
+        u.owner(shell);
+        if (part(tab)) { u.iconButton(S_BACK, 0, l + 26, t + 22, "left", false, true); l += 44; }
+        Ui.Scroll q = u.scroll("tracks", l, t, r, t + 46, stripWide, 46, -1);
+        Project.Track[] ks = project().tracks;
+        float x = l + 12 - q.x, from = x;
+        for (int i = 0; i < ks.length; i++) {
+            float w = Math.min(i == track ? 150 : 110, u.width(ks[i].name, Ui.SMALL) + 44);
+            if (i == track && stripTrack != track) { // bring the chosen one into sight
+                stripTrack = track;
+                stripWide = Math.max(stripWide, x - from + w + 24);
+                q.maxX = Math.max(q.maxX, stripWide - (r - l));
+                if (x < l + 12) q.to(q.x + x - l - 40, 0); else if (x + w > r - 12) q.to(q.x + x + w - r + 40, 0);
+            }
+            chip(i, x, t + 6, x + w, t + 40, true);
+            x += w + 6;
+        }
+        if (ks.length < Project.MAX_TRACKS) { u.iconButton(S_ADD, 0, x + 17, t + 23, "plus", false, true); x += 40; }
+        stripWide = x - from + 16;
+        u.endScroll();
+    }
+
+    /** The same row, upright and with pictures only, for wide windows. */
+    private void column(float l, float t, float b) {
+        u.owner(shell);
+        if (part(tab)) { u.iconButton(S_BACK, 0, l + 30, t + 20, "left", false, true); t += 42; }
+        Project.Track[] ks = project().tracks;
+        Ui.Scroll q = u.scroll("track column", l, t, l + 56, b, 56, ks.length * 42 + 50, -1);
+        float y = t + 2 - q.y;
+        for (int i = 0; i < ks.length; i++, y += 42) chip(i, l + 10, y, l + 50, y + 36, false);
+        if (ks.length < Project.MAX_TRACKS) u.iconButton(S_ADD, 0, l + 30, y + 18, "plus", false, true);
+        u.endScroll();
+    }
+
+    private void chip(int i, float l, float t, float r, float b, boolean named) {
+        Project.Track k = project().tracks[i];
+        boolean on = i == track, heard = project().audible(i);
+        int back = on ? look.trackBox(i) : u.hot(S_TRACK, i, 0) ? look.high : look.container, ink = on ? look.onTrackBox(i) : heard ? look.track(i) : look.faint;
+        u.round(l, t, r, b, 10, back);
+        u.icon(Icons.track(k), l + (named ? 17 : 20), (t + b) / 2 - 1, 17, ink);
+        if (named) u.text(k.name, l + 31, (t + b) / 2 - 1, Ui.SMALL, on ? ink : heard ? look.soft : look.faint, Ui.LEFT, r - l - 37);
+        float level = heard ? level(Math.max(s.engine.peakL[i], s.engine.peakR[i])) : 0;
+        if (level > 0) u.round(l + 8, b - 5, l + 8 + (r - l - 16) * level, b - 3, 1, look.track(i));
+        u.hit(S_TRACK, i, 0, l - 3, t - 4, r + 3, b + 4);
     }
 
     private void top(float l, float t, float r) {
@@ -432,7 +522,7 @@ final class StudioView extends View implements Session.Listener {
         u.hit(S_TITLE, 0, 0, l, t, l + 16 + room + 22, t + 50);
     }
 
-    /** Play, record, position, tempo and metronome in one 52 high row. */
+    /** Play, record, position, tempo and ideas in one 52 high row. */
     private void transport(float l, float t, float r) {
         float cy = t + 26;
         boolean on = playing();
@@ -451,20 +541,12 @@ final class StudioView extends View implements Session.Listener {
         u.text(where, x, cy - 7, Ui.HEAD, look.on, Ui.LEFT);
         u.text(song ? "Song" : "Scenes", x, cy + 11, Ui.TINY, look.faint, Ui.LEFT);
         u.hit(S_MODE, 0, 0, x - 6, t, x + 62, t + 52);
-        // Output level.
-        float ml = x + 58, mr = r - 104;
-        if (mr - ml > 24) {
-            for (int k = 0; k < 2; k++) {
-                float v = level(k == 0 ? s.engine.outL : s.engine.outR), y = cy - 3 + k * 6;
-                u.round(ml, y - 1.5f, mr, y + 1.5f, 1.5f, look.highest);
-                u.round(ml, y - 1.5f, ml + (mr - ml) * v, y + 1.5f, 1.5f, v > 0.97f ? look.error : look.primary);
-            }
-        }
-        x = r - 44;
+        float iw = u.width("Ideas", Ui.LABEL) + 50;
+        u.button(S_IDEAS, 0, r - iw, cy - 19, r, cy + 19, "Ideas", "magic", Ui.TONAL, true);
+        x = r - iw - 8;
         u.text("" + project().bpm, x - 10, cy - 7, Ui.HEAD, look.on, Ui.RIGHT);
         u.text("tempo", x - 10, cy + 11, Ui.TINY, look.faint, Ui.RIGHT);
-        u.hit(S_TEMPO, 0, 0, x - 52, t, x - 2, t + 52);
-        u.iconButton(S_CLICK, 0, r - 20, cy, "metronome", s.engine.click, true);
+        u.hit(S_TEMPO, 0, 0, x - 56, t, x + 2, t + 52);
     }
 
     /** Loudness as a bar length: -48 dB to 0 dB. */
@@ -506,6 +588,7 @@ final class StudioView extends View implements Session.Listener {
         if (full == null && sheets.isEmpty()) return; // shown in the top bar, where it covers nothing
         float l = insetL + 16, r = width - insetR - 16, b = height - insetB - (full != null || wide() || !sheets.isEmpty() ? 16 : 124);
         if (r - l > 420) l = r - 420;
+        if (full == null && sheetY > insetT + 58) b = insetT + 52; // above the sheet, where it covers no buttons
         message(l, b - 48, r, b);
     }
 
@@ -529,11 +612,14 @@ final class StudioView extends View implements Session.Listener {
 
         @Override void tap(int id, int a, int b, float x, float y) {
             switch (id) {
-                case S_PLAY: setPlaying(!playing()); if (!playing()) recorder.on = false; break;
+                case S_PLAY: if (!playing() && tab == SONG) ((SongScreen) pages[SONG]).heed(); setPlaying(!playing()); if (!playing()) recorder.on = false; break;
                 case S_RECORD: setRecording(!recorder.on); break;
                 case S_TEMPO: StudioView.this.open(new TempoSheet()); break;
-                case S_CLICK: s.engine.click = !s.engine.click; break;
-                case S_TAB: go(a); break;
+                case S_IDEAS: StudioView.this.open(new IdeasSheet()); break;
+                case S_TRACK: if (a == track) StudioView.this.open(new TrackSheet(a)); else select(a, -1); break;
+                case S_ADD: ((SongScreen) pages[SONG]).addTrack(); break;
+                case S_BACK: go(TRACK); break;
+                case S_TAB: go(TAB_PAGE[a]); break;
                 case S_TITLE: StudioView.this.open(new SongsSheet()); break;
                 case S_UNDO: s.undo(); break;
                 case S_REDO: s.redo(); break;
@@ -550,6 +636,13 @@ final class StudioView extends View implements Session.Listener {
             if (id != S_GRIP) return;
             sheetDrop = Math.max(0, dy);
             if (phase == UP) { if (dy > 90) closeSheet(); sheetDrop = 0; }
+        }
+
+        @Override boolean hold(int id, int a, int b, float x, float y) {
+            if (id != S_TRACK) return false;
+            select(a, -1);
+            StudioView.this.open(new TrackSheet(a));
+            return true;
         }
     };
 

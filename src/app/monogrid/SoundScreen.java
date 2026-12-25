@@ -13,7 +13,7 @@ final class SoundScreen extends Screen {
     private static final int[] SYNTH = {SIMPLE, OSC, FILTER, ENV, LFO, MATRIX, EFFECTS}, DRUM = {PADS, EFFECTS, LFO, MATRIX};
 
     // Touch ids.
-    static final int T_TRACK = 1, T_NAME = 2, T_STEP_SOUND = 3, T_SAVE = 4, T_DICE = 5, T_TAB = 6, T_KEY = 7, T_STEP = 8, T_GO = 9, T_PICK = 10, T_WAVES = 11,
+    static final int T_NAME = 2, T_STEP_SOUND = 3, T_SAVE = 4, T_DICE = 5, T_TAB = 6, T_KEY = 7, T_STEP = 8, T_GO = 9, T_PICK = 10, T_WAVES = 11,
             G_TABLE = 12, G_FILTER = 13, G_ENV = 14, G_LFO = 15, T_SHAPE = 16, T_GRID = 17, T_PRESET = 18, T_DRAW = 19, W_ADD = 20, W_SOURCE = 21, W_TARGET = 22,
             W_AMOUNT = 23, W_REMOVE = 24, X_OPEN = 25, X_GRIP = 26, X_MOVE = 27, P_PAD = 28, P_CHOOSE = 29, P_STEP = 30, W_TRY = 31;
 
@@ -40,6 +40,11 @@ final class SoundScreen extends Screen {
     private int tabSeen = -1;
 
     private int tab() { return k.drums() ? drumTab : tab; }
+
+    private void ready() { u = v.u; t = v.track; k = v.track(); p = k.p; }
+
+    /** The factory sound before or after this one. */
+    void step(int by) { ready(); tap(T_STEP_SOUND, by, 0, 0, 0); }
 
     void show(int which) {
         if (v.track().drums()) drumTab = which; else tab = which;
@@ -90,13 +95,8 @@ final class SoundScreen extends Screen {
 
     private void header(float l, float top, float r) {
         float cy = top + 24;
-        // Track.
-        u.round(l, cy - 20, l + 50, cy + 20, 12, u.hot(T_TRACK, 0, 0) ? Look.mix(u.k.trackBox(t), u.k.on, 0.1f) : u.k.trackBox(t));
-        u.icon(Icons.track(k), l + 19, cy, 21, u.k.onTrackBox(t));
-        u.icon("down", l + 39, cy, 13, u.k.onTrackBox(t));
-        u.hit(T_TRACK, 0, 0, l - 4, top, l + 53, top + 48);
         // Sound, with one step back and on.
-        float x = l + 58, e = r - 76;
+        float x = l, e = r - 76;
         u.round(x, cy - 20, e, cy + 20, 12, u.hot(T_NAME, 0, 0) ? u.k.highest : u.k.high);
         String name = k.patch.isEmpty() ? "Choose a sound" : k.patch;
         int i = factory();
@@ -1242,13 +1242,6 @@ final class SoundScreen extends Screen {
         k = v.track();
         p = k.p;
         switch (id) {
-            case T_TRACK: {
-                Project.Track[] all = v.project().tracks;
-                String[] names = new String[all.length], more = new String[all.length], icons = new String[all.length];
-                for (int i = 0; i < all.length; i++) { names[i] = all[i].name; more[i] = all[i].patch.isEmpty() ? Project.ROLE_NAMES[all[i].role] : all[i].patch; icons[i] = Icons.track(all[i]); }
-                v.choose("Track", names, more, icons, t, new StudioView.Pick() { @Override public void picked(int i) { v.select(i, -1); } });
-                break;
-            }
             case T_NAME: v.open(new SoundSheet()); break;
             case T_STEP_SOUND: {
                 int n = k.drums() ? Drums.KITS.length : Patches.NAMES.length, i = factory();
@@ -1358,8 +1351,9 @@ final class SoundScreen extends Screen {
     }
 
     /** A new sound nobody has heard before, or a kit mixed from all kits. */
-    private void dice() {
+    void dice() {
         if (rolling) return;
+        ready();
         if (k.drums()) {
             v.s.snapshot();
             for (int d = 0; d < Params.PADS; d++) {

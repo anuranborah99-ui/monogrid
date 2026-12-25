@@ -28,7 +28,7 @@ public class PlayTest extends Phone {
   List<double[]> log() throws Exception { java.lang.reflect.Field f = Recorder.class.getDeclaredField("log"); f.setAccessible(true); List<double[]> l = new ArrayList<>();
     for (Object o : (List<?>) f.get(v.recorder)) { double[] r = new double[5]; String[] n = {"down", "key", "track", "up", "at"}; for (int i = 0; i < 5; i++) { java.lang.reflect.Field g = o.getClass().getDeclaredField(n[i]); g.setAccessible(true); r[i] = ((Number) g.get(o)).doubleValue(); } l.add(r); } return l; }
   void forget() throws Exception { java.lang.reflect.Field f = Recorder.class.getDeclaredField("log"); f.setAccessible(true); ((List<?>) f.get(v.recorder)).clear(); }
-  void mode(int m) { tap(P, PlayScreen.MODE, m, 0); assertEquals(m, play.mode); }
+  void mode(int m) { if (find(P, PlayScreen.MODE, m, 0) != null) tap(P, PlayScreen.MODE, m, 0); else { play.setMode(m); draw(); } assertEquals(m, play.mode); }
   void pick(int i) { ((ChoiceSheet) v.topSheet()).tap(1, i, 0, 0, 0); draw(); }
 
   @Test public void keys() throws Exception {
@@ -114,11 +114,11 @@ public class PlayTest extends Phone {
     public int read(float[] b, int n) { if (at >= x.length) { try { Thread.sleep(5); } catch (InterruptedException e) { } Arrays.fill(b, 0, n, 0); return n; } int k = Math.min(n, x.length - at); System.arraycopy(x, at, b, 0, k); at += k; return k; } }
   void until(HumSheet h, int state) throws Exception { for (int i = 0; i < 600 && h.state != state; i++) { Thread.sleep(20); wait(20); draw(); } assertEquals(state, h.state); }
   HumSheet record(float[] x, boolean drums, int bpm) throws Exception {
-    if (!(v.topSheet() instanceof HumSheet)) tap(P, PlayScreen.HUM, 0, 0); HumSheet h = (HumSheet) v.topSheet(); if (h.state != 0) tap(H, HumSheet.AGAIN, 0, 0); h.beat = drums; h.follow = bpm > 0; if (bpm > 0) h.bpm = bpm;
+    if (!(v.topSheet() instanceof HumSheet)) { v.open(new HumSheet()); wait(320); draw(); } HumSheet h = (HumSheet) v.topSheet(); if (h.state != 0) tap(H, HumSheet.AGAIN, 0, 0); h.beat = drums; h.follow = bpm > 0; if (bpm > 0) h.bpm = bpm;
     Fake f = new Fake(x, true); HumSheet.instead = f; tap(H, HumSheet.START, 0, 0); assertEquals(HumSheet.RECORD, h.state); for (int i = 0; i < 400 && f.at < x.length; i++) Thread.sleep(10); assertFalse(v.playing()); wait(50); draw(); if (!drums) shot(v.wide() ? "hum_record_wide" : bpm > 0 ? "hum_record_count" : "hum_record"); tap(H, HumSheet.STOP, 0, 0); return h; }
 
   @Test public void humming() throws Exception {
-    begin(2); shadowOf(); tap(P, PlayScreen.HUM, 0, 0); shot("hum_setup"); tap(H, HumSheet.FOLLOW, 0, 0); shot("hum_setup_tempo"); tap(H, HumSheet.FOLLOW, 0, 0);
+    begin(2); shadowOf(); { v.open(new HumSheet()); wait(320); draw(); } shot("hum_setup"); tap(H, HumSheet.FOLLOW, 0, 0); shot("hum_setup_tempo"); tap(H, HumSheet.FOLLOW, 0, 0);
     int[] tune = {60, 60, 67, 67, 69, 69, 67, 67, 65, 65, 64, 64, 62, 62, 60, 60}; HumSheet h = record(hum(tune, 0.5, 0.2), false, 0); until(h, HumSheet.TUNE); assertTrue("" + h.tune.notes.length, h.tune.notes.length >= 13); assertEquals(0, h.tune.key); shot("hum_tune");
     int bpm = h.tune.bpm; tap(H, HumSheet.HALF, 0, 0); assertEquals(Math.round(bpm / 2f), h.tune.bpm); tap(H, HumSheet.DOUBLE, 0, 0); assertEquals(bpm, h.tune.bpm, 1); tap(H, HumSheet.UP, 1, 0); tap(H, HumSheet.UP, -1, 0);
     tap(H, HumSheet.HEAR, 0, 0); live(600); assertTrue(s.engine.outL > 0.01f); shot("hum_hear"); tap(H, HumSheet.HEAR, 0, 0); tap(H, HumSheet.KEY, 0, 0); shot("hum_keys"); pick(1); assertSame(h, v.topSheet());
@@ -135,7 +135,7 @@ public class PlayTest extends Phone {
   }
 
   @Test public void humFails() throws Exception {
-    begin(2); tap(P, PlayScreen.HUM, 0, 0); HumSheet h = (HumSheet) v.topSheet(); HumSheet.instead = new Fake(new float[0], false); tap(H, HumSheet.START, 0, 0); assertEquals("waits for permission", HumSheet.SETUP, h.state);
+    begin(2); { v.open(new HumSheet()); wait(320); draw(); } HumSheet h = (HumSheet) v.topSheet(); HumSheet.instead = new Fake(new float[0], false); tap(H, HumSheet.START, 0, 0); assertEquals("waits for permission", HumSheet.SETUP, h.state);
     ctl.get().onRequestPermissionsResult(1, new String[]{"x"}, new int[]{-1}); shot("hum_refused"); shadowOf(); tap(H, HumSheet.START, 0, 0); until(h, HumSheet.SORRY); shot("hum_busy");
     float[] hiss = new float[48000 * 3]; Random r = new Random(1); for (int i = 0; i < hiss.length; i++) hiss[i] = (float) r.nextGaussian() * 0.001f; h = record(hiss, false, 0); until(h, HumSheet.SORRY); shot("hum_nothing");
     // Closing while recording ends it.
@@ -144,11 +144,11 @@ public class PlayTest extends Phone {
 
   void all(String n) throws Exception { play.hands.arp = 1; for (int m = 0; m < 5; m++) { mode(m); shot("play_" + m + "_" + n); } }
   @Test public void look() throws Exception { begin(2); all("dark"); theme(1); all("light"); v.setPlaying(true); live(900); mode(3); shot("play_pads_playing"); }
-  @Test @Config(qualifiers = "w780dp-h360dp-land-xxhdpi") public void wide() throws Exception { begin(2); all("wide"); mode(0); play.layout = 3; shot("play_piano_wide"); shadowOf(); tap(P, PlayScreen.HUM, 0, 0); shot("hum_wide"); HumSheet h = record(hum(new int[]{60, 62, 64, 65, 67, 65, 64, 62}, 0.5, 0.2), false, 0); shot("hum_work_wide"); until(h, HumSheet.TUNE); shot("hum_tune_wide"); tap(H, HumSheet.STYLE, 0, 0); pick(3); need(H, HumSheet.BUILD, 0, 0); h = record(beatbox(0.125, 2), true, 0); until(h, HumSheet.BEAT); shot("hum_beat_wide"); }
+  @Test @Config(qualifiers = "w780dp-h360dp-land-xxhdpi") public void wide() throws Exception { begin(2); all("wide"); mode(0); play.layout = 3; shot("play_piano_wide"); shadowOf(); { v.open(new HumSheet()); wait(320); draw(); } shot("hum_wide"); HumSheet h = record(hum(new int[]{60, 62, 64, 65, 67, 65, 64, 62}, 0.5, 0.2), false, 0); shot("hum_work_wide"); until(h, HumSheet.TUNE); shot("hum_tune_wide"); tap(H, HumSheet.STYLE, 0, 0); pick(3); need(H, HumSheet.BUILD, 0, 0); h = record(beatbox(0.125, 2), true, 0); until(h, HumSheet.BEAT); shot("hum_beat_wide"); }
   @Test @Config(qualifiers = "w320dp-h568dp-port-xhdpi") public void small() throws Exception { begin(1); all("small"); shadowOf(); HumSheet h = record(hum(new int[]{60, 62, 64, 65, 67, 65, 64, 62}, 0.5, 0.2), false, 0); until(h, HumSheet.TUNE); shot("hum_tune_small"); }
   @Test @Config(qualifiers = "w900dp-h1200dp-port-xhdpi") public void tablet() throws Exception { begin(1); all("tablet"); }
 
-  void visuals(String n) throws Exception { tap(P, PlayScreen.VISUALS, 0, 0); Stage g = (Stage) v.full; v.setPlaying(true); live(3300); for (int i = 0; i < 5; i++) { g.pick(i); live(350); shot("stage_" + i + "_" + n); } }
+  void visuals(String n) throws Exception { v.fill(new Stage()); draw(); Stage g = (Stage) v.full; v.setPlaying(true); live(3300); for (int i = 0; i < 5; i++) { g.pick(i); live(350); shot("stage_" + i + "_" + n); } }
   @Test public void stage() throws Exception {
     begin(2); visuals("dark"); Stage g = (Stage) v.full; live(5500); assertNull("controls hide", find(Stage.class, Stage.CLOSE, 0, 0)); g.pick(0); shot("stage_quiet"); tapAt(180, 60); need(Stage.class, Stage.CLOSE, 0, 0); drag(300, 200, -150, 0); assertEquals(1, g.style); drag(100, 200, 150, 0); assertEquals(0, g.style); tap(Stage.class, Stage.ROW, 0, 0); shot("stage_focus"); tap(Stage.class, Stage.PLAY, 0, 0); assertFalse(v.playing()); shot("stage_stopped"); tap(Stage.class, Stage.CLOSE, 0, 0); assertNull(v.full);
   }

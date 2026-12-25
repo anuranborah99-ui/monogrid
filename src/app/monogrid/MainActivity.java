@@ -159,7 +159,7 @@ public final class MainActivity extends Activity implements StudioView.Host {
         if (Build.VERSION.SDK_INT < 33) return;
         OnBackInvokedDispatcher d = getOnBackInvokedDispatcher();
         if (open && backCallback == null) {
-            OnBackInvokedCallback c = new OnBackInvokedCallback() { @Override public void onBackInvoked() { view.closeSheet(); } };
+            OnBackInvokedCallback c = new OnBackInvokedCallback() { @Override public void onBackInvoked() { view.back(); } };
             d.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, c);
             backCallback = c;
         } else if (!open && backCallback != null) {
@@ -169,5 +169,5 @@ public final class MainActivity extends Activity implements StudioView.Host {
     }
 
     @SuppressWarnings("deprecation")
-    @Override public void onBackPressed() { if (!view.closeSheet()) super.onBackPressed(); }
+    @Override public void onBackPressed() { if (!view.back()) super.onBackPressed(); }
 }

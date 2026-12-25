@@ -166,3 +166,6 @@ Styles, in this order: Techno, Dubstep, Industrial, Synthwave, Trap, Acid, House
 - Works in dark and light. No emoji, mascots, faces, gradients for show, or exclamation marks.
 - Every icon-only control must be obvious or have a label. Sentence case.
 - A person without music knowledge must understand the first level; depth sits one tap below (sheets, expanders), nothing is hidden behind unexplained gestures. Say gestures in small faint hint text where they matter.
+
+## 3.1: one flow
+Three places: Song, Track, Mix. `TrackScreen` joins small versions of NotesScreen, SoundScreen's macros and PlayScreen (`little` = draw only the core). Notes, Sound and Play remain pages (`StudioView.part`) that grow out of the Track page; `StudioView.back()` steps out again. The shell draws the track row for all of them. `IdeasSheet` holds everything generative; `IdeasSheet.next` picks the suggested step. Choosing a scene also launches it, and Play on the Song page starts whichever view is open.

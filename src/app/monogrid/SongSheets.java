@@ -338,7 +338,7 @@ final class TrackSheet extends Screen {
     @Override void draw(Ui u, float l, float t, float r, float b) {
         Project.Track k = k();
         t = u.row(1, 0, l, t, r, Icons.track(k), "Plays the " + Project.ROLE_NAMES[k.role].toLowerCase(java.util.Locale.US), "Steers new ideas for this track", "Change", false);
-        t = u.row(2, 0, l, t, r, "wave", "New sound", k.patch.isEmpty() ? "Opens the Sound page" : "Now: " + k.patch, null, false);
+        t = u.row(2, 0, l, t, r, "wave", "Sound", k.patch.isEmpty() ? "Choose or build one" : "Now: " + k.patch, null, false);
         t = u.row(3, 0, l, t, r, "copy", "Duplicate", "The same sound, clips and song blocks", null, false);
         u.row(4, 0, l, t, r, "mute", "Mute", null, null, false);
         u.toggle(4, 0, r - 20, t + 24, k.mute);
@@ -519,7 +519,7 @@ final class ClipSheet extends Screen {
             @Override public void picked(int i) { v.s.snapshot(); c().speed = i; v.s.touched(); }
         });
         else if (id == 3) { v.s.snapshot(); c.follow = !c.follow; v.s.touched(); }
-        else if (id == 4) { v.closeSheet(); v.select(t, s); v.go(StudioView.NOTES); }
+        else if (id == 4) { v.closeSheet(); v.select(t, s); v.go(StudioView.TRACK); }
         else if (id == 5) { v.closeSheet(); v.select(t, s); page.copyTo(); }
         else if (id == 6) {
             Project.Track k = v.project().tracks[t];

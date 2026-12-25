@@ -585,7 +585,7 @@ final class Hands {
 final class PlayScreen extends Screen {
     static final int KEYS = 0, CHORDS = 1, FLOW = 2, PADS = 3, EFFECTS = 4;
     static final String[] MODES = {"Keys", "Chords", "Flow", "Pads", "Effects"};
-    static final int TRACK = 1, MODE = 2, HUM = 3, VISUALS = 4, KEEP = 5, KEY = 10, LAYOUT = 11, OCTAVE = 12, EVEN = 13, ARP = 14, RATE = 15, SPAN = 16,
+    static final int MODE = 2, KEEP = 5, KEY = 10, LAYOUT = 11, OCTAVE = 12, EVEN = 13, ARP = 14, RATE = 15, SPAN = 16,
             HOLD = 17, CHORD = 20, RICH = 21, STRUM = 22, BASS = 23, VOICING = 24, STRIP = 25, WRITE = 26, USE = 27, CANCEL = 28, PHRASE = 30, RHYTHM = 31,
             RANGE = 32, PAD = 40, REPEAT = 41, LATCH = 42, FX = 50, XY = 51, FX_LATCH = 52, FX_OFF = 53;
 
@@ -606,6 +606,10 @@ final class PlayScreen extends Screen {
         {"Repeats", "Brightness"}, {"Amount", "Size"}, {"Speed", "Length"}, {"Speed", "Resonance"}, {"Grain", "Roughness"}, {"Speed", "Pitch"}};
 
     Hands hands;
+    /** Drawn as a part of the track page: only the kinds of playing and the keys. */
+    boolean little;
+    private int seenTrack = -1;
+    private Project seenSong;
     int mode = -1, layout, voicing, rich = 2, lastFx = Punch.DOWN;
     boolean even, bass, latchPads, latchFx;
     int latched;
@@ -673,8 +677,14 @@ final class PlayScreen extends Screen {
     /** The page follows the chosen track: pads for drums, keys for the rest. */
     private void match() {
         boolean drums = v.track().drums();
+        if (seenTrack != v.track || seenSong != v.project()) { // every kind of track remembers how it was played
+            seenTrack = v.track;
+            seenSong = v.project();
+            int role = v.track().role;
+            if (mode != EFFECTS && !drums) change(pref("mode" + role, role == Project.CHORDS || role == Project.TEXTURE ? CHORDS : KEYS, 2));
+        }
         if (drums && mode < PADS) change(PADS);
-        else if (!drums && mode == PADS) change(KEYS);
+        else if (!drums && mode == PADS) change(pref("mode" + v.track().role, KEYS, 2));
     }
 
     private void change(int m) {
@@ -690,12 +700,13 @@ final class PlayScreen extends Screen {
         if (m == mode) return;
         change(m);
         int had = v.track().role;
+        if (m < PADS && had != Project.DRUMS) keep("mode" + had, m);
         if (m == EFFECTS || m == PADS && had == Project.DRUMS || (m == KEYS || m == FLOW) && had != Project.DRUMS) return;
         if (m == CHORDS && (had == Project.CHORDS || had == Project.ARP || had == Project.TEXTURE)) return; // leads and basses often play one note at a time
         int[] order = m == PADS ? new int[]{Project.DRUMS} : m == CHORDS ? new int[]{Project.CHORDS, Project.TEXTURE, Project.ARP, Project.MELODY, Project.BASS}
                 : new int[]{Project.MELODY, Project.ARP, Project.CHORDS, Project.TEXTURE, Project.BASS};
         Project p = v.project();
-        for (int role : order) for (int t = 0; t < p.tracks.length; t++) if (p.tracks[t].role == role) { v.select(t, -1); hands.check(); return; }
+        for (int role : order) for (int t = 0; t < p.tracks.length; t++) if (p.tracks[t].role == role) { if (m < PADS) keep("mode" + role, m); v.select(t, -1); hands.check(); return; }
         if (p.tracks.length >= Project.MAX_TRACKS) { change(m == PADS ? KEYS : PADS); v.say("This song has no track for that"); return; }
         v.s.snapshot();
         Project.Track t = p.addTrack(order[0]);
@@ -715,21 +726,23 @@ final class PlayScreen extends Screen {
         boolean wide = r - l > (b - t) * 1.25f && r - l > 560;
         l += m;
         r -= m;
-        float x = r - u.chipWidth("Visuals", "image");
-        u.chip(VISUALS, 0, x, t + 4, "Visuals", "image", false);
-        x -= 8 + u.chipWidth("Hum", "mic");
-        u.chip(HUM, 0, x, t + 4, "Hum", "mic", false);
+        if (little) {
+            l -= 4;
+            r += 4;
+            modes(u, l, t + 4, r - 14);
+            r += 34;
+            b -= 8;
+            surface(u, l, t + 40, r, b, r, wide);
+            return;
+        }
         boolean kept = !v.recorder.on && mode != EFFECTS && v.recorder.hasLast(v.track);
         if (wide) {
-            float w = Math.min(170, (x - l) * 0.27f);
-            trackChip(u, l, t + 4, w);
-            u.segments(MODE, l + w + 12, t + 2, x - 12, MODES, mode);
+            modes(u, l, t + 4, Math.min(r, l + 460));
             t += 46;
             b -= 8;
         } else {
-            trackChip(u, l, t + 4, x - 8 - l);
-            u.segments(MODE, l, t + 44, r, MODES, mode);
-            t += 88;
+            modes(u, l, t + 4, r);
+            t += 44;
             b -= 38;
             float end = r;
             if (kept) { end -= u.chipWidth("Keep that", "loop"); u.chip(KEEP, 0, end, b + 3, "Keep that", "loop", true); end -= 10; }
@@ -738,6 +751,23 @@ final class PlayScreen extends Screen {
         }
         float end = r;
         if (wide && kept) { end -= u.chipWidth("Keep that", "loop"); u.chip(KEEP, 0, end, t + 4, "Keep that", "loop", true); end -= 10; }
+        surface(u, l, t, r, b, end, wide);
+    }
+
+    /** The ways to play that suit this track. */
+    private void modes(Ui u, float l, float t, float r) {
+        int[] all = v.track().drums() ? new int[]{PADS, EFFECTS} : new int[]{KEYS, CHORDS, FLOW, EFFECTS};
+        float w = (r - l + 2) / all.length;
+        for (int i = 0; i < all.length; i++) {
+            float x = l + i * w, z = x + w - 2;
+            boolean on = all[i] == mode;
+            u.piece(x, t, z, t + 34, i == 0 || on ? 17 : 6, i == all.length - 1 || on ? 17 : 6, on ? u.k.second : u.hot(MODE, all[i], 0) ? u.k.highest : u.k.container);
+            u.text(MODES[all[i]], (x + z) / 2, t + 17, Ui.SMALL, on ? u.k.onSecond : u.k.soft, Ui.CENTRE, w - 6);
+            u.hit(MODE, all[i], 0, x, t - 4, z + 2, t + 38);
+        }
+    }
+
+    private void surface(Ui u, float l, float t, float r, float b, float end, boolean wide) {
         switch (mode) {
             case KEYS: drawKeys(u, l, t, r, b, end, wide); break;
             case CHORDS: drawChords(u, l, t, r, b, end, wide); break;
@@ -756,18 +786,6 @@ final class PlayScreen extends Screen {
             case PADS: return brief ? "Lower is louder" : "Lower on a pad is louder. Hold a speed to repeat";
             default: return latchFx ? "Tap an effect on or off" : "Hold an effect, slide to steer it";
         }
-    }
-
-    private void trackChip(Ui u, float l, float t, float w) {
-        Project.Track k = v.track();
-        String name = k.name.isEmpty() ? Project.ROLE_NAMES[k.role] : k.name;
-        w = Math.min(w, u.width(name, Ui.SMALL) + 60);
-        u.round(l, t, l + w, t + 32, 8, u.hot(TRACK, 0, 0) ? Look.mix(u.k.trackBox(v.track), u.k.on, 0.1f) : u.k.trackBox(v.track));
-        int ink = u.k.onTrackBox(v.track);
-        u.icon(Icons.track(k), l + 18, t + 16, 18, ink);
-        u.text(name, l + 33, t + 16, Ui.SMALL, ink, Ui.LEFT, w - 56);
-        u.icon("down", l + w - 14, t + 16, 14, ink);
-        u.hit(TRACK, 0, 0, l, t - 4, l + w, t + 38);
     }
 
     /** A row of chips that scrolls sideways when it does not fit. */
@@ -895,25 +913,27 @@ final class PlayScreen extends Screen {
 
     private void drawKeys(Ui u, float l, float t, float r, float b, float end, boolean wide) {
         Look k = u.k;
-        float x = beginRow(u, 0, l, t + 4, end);
-        float x0 = x;
-        x = drop(u, LAYOUT, x, t + 4, LAYOUTS[shape()], false);
-        x = stepper(u, OCTAVE, x, t + 4, "Octave " + bottom);
-        x = drop(u, EVEN, x, t + 4, even ? "Even loudness" : "Loud by touch", false);
-        if (!wide) {
-            endRow(u, 0, x0, x);
-            rowWidth[0] = x - 8 - x0;
-            t += 40;
-            x = x0 = beginRow(u, 1, l, t + 4, r);
-            x = arpChips(u, x, t + 4);
-            endRow(u, 1, x0, x);
-            rowWidth[1] = x - 8 - x0;
-        } else {
-            x = arpChips(u, x, t + 4);
-            endRow(u, 0, x0, x);
-            rowWidth[0] = x - 8 - x0;
+        if (!little) {
+            float x = beginRow(u, 0, l, t + 4, end);
+            float x0 = x;
+            x = drop(u, LAYOUT, x, t + 4, LAYOUTS[shape()], false);
+            x = stepper(u, OCTAVE, x, t + 4, "Octave " + bottom);
+            x = drop(u, EVEN, x, t + 4, even ? "Even loudness" : "Loud by touch", false);
+            if (!wide) {
+                endRow(u, 0, x0, x);
+                rowWidth[0] = x - 8 - x0;
+                t += 40;
+                x = x0 = beginRow(u, 1, l, t + 4, r);
+                x = arpChips(u, x, t + 4);
+                endRow(u, 1, x0, x);
+                rowWidth[1] = x - 8 - x0;
+            } else {
+                x = arpChips(u, x, t + 4);
+                endRow(u, 0, x0, x);
+                rowWidth[0] = x - 8 - x0;
+            }
+            t += 46;
         }
-        t += 46;
         layKeys(l, t, r, b);
         Project p = v.project();
         Project.Chord c = hands.chord();
@@ -1060,43 +1080,45 @@ final class PlayScreen extends Screen {
     private void drawChords(Ui u, float l, float t, float r, float b, float end, boolean wide) {
         suit();
         Look k = u.k;
-        float x, x0, sr = wide ? l + (end - l) * 0.46f : r;
-        // The scene's chords in order, playable, and the way to write new ones.
         Project.Chord[] list = v.project().scenes[hands.scene()].chords;
-        int step = Theory.total(list) == 0 ? 0 : Theory.mod(hands.chordStep(hands.place()), Theory.total(list));
-        if (writing == null) {
-            float w = u.chipWidth("Write", "edit");
-            u.chip(WRITE, 0, sr - w, t + 4, "Write", "edit", false);
-            if (list.length == 0) u.text("No chords in this scene yet", l, t + 20, Ui.NOTE, k.faint, Ui.LEFT, sr - w - 8 - l);
-            x = x0 = beginRow(u, 2, l, t + 4, sr - w - 8);
-            for (int i = 0; i < list.length; i++) {
-                boolean now = v.playing() && step >= 0 && step < list[i].steps;
-                step -= list[i].steps;
-                x = scenes(u, i, x, t + 4, Theory.name(list[i]), now, true);
+        if (!little) {
+            float x, x0, sr = wide ? l + (end - l) * 0.46f : r;
+            // The scene's chords in order, playable, and the way to write new ones.
+            int step = Theory.total(list) == 0 ? 0 : Theory.mod(hands.chordStep(hands.place()), Theory.total(list));
+            if (writing == null) {
+                float w = u.chipWidth("Write", "edit");
+                u.chip(WRITE, 0, sr - w, t + 4, "Write", "edit", false);
+                if (list.length == 0) u.text("No chords in this scene yet", l, t + 20, Ui.NOTE, k.faint, Ui.LEFT, sr - w - 8 - l);
+                x = x0 = beginRow(u, 2, l, t + 4, sr - w - 8);
+                for (int i = 0; i < list.length; i++) {
+                    boolean now = v.playing() && step >= 0 && step < list[i].steps;
+                    step -= list[i].steps;
+                    x = scenes(u, i, x, t + 4, Theory.name(list[i]), now, true);
+                }
+            } else {
+                float w = u.width("Use", Ui.SMALL) + 38;
+                u.button(USE, 0, sr - w, t + 4, sr, t + 36, "Use", null, Ui.TONAL, writing.size() > 1);
+                u.iconButton(CANCEL, 0, l + 12, t + 20, "close", false, true);
+                x = x0 = beginRow(u, 2, l + 34, t + 4, sr - w - 8);
+                for (int i = 0; i < writing.size(); i++) x = scenes(u, i, x, t + 4, Theory.name(writing.get(i)), false, false);
+                if (writing.size() < 8) { u.outline(x, t + 4, x + 38, t + 36, 8, k.line, 1); u.text("" + (writing.size() + 1), x + 19, t + 20, Ui.SMALL, k.faint, Ui.CENTRE); x += 46; }
             }
-        } else {
-            float w = u.width("Use", Ui.SMALL) + 38;
-            u.button(USE, 0, sr - w, t + 4, sr, t + 36, "Use", null, Ui.TONAL, writing.size() > 1);
-            u.iconButton(CANCEL, 0, l + 12, t + 20, "close", false, true);
-            x = x0 = beginRow(u, 2, l + 34, t + 4, sr - w - 8);
-            for (int i = 0; i < writing.size(); i++) x = scenes(u, i, x, t + 4, Theory.name(writing.get(i)), false, false);
-            if (writing.size() < 8) { u.outline(x, t + 4, x + 38, t + 36, 8, k.line, 1); u.text("" + (writing.size() + 1), x + 19, t + 20, Ui.SMALL, k.faint, Ui.CENTRE); x += 46; }
+            endRow(u, 2, x0, x);
+            rowWidth[2] = x - 8 - x0;
+            if (!wide) t += 40;
+            x = x0 = beginRow(u, 3, wide ? sr + 12 : l, t + 4, wide ? end : r);
+            x = drop(u, STRUM, x, t + 4, hands.strum == 0 ? "Strum off" : "Strum " + STRUMS[hands.strum].toLowerCase(java.util.Locale.US), hands.strum > 0);
+            x = u.chip(BASS, 0, x, t + 4, "Bass", null, bass);
+            x = arpChips(u, x, t + 4);
+            x = drop(u, VOICING, x, t + 4, VOICINGS[voicing], voicing > 0);
+            x = stepper(u, OCTAVE, x, t + 4, "Octave " + (4 + hands.octave));
+            endRow(u, 3, x0, x);
+            rowWidth[3] = x - 8 - x0;
+            t += 46;
+            choices(u, RICH, l, b - 34, r, RICHES, rich);
+            b -= 44;
         }
-        endRow(u, 2, x0, x);
-        rowWidth[2] = x - 8 - x0;
-        if (!wide) t += 40;
-        x = x0 = beginRow(u, 3, wide ? sr + 12 : l, t + 4, wide ? end : r);
-        x = drop(u, STRUM, x, t + 4, hands.strum == 0 ? "Strum off" : "Strum " + STRUMS[hands.strum].toLowerCase(java.util.Locale.US), hands.strum > 0);
-        x = u.chip(BASS, 0, x, t + 4, "Bass", null, bass);
-        x = arpChips(u, x, t + 4);
-        x = drop(u, VOICING, x, t + 4, VOICINGS[voicing], voicing > 0);
-        x = stepper(u, OCTAVE, x, t + 4, "Octave " + (4 + hands.octave));
-        endRow(u, 3, x0, x);
-        rowWidth[3] = x - 8 - x0;
-        t += 46;
-        choices(u, RICH, l, b - 34, r, RICHES, rich);
-        b -= 44;
-        int cols = (b - t) / 4 >= 50 && !wide ? 2 : (b - t) >= 100 || !wide ? 4 : 8, rows = 8 / cols;
+        int cols = !little && (b - t) / 4 >= 50 && !wide ? 2 : (b - t) >= 100 || !wide ? 4 : 8, rows = 8 / cols;
         float g = 6, w = (r - l + g) / cols, h = (b - t + g) / rows;
         Project.Chord heard = v.playing() && list.length > 0 ? Theory.at(list, hands.chordStep(hands.place())) : null;
         for (int i = 0; i < 8; i++) {
@@ -1195,15 +1217,17 @@ final class PlayScreen extends Screen {
 
     private void drawFlow(Ui u, float l, float t, float r, float b, float end, boolean wide) {
         Look k = u.k;
-        choices(u, RHYTHM, l, t + 4, wide ? l + (end - l) * 0.5f : r, Hands.RHYTHMS, hands.rhythm);
-        if (!wide) t += 40;
-        float x0 = beginRow(u, 0, wide ? l + (end - l) * 0.5f + 12 : l, t + 4, wide ? end : r), x = x0;
-        x = drop(u, RANGE, x, t + 4, "Range " + hands.range + (hands.range == 1 ? " octave" : " octaves"), false);
-        x = stepper(u, OCTAVE, x, t + 4, "Octave " + (hands.low() / 12 - 1));
-        x = u.chip(HOLD, 0, x, t + 4, "Hold", null, hands.hold);
-        endRow(u, 0, x0, x);
-        rowWidth[0] = x - 8 - x0;
-        t += 46;
+        if (!little) {
+            choices(u, RHYTHM, l, t + 4, wide ? l + (end - l) * 0.5f : r, Hands.RHYTHMS, hands.rhythm);
+            if (!wide) t += 40;
+            float x0 = beginRow(u, 0, wide ? l + (end - l) * 0.5f + 12 : l, t + 4, wide ? end : r), x = x0;
+            x = drop(u, RANGE, x, t + 4, "Range " + hands.range + (hands.range == 1 ? " octave" : " octaves"), false);
+            x = stepper(u, OCTAVE, x, t + 4, "Octave " + (hands.low() / 12 - 1));
+            x = u.chip(HOLD, 0, x, t + 4, "Hold", null, hands.hold);
+            endRow(u, 0, x0, x);
+            rowWidth[0] = x - 8 - x0;
+            t += 46;
+        }
         fl = l; ft = t; fr = r; fb = b;
         int ink = k.track(v.track);
         u.round(l, t, r, b, 16, k.container);
@@ -1261,12 +1285,14 @@ final class PlayScreen extends Screen {
 
     private void drawPads(Ui u, float l, float t, float r, float b, float end) {
         Look k = u.k;
-        float lw = u.chipWidth("Latch", null);
-        u.chip(LATCH, 0, end - lw, t + 4, "Latch", null, latchPads);
-        int on = -1;
-        for (int i = 0; i < REPEATS.length; i++) if (hands.repeat == REPEATS[i]) on = i;
-        choices(u, REPEAT, l, t + 4, end - lw - 8, REPEAT_NAMES, on);
-        t += 46;
+        if (!little) {
+            float lw = u.chipWidth("Latch", null);
+            u.chip(LATCH, 0, end - lw, t + 4, "Latch", null, latchPads);
+            int on = -1;
+            for (int i = 0; i < REPEATS.length; i++) if (hands.repeat == REPEATS[i]) on = i;
+            choices(u, REPEAT, l, t + 4, end - lw - 8, REPEAT_NAMES, on);
+            t += 46;
+        }
         int cols = r - l > (b - t) * 1.15f ? 4 : 2, rows = 8 / cols;
         float g = 6, w = (r - l + g) / cols, h = (b - t + g) / rows;
         Project.Track track = v.track();
@@ -1291,6 +1317,7 @@ final class PlayScreen extends Screen {
                 u.text(two ? name.substring(0, cut) : name, cx, cy + (two ? 9 : 17), Ui.SMALL, text, Ui.CENTRE, z - a - 8);
                 if (two) u.text(name.substring(cut + 1), cx, cy + 24, Ui.SMALL, text, Ui.CENTRE, z - a - 8);
             }
+            else if (u.width(name, Ui.SMALL) > z - a - 42) u.icon(Drums.PICTURES[sound], cx, cy, 22, soft);
             else { u.icon(Drums.PICTURES[sound], a + 20, cy, 20, soft); u.text(name, a + 36, cy, Ui.SMALL, text, Ui.LEFT, z - a - 42); }
             u.dragArea(PAD, i, 0, a, q, z, y);
         }
@@ -1311,6 +1338,7 @@ final class PlayScreen extends Screen {
             t.pad = pad;
             t.vel = 0.4f + 0.6f * Math.max(0, Math.min(1, (y - pads[pad][1]) / Math.max(1, pads[pad][3] - pads[pad][1])));
             hands.play(t, new int[]{pad}, -1, -1);
+            ((NotesScreen) v.pages[StudioView.NOTES]).row = pad; // the knobs and the grid follow
         } else {
             Hands.Touch t = hands.by(finger);
             if (t != null) t.vel = 0.4f + 0.6f * Math.max(0, Math.min(1, (y - pads[pad][1]) / Math.max(1, pads[pad][3] - pads[pad][1])));
@@ -1337,14 +1365,17 @@ final class PlayScreen extends Screen {
     private void drawEffects(Ui u, float l, float t, float r, float b, boolean wide) {
         Look k = u.k;
         Punch punch = v.s.engine.punch;
-        float x = u.chip(FX_LATCH, 0, l, t + 4, "Latch", null, latchFx);
-        if (latched != 0) x = u.chip(FX_OFF, 0, x, t + 4, "All off", "close", false);
         String[] axes = FX_AXES[lastFx];
-        String read = axes == null ? Punch.NAMES[lastFx] : axes[0] + " " + Math.round(punch.x * 100) + "%, " + axes[1].toLowerCase(java.util.Locale.US) + " " + Math.round(punch.y * 100) + "%";
-        u.text(read, r, t + 20, Ui.SMALL, k.soft, Ui.RIGHT, r - x);
-        t += 46;
+        if (!little) {
+            float x = u.chip(FX_LATCH, 0, l, t + 4, "Latch", null, latchFx);
+            if (latched != 0) x = u.chip(FX_OFF, 0, x, t + 4, "All off", "close", false);
+            String read = axes == null ? Punch.NAMES[lastFx] : axes[0] + " " + Math.round(punch.x * 100) + "%, " + axes[1].toLowerCase(java.util.Locale.US) + " " + Math.round(punch.y * 100) + "%";
+            u.text(read, r, t + 20, Ui.SMALL, k.soft, Ui.RIGHT, r - x);
+            t += 46;
+        }
         float g = 6;
-        if (wide) { xl = l + (r - l) * 0.62f + g; xt = t; xr = r; xb = b; }
+        if (little) xt = b + 12; // no room for the pad: the effects themselves can be steered
+        else if (wide) { xl = l + (r - l) * 0.62f + g; xt = t; xr = r; xb = b; }
         else { xl = l; xr = r; xb = b; xt = t + (b - t) * 0.56f + g; }
         float gr = wide ? xl - 12 : r, gb = wide ? b : xt - 12, w = (gr - l + g) / 4, h = (gb - t + g) / 4;
         int live = punch.live;
@@ -1362,6 +1393,7 @@ final class PlayScreen extends Screen {
             } else u.text(name, cx, cy, wide ? Ui.SMALL : Ui.TINY, ink, Ui.CENTRE, z - a - 1);
             u.dragArea(FX, i, 0, a, q, z, y);
         }
+        if (little) return;
         u.round(xl, xt, xr, xb, 16, k.container);
         for (int i = 1; i < 8; i++) for (int n = 1; n < 4; n++) u.dot(xl + (xr - xl) * i / 8, xt + (xb - xt) * n / 4, 1.2f, k.line);
         boolean on = (live >> lastFx & 1) != 0;
@@ -1430,10 +1462,7 @@ final class PlayScreen extends Screen {
 
     @Override void tap(int id, int a, int b, float x, float y) {
         switch (id) {
-            case TRACK: pickTrack(); break;
             case MODE: setMode(a); break;
-            case HUM: letGo(); v.open(new HumSheet()); break;
-            case VISUALS: v.fill(new Stage()); break;
             case KEEP: keepThat(); break;
             case LAYOUT: v.choose("Keyboard", LAYOUTS, LAYOUT_ABOUT, null, layout, new StudioView.Pick() {
                 @Override public void picked(int i) { letGo(); layout = i; keep("layout", i); if (i < ALL && v.project().scale == 0) v.say("This song uses all notes, so every key is shown"); }
@@ -1490,17 +1519,8 @@ final class PlayScreen extends Screen {
         v.s.main.postDelayed(new Runnable() { @Override public void run() { if (hands.by(STRIP_FINGER) == t) hands.up(STRIP_FINGER, false); } }, 500);
     }
 
-    private void pickTrack() {
-        final Project.Track[] ts = v.project().tracks;
-        String[] names = new String[ts.length], more = new String[ts.length], icons = new String[ts.length];
-        for (int i = 0; i < ts.length; i++) { names[i] = ts[i].name; more[i] = ts[i].patch; icons[i] = Icons.track(ts[i]); }
-        v.choose("Play on", names, more, icons, v.track, new StudioView.Pick() {
-            @Override public void picked(int i) { v.select(i, -1); hands.check(); match(); }
-        });
-    }
-
     /** Makes a clip from what was just played, in this scene or the next one with room. */
-    private void keepThat() {
+    void keepThat() {
         Project p = v.project();
         Project.Track t = v.track();
         int sc = v.scene;

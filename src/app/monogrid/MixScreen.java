@@ -336,7 +336,8 @@ final class MixScreen extends Screen {
         switch (id) {
             case H_MODE: mode = a; break;
             case H_PAIR: pair = a; break;
-            case H_NAME: case H_DOT: v.select(a, -1); break;
+            case H_NAME: if (a == v.track) v.go(StudioView.TRACK); else v.select(a, -1); break; // again: open it
+            case H_DOT: v.select(a, -1); break;
             case H_MUTE: v.s.snapshot(); ts[a].mute = !ts[a].mute; v.s.touched(); break;
             case H_SOLO: v.s.snapshot(); ts[a].solo = !ts[a].solo; v.s.touched(); break;
             case H_EVEN: even(); break;

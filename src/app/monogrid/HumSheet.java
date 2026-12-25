@@ -54,7 +54,11 @@ final class HumSheet extends Screen {
     /** Low, wide screens: controls on the left, the main button on the right, so nothing has to be scrolled for. */
     private boolean side(float w) { return v.wide() && w >= 440; }
 
-    @Override void shown() { bpm = v.project().bpm; }
+    @Override void shown() {
+        bpm = v.project().bpm;
+        Hands h = ((PlayScreen) v.pages[StudioView.PLAY]).hands;
+        if (h != null) h.release(); // held notes would sing into the microphone
+    }
 
     @Override void hidden() {
         endTake();

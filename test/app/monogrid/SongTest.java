@@ -24,10 +24,10 @@ public class SongTest extends Phone {
     open(2); assertEquals("Groove", p().scenes[1].name); shot("song_scenes");
     tap(S, CELL, 1, 1); assertTrue(v.playing()); assertEquals(1, v.track); assertEquals(1, v.scene); assertEquals(1, s.engine.sceneOf(1));
     run(1); tap(S, SCENE, 3, 0); assertEquals(3, s.engine.queuedOf(1)); shot("song_queued"); run(2.5); assertEquals(3, s.engine.sceneOf(1)); shot("song_play");
-    tap(S, CELL, 1, 3); assertEquals(3, s.engine.sceneOf(1)); // already the selected scene: this stops it
-    assertEquals(-1, s.engine.queuedOf(1)); run(2.2); assertEquals(-1, s.engine.sceneOf(1)); tap(S, CELL, 1, 3); run(2.2); assertEquals(3, s.engine.sceneOf(1));
-    for (int a : new int[]{1, 2, 3, 4, 5, 6}) { String was = notes(1, 3); act(a); assertNotEquals("chip " + a, was, notes(1, 3)); s.undo(); assertEquals(was, notes(1, 3)); }
-    act(8); assertNull(p().tracks[1].clips[3]); shot("song_empty_cell"); wait(5000); act(20); assertNotNull(p().tracks[1].clips[3]); s.undo(); s.undo(); assertNotNull(p().tracks[1].clips[3]);
+    tap(S, CELL, 1, 3); assertEquals(StudioView.TRACK, v.tab); assertTrue(v.back()); draw(); act(9);
+    assertEquals(-1, s.engine.queuedOf(1)); run(2.2); assertEquals(-1, s.engine.sceneOf(1)); s.engine.launch(1, 3); draw(); run(2.2); assertEquals(3, s.engine.sceneOf(1));
+    for (int a : new int[]{1, 2, 3, 4, 5, 6}) { String was = notes(1, 3); page().act(a); draw(); assertNotEquals("idea " + a, was, notes(1, 3)); s.undo(); assertEquals(was, notes(1, 3)); }
+    page().act(8); draw(); assertNull(p().tracks[1].clips[3]); shot("song_empty_cell"); wait(5000); act(20); assertNotNull(p().tracks[1].clips[3]); s.undo(); s.undo(); assertNotNull(p().tracks[1].clips[3]);
     int bars = p().tracks.length; hold(S, TRACK, 1, 0); shot("song_track"); tap(TrackSheet.class, 4, 0, 0); assertTrue(p().tracks[1].mute); draw(); tap(TrackSheet.class, 8, 0, 0); assertEquals(bars - 1, p().tracks.length); s.undo(); assertEquals(bars, p().tracks.length);
     hold(S, CELL, 0, 2); shot("song_clip"); tap(ClipSheet.class, 1, 3, 0); assertEquals(128, p().tracks[0].clips[2].steps); v.closeSheet();
     hold(S, SCENE, 1, 0); shot("song_scene"); tap(SceneSheet.class, 3, 0, 0); assertEquals("Groove 2", p().scenes[2].name); assertEquals("Lift", p().scenes[3].name); s.undo(); assertEquals("Lift", p().scenes[2].name);
@@ -39,7 +39,7 @@ public class SongTest extends Phone {
     v.u.scroll("song grid").y = 999; tap(S, ADD, 0, 0); shot("song_roles"); tap(ChoiceSheet.class, 1, 3, 0); assertEquals(n + 1, p().tracks.length); assertEquals("Melody", p().tracks[n].name); assertNotNull(p().tracks[n].clips[0]); assertTrue(v.playing()); shot("song_added");
     s.undo(); assertEquals(n, p().tracks.length); v.u.scroll("song grid").y = 0; wait(5000);
     v.select(0, 1); tap(S, NEXT, 0, 0); shot("song_next"); tap(ChoiceSheet.class, 1, 0, 0); assertEquals(sc + 1, p().sceneCount()); assertEquals("Build", p().scenes[2].name); assertEquals("Lift", p().scenes[3].name); assertEquals(2, v.scene); run(2.5); assertEquals(2, s.engine.sceneOf(0));
-    act(7); shot("song_copy"); tap(ChoiceSheet.class, 1, 0, 0); assertEquals(0, v.scene); wait(5000);
+    page().act(7); draw(); shot("song_copy"); tap(ChoiceSheet.class, 1, 0, 0); assertEquals(0, v.scene); wait(5000);
     v.setPlaying(false); v.u.scroll("song grid").x = 0; tap(S, CHORDS, 1, 0); shot("song_chords_light"); String was = notes(2, 1);
     tap(ChordSheet.class, 5, 2, 0); tap(ChordSheet.class, 6, 3, 0); Project.Chord c = p().scenes[1].chords[0]; assertEquals(Theory.diatonic(3, 5, p().key, p().scale, c.steps).type, c.type); assertNotEquals(was, notes(2, 1));
     tap(ChordSheet.class, 2, 2, 0); assertEquals(32, p().scenes[1].chords[0].steps); int k = p().scenes[1].chords.length; tap(ChordSheet.class, 3, 0, 0); assertEquals(k + 1, p().scenes[1].chords.length); shot("song_chords2");
@@ -47,7 +47,7 @@ public class SongTest extends Phone {
   }
 
   @Test public void timeline() throws Exception {
-    open(2); tap(S, VIEW, 1, 0); shot("song_time"); assertFalse(s.engine.song);
+    open(2); tap(S, VIEW, 1, 0); shot("song_time"); assertTrue(s.engine.song);
     tap(S, ARRANGE, 0, 0); shot("song_forms"); tap(ChoiceSheet.class, 1, 0, 0); assertTrue(s.engine.song); assertTrue(p().marks.length > 3); int bars = p().songBars(); wait(5000); shot("song_arranged");
     tap(S, TOOL, 0, 0); assertTrue(v.playing()); run(9); draw(); wait(3000); for (int i = 0; i < 40; i++) { wait(16); draw(); } shot("song_time_play"); v.setPlaying(false);
     Ui.Hit h = need(S, LANES, 0, 0); float bw = 0; page().draw(v.u, 0, 0, 0, 0); draw();

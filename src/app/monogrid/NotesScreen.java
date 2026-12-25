@@ -9,7 +9,7 @@ import java.util.List;
  */
 final class NotesScreen extends Screen {
     private static final int T = Project.TICKS;
-    static final int TRACK = 1, SCENE = 2, TOOLS = 3, CHIP = 4, GRID = 5, NAMES = 6, VIEW = 7, LANE = 8, LANE_PICK = 9, MAKE = 10, EMPTY = 11, BEAT = 12,
+    static final int SCENE = 2, TOOLS = 3, CHIP = 4, GRID = 5, NAMES = 6, VIEW = 7, LANE = 8, LANE_PICK = 9, MAKE = 10, EMPTY = 11, BEAT = 12,
             LANE_SMOOTH = 13, LANE_CLEAR = 14, LANE_OPEN = 15;
     /** Chips above the grid. */
     static final int C_LENGTH = 0, C_SELECT = 1, C_ERASE = 2, C_SNAP = 3, C_VIEW = 4, C_KEYS = 5, C_FOLLOW = 6, C_HEAR = 7,
@@ -31,6 +31,8 @@ final class NotesScreen extends Screen {
     float vary = 0.35f, mangle = 0.4f, human = 0.3f, tighten = 1, density = 0.7f, slides = 0.35f, accents = 0.4f, octaves = 0.25f;
     int acidSteps = 16;
 
+    /** Drawn as a part of the track page: only the ruler and the grid. */
+    boolean little;
     boolean selecting, erasing, allKeys, follow = true;
     /** Steps across the screen. */
     float seen = 16;
@@ -132,22 +134,21 @@ final class NotesScreen extends Screen {
             sel.clear();
             if (mode != NONE) mode = IDLE;
         }
-        header(u, k, c, l, t, r, wide);
-        t += 48;
+        if (!little) { header(u, k, c, l, t, r, wide); t += 48; }
         if (c == null) { bubble = null; empty(u, k, l, t, r, b); return; }
-        if (!wide) { chips(u, k, c, l, t, r); t += 40; }
+        if (!wide && !little) { chips(u, k, c, l, t, r); t += 40; }
         if (lane != LOUDNESS && !canMove(k, lane)) lane = LOUDNESS;
-        boolean open = laneOpen != null ? laneOpen : b - t >= 300;
+        boolean open = !little && (laneOpen != null ? laneOpen : b - t >= 300);
         float side = wide ? 104 : drums ? 86 : 44, end = b - 8, height = b - t < 260 ? 48 : b - t > 700 ? 88 : 64;
         if (drums && open) end = Math.min(end, t + 44 + Params.PADS * 64 + height + 40); // on big screens the lane stays close to the grid
         gl = l + side;
         gr = r - 8;
         // The lane first, from the bottom up.
-        if (open) { lb = end; lt = end - height; end = wide ? lt - 6 : lt - 36; } else { lt = lb = end; end -= 32; }
+        if (open) { lb = end; lt = end - height; end = wide ? lt - 6 : lt - 36; } else { lt = lb = end; if (little) end = b - 2; else end -= 32; }
         geometry(u, c, t, end);
         ruler(u, k, c, t);
         if (drums) grid(u, k, c, l); else roll(u, k, c, l);
-        laneBar(u, k, c, l, end, r, side, wide, open);
+        if (!little) laneBar(u, k, c, l, end, r, side, wide, open);
         if (open) lane(u, k, c);
         if (bubble != null && mode != NONE && mode != PINCH && mode != PAN) bubble(u, l, r);
         drawnAt = u.now;
@@ -155,26 +156,16 @@ final class NotesScreen extends Screen {
     }
 
     private void header(Ui u, Project.Track k, Project.Clip c, float l, float t, float r, boolean wide) {
-        float cy = t + 24, tools = r - 12 - 86;
+        float cy = t + 24, tools = r - 12 - 86, x = l + 16;
         if (c != null) u.button(TOOLS, 0, tools, cy - 17, r - 12, cy + 17, "Tools", "tune", Ui.TONAL, true); else tools = r - 12;
-        float room = wide ? 250 : tools - l - 20, first = Math.round(room * 0.56f), x = l + 12;
-        if (u.hot(TRACK, 0, 0)) u.round(x - 4, cy - 21, x + first - 4, cy + 21, 12, u.k.high);
-        u.round(x, cy - 17, x + 34, cy + 17, 10, u.k.trackBox(v.track));
-        u.icon(Icons.track(k), x + 17, cy, 20, u.k.onTrackBox(v.track));
-        float w = first - 34 - 8 - 20, name = Math.min(w, u.width(k.name, Ui.LABEL));
-        u.text(k.name, x + 42, cy - 8, Ui.LABEL, u.k.on, Ui.LEFT, w);
-        u.icon("down", x + 42 + name + 9, cy - 7, 13, u.k.soft);
-        u.text(k.patch.isEmpty() ? Project.ROLE_NAMES[k.role] : k.patch, x + 42, cy + 9, Ui.TINY, u.k.faint, Ui.LEFT, w + 12);
-        u.hit(TRACK, 0, 0, l, t, x + first - 4, t + 48);
-        x += first;
-        w = room - first - 20;
+        float room = wide ? 130 : tools - l - 20, w = room - 20;
         String s = scene(v.project(), v.scene);
-        if (u.hot(SCENE, 0, 0)) u.round(x - 6, cy - 21, x + room - first - 4, cy + 21, 12, u.k.high);
+        if (u.hot(SCENE, 0, 0)) u.round(x - 6, cy - 21, x + room - 4, cy + 21, 12, u.k.high);
         u.text(s, x, cy - 8, Ui.LABEL, u.k.on, Ui.LEFT, w);
         u.icon("down", x + Math.min(w, u.width(s, Ui.LABEL)) + 9, cy - 7, 13, u.k.soft);
         u.text(c == null ? "No part here" : length(c.steps) + (c.speed == 2 ? "" : ", " + Project.SPEED_NAMES[c.speed].toLowerCase(java.util.Locale.US)),
                 x, cy + 9, Ui.TINY, u.k.faint, Ui.LEFT, w + 14);
-        u.hit(SCENE, 0, 0, x - 6, t, x + room - first - 4, t + 48);
+        u.hit(SCENE, 0, 0, x - 6, t, x + room - 4, t + 48);
         if (wide && c != null) chips(u, k, c, l + 12 + room - 8, t + 4, tools - 10);
     }
 
@@ -210,7 +201,7 @@ final class NotesScreen extends Screen {
 
     private void empty(Ui u, Project.Track k, float l, float t, float r, float b) {
         float cx = (l + r) / 2;
-        int n = drums ? 3 : 2;
+        int n = 3;
         boolean side = r - l >= 344;
         float w = 104, wide = side ? n * w + (n - 1) * 8 : 200, tall = 34 + 26 + 40 + (side ? 40 : n * 48 - 8), y = Math.max(t + 4, t + (b - t - tall) * 0.42f);
         u.icon(Icons.track(k), cx, y + 12, 28, u.k.faint);
@@ -218,7 +209,7 @@ final class NotesScreen extends Screen {
         u.text(drums ? "Get a finished beat, or build your own" : "Get a finished part, or write your own", cx, y + 68, Ui.NOTE, u.k.soft, Ui.CENTRE);
         float x = cx - wide / 2;
         y += 92;
-        String[] names = {"Make a part", "Empty clip", "Tap a beat"}, icons = {"magic", null, null};
+        String[] names = {"Make a part", "Empty clip", drums ? "Tap a beat" : "Hum it"}, icons = {"magic", null, null};
         for (int i = 0; i < n; i++) {
             u.button(MAKE + i, 0, x, y, side ? x + w : x + wide, y + 40, names[i], side ? null : icons[i], i == 0 ? Ui.TONAL : Ui.OUTLINED, true);
             if (side) x += w + 8; else y += 48;
@@ -291,9 +282,11 @@ final class NotesScreen extends Screen {
             off = rowH / 2;
             if (hi >= 0 && (indexOf(out, lo) - indexOf(out, hi) + 1) * rowH > gb - gt - 4) { // they do not all fit: where most of them are
                 int[] all = new int[c.notes.length];
-                for (int i = 0; i < all.length; i++) all[i] = c.notes[i].key;
-                java.util.Arrays.sort(all);
-                middle = all[all.length / 2];
+                int m = 0;
+                for (Project.Note x : c.notes) if (x.at >= sx * T && x.at < (sx + cols) * T) all[m++] = x.key; // those in sight count
+                if (m == 0) for (Project.Note x : c.notes) all[m++] = x.key;
+                java.util.Arrays.sort(all, 0, m);
+                middle = (indexOf(out, all[0]) - indexOf(out, all[m - 1]) + 1) * rowH <= gb - gt - 4 ? (all[0] + all[m - 1]) / 2 : all[m / 2];
             }
             centre = false;
         }
@@ -476,7 +469,7 @@ final class NotesScreen extends Screen {
         float kl = l + 6, kr = gl - 3;
         for (int i = from; i < to; i++) {
             int m = rows[i];
-            boolean root = m % 12 == p.key, on = m == heard, fits = p.scale == 0 || Theory.fits(m, p.key, p.scale), dark = black(m);
+            boolean root = m % 12 == p.key, on = m == heard || v.sounding(m), fits = p.scale == 0 || Theory.fits(m, p.key, p.scale), dark = black(m);
             if (!on) for (Project.Note n : c.notes) if (n.key == m && at >= n.at && at < n.at + n.len) on = true;
             int color = on ? main : root ? box : dark ? Look.mix(q.low, 0xFF000000, q.dark ? 0.35f : 0.13f) : q.highest;
             u.round(kl, y(i) + 0.75f, kr, y(i) + rowH - 0.75f, 4, color);
@@ -1083,32 +1076,7 @@ final class NotesScreen extends Screen {
         final Project p = v.project();
         switch (id) {
             case GRID: if (!pinched && v.clip() != null) touch(x, y); break;
-            case TRACK: {
-                String[] names = new String[p.tracks.length], more = new String[names.length], icons = new String[names.length];
-                for (int i = 0; i < names.length; i++) {
-                    names[i] = p.tracks[i].name;
-                    more[i] = (p.tracks[i].patch.isEmpty() ? Project.ROLE_NAMES[p.tracks[i].role] : p.tracks[i].patch) + (p.tracks[i].clips[v.scene] == null ? ", nothing in this scene" : "");
-                    icons[i] = Icons.track(p.tracks[i]);
-                }
-                v.choose("Track", names, more, icons, v.track, new StudioView.Pick() { @Override public void picked(int i) { v.select(i, -1); } });
-                break;
-            }
-            case SCENE: {
-                int n = Math.min(Project.SCENES, Math.max(v.scene + 1, p.sceneCount() + 1));
-                String[] names = new String[n], more = new String[n];
-                for (int i = 0; i < n; i++) {
-                    names[i] = scene(p, i);
-                    Project.Clip c = v.track().clips[i];
-                    more[i] = c == null ? "No part for " + v.track().name : length(c.steps) + ", " + c.notes.length + " notes";
-                }
-                v.choose("Scene", names, more, null, v.scene, new StudioView.Pick() {
-                    @Override public void picked(int i) {
-                        v.select(v.track, i);
-                        if (!v.playing() && !v.s.engine.song && Session.filled(p, i) > 0) v.s.engine.launchScene(i); // play starts what is on the screen
-                    }
-                });
-                break;
-            }
+            case SCENE: TrackScreen.pickScene(v); break;
             case TOOLS: v.open(new NotesToolsSheet(0)); break;
             case CHIP: chip(a); break;
             case MAKE:
@@ -1123,7 +1091,7 @@ final class NotesScreen extends Screen {
                 if (drums) v.clip().steps = 16;
                 v.s.touched();
                 break;
-            case BEAT: v.open(new NotesBeatSheet()); break;
+            case BEAT: v.open(drums ? new NotesBeatSheet() : new HumSheet()); break;
             case LANE_PICK: v.open(new NotesLaneSheet()); break;
             case LANE_OPEN: laneOpen = lb <= lt; break;
             case LANE_SMOOTH: {
