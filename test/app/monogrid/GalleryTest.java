@@ -1,0 +1,24 @@
+package app.monogrid;
+import static org.junit.Assert.*;
+import org.junit.*; import org.junit.runner.RunWith; import org.robolectric.RobolectricTestRunner; import org.robolectric.annotation.*;
+
+/** Takes the screenshots of the project page. tools/gallery.py frames them. */
+@RunWith(RobolectricTestRunner.class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = 36, qualifiers = "w360dp-h780dp-port-xxhdpi")
+public class GalleryTest extends Phone {
+  void song(int style, int seed, int theme) throws Exception { launch(); theme(theme); s.create(Styles.make(style, seed)); s.setFlag("wallpaper", false); draw(); wait(5000); v.select(1, 3); v.setPlaying(true); run(3.4); draw(); }
+  /** Lets the music go on a little, so meters and playheads show it. */
+  void take(String n) throws Exception { run(.35); wait(400); run(.05); shot("g_" + n); }
+
+  void pages(String n) throws Exception {
+    take(n + "song"); tab(StudioView.TRACK); take(n + "bass"); v.select(0, 3); take(n + "drums");
+    tab(StudioView.SOUND); v.select(1, 3); draw(); take(n + "sound"); ((SoundScreen) v.pages[StudioView.SOUND]).show(1); draw(); take(n + "osc"); ((SoundScreen) v.pages[StudioView.SOUND]).show(6); draw(); take(n + "fx"); tab(StudioView.NOTES); take(n + "notes");
+    tab(StudioView.MIX); take(n + "mix"); ((MixScreen) v.pages[StudioView.MIX]).mode = 2; take(n + "balance"); ((MixScreen) v.pages[StudioView.MIX]).mode = 1; take(n + "master");
+    tab(StudioView.SONG); v.setSong(true); ((SongScreen) v.pages[0]).view = 1; run(18); draw(); take(n + "timeline"); tab(StudioView.PLAY); v.select(2, 3); take(n + "play");
+  }
+  @Test public void synthwave() throws Exception { song(3, 5, 2); pages("wave_"); v.open(new NewSongSheet()); take("styles"); }
+  @Test public void techno() throws Exception { song(0, 8, 2); pages("tech_"); }
+  @Test public void light() throws Exception { song(6, 4, 1); pages("light_"); }
+  @Test public void tour() throws Exception { song(3, 5, 2); v.startTour(); take("tour1"); for (int i = 0; i < 2; i++) tap(Tour.class, Tour.NEXT, 0, 0); take("tour2"); v.endTour(); v.open(new HelpSheet("song")); take("help"); v.closeSheets(); v.open(new LessonsSheet()); take("lessons"); v.closeSheets(); v.open(new LessonSheet(4)); run(1); take("lesson"); }
+  @Test public void stage() throws Exception { song(3, 5, 2); Stage g = new Stage(); v.fill(g); for (int i = 0; i < 5; i++) { g.pick(i); for (int k = 0; k < 40; k++) { run(.03); wait(30); draw(); } shot("g_stage" + i); } }
+  @Test @Config(qualifiers = "w780dp-h360dp-land-xxhdpi") public void wide() throws Exception { song(3, 5, 2); take("wide_song"); tab(StudioView.TRACK); take("wide_track"); }
+}

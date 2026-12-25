@@ -1,0 +1,34 @@
+# Publishes every APK in releases/ as a GitHub release, with its notes from CHANGELOG.md.
+# Start it by hand: Actions, Publish releases, Run workflow. Releases that exist are left alone.
+name: Publish releases
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Create missing releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          publish() {
+            version=$1 commit=$2 extra=$3
+            if gh release view "v$version" >/dev/null 2>&1; then echo "v$version exists"; return; fi
+            awk -v h="## $version" '$0 == h {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > notes.md
+            test -s notes.md
+            # GitHub can refuse a tag on a commit older than this workflow. The release then points at main.
+            gh release create "v$version" "releases/Monogrid-$version.apk" --title "Monogrid $version" --notes-file notes.md --target "$commit" $extra \
+              || gh release create "v$version" "releases/Monogrid-$version.apk" --title "Monogrid $version" --notes-file notes.md $extra
+          }
+          at() { git rev-parse "$1"; }
+          publish 0.1 "$(at d89489f)" "--prerelease --latest=false"
+          publish 1.0 "$(at 2fde4ea)" --latest=false
+          publish 1.1 "$(at 90f7b25)" --latest=false
+          publish 2.0 "$(at 04d6f10)" --latest=false
+          publish 3.0 "$(at eea1fc3)" --latest=false
+          publish 3.1 "$(at 60d525e)" --latest=false
+          publish 3.2 "$(at cfc08a8)" --latest

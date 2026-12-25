@@ -1,26 +1,199 @@
-# Monogrid
+<p><img src="docs/images/hero.png" width="100%" alt="Monogrid: a groovebox, wavetable synth and song studio for Android"></p>
 
-Native Android groovebox, synthesiser and small studio. Plain Java, no libraries, one custom view, every sound calculated on the phone.
+<p align="center">
+  <img src="docs/badges/version.svg" alt="Version 3.2">
+  <img src="docs/badges/android.svg" alt="Android 10 or later">
+  <img src="docs/badges/size.svg" alt="APK 533 kB">
+  <img src="docs/badges/libraries.svg" alt="No libraries">
+  <img src="docs/badges/internet.svg" alt="No internet permission">
+</p>
 
-- **Song**: a grid of tracks and scenes, and a timeline. "Next scene" writes a build, drop, break or fill from a scene; "Arrange for me" lays out a whole song. Curves for any control.
-- **Track**: one page per player with its notes, its sound and something to play it on. Each part grows to the full page; the track row, the scene and what is heard stay the same everywhere.
-- **Guide**: the question mark on every page explains it on the open song, one thing at a time. Beside Add track is always the next good step.
-- **Notes**: drum grid and piano roll that only offers notes in key, with loudness, length, chance, repeats, timing and slides per note, automation lanes, and tools that write or vary a part.
-- **Play**: keys, chord pads, Flow, drum pads and 16 live effects, all recordable. Hum a tune or beatbox and a song is built around it.
-- **Sound**: wavetable synth with three oscillators, 14 warps, 9-voice unison, two filters (16 types), three envelopes, four drawable LFOs, a 16-wire matrix, four macros and eight effects in any order. 194 factory sounds, drum kits with their own editor.
-- **Mix**: strips, master, and a balance stage where tracks are dragged closer or further away.
-- 22 styles, ten lessons, an explanation for every control, five visuals.
-- Exports 24-bit WAV, one file per track, and MIDI to Music/Monogrid. Opens beats saved by every earlier version.
+<p align="center">
+  <b><a href="https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-3.2.apk">Download the APK</a></b>
+  &nbsp;·&nbsp; <a href="#first-song">First song</a>
+  &nbsp;·&nbsp; <a href="#releases">Releases</a>
+  &nbsp;·&nbsp; <a href="#how-it-works">How it works</a>
+</p>
 
-`DESIGN.md` describes how the parts fit together.
+Monogrid makes whole songs on a phone. Pick a style and it writes drums, bass, chords and a melody that fit together. Change any of it by tapping, playing or humming, arrange it on a timeline, and export a 24-bit WAV.
+
+Somebody who has never read a note can finish a song with it. Somebody who has can open the same track and find a three-oscillator wavetable synth with a modulation matrix.
+
+There are no samples in the app. Every drum, string and bass is calculated on the phone.
+
+## In numbers
+
+- **194** synth sounds and **20** drum kits
+- **22** styles, each a finished song written anew every time
+- **12** tracks, **16** scenes and **400** bars per song
+- **68** wavetables, **14** warps, **15** filter types
+- **8** effects per track, **16** live effects for performing
+- **21** scales and **30** chord types
+- **10** lessons and **17** help pages
+
+## Song
+
+<p><img src="docs/images/song.png" width="100%" alt="Scene grid, timeline and style picker"></p>
+
+Rows are tracks, columns are scenes, boxes are clips. Tap a clip to hear it and tap a scene to hear its whole column. Changes land on the next bar, so the music never stumbles.
+
+- **Next scene** writes a build, drop, break, lift or fill from the scene you have.
+- **Arrange for me** lays your scenes out as a whole song in one of four forms.
+- **Timeline** holds the finished song. Add scenes one by one, paint single clips, or move and split blocks.
+- **Curves** move any control over the song, such as a filter that opens before the drop.
+
+## Track
+
+<p><img src="docs/images/track.png" width="100%" alt="Drum grid with pads, bass track with keys, and the piano roll"></p>
+
+One page per instrument: its notes, its sound, and something to play it with. Any part opens to full size.
+
+- **Drum grid and piano roll** that offer only the notes in key.
+- **Per note:** loudness, length, chance, repeats, timing and slide.
+- **Per clip:** New idea, Vary, Simpler, Busier, Fill and Mangle.
+- **Automation** drawn by hand or recorded from a knob.
+
+## Sound
+
+<p><img src="docs/images/sound.png" width="100%" alt="Macros and signal path, wavetable oscillator, effect chain"></p>
+
+Four macros cover most needs. Behind them is a complete synth.
+
+- **Three oscillators** with up to nine unison voices each, plus sub and noise.
+- **Two filters**, among them ladder, acid, comb, vowel and phaser.
+- **Three envelopes**, and **four LFOs** whose shape you can draw.
+- **A 16-slot matrix** that lets any source move almost any control.
+- **Eight effects** in any order: drive, chorus, phaser, equaliser, compressor, gate, echo and reverb.
+- **Sounds in the style of** classic mono synths, string machines, electric pianos, organs and drum machines.
+
+## Play and hum
+
+<p><img src="docs/images/play.png" width="100%" alt="Chord pads, Flow surface, and a hummed tune turned into notes"></p>
+
+- **Keys** in the song's scale, eight **chord pads**, and **Flow**, which plays along while a finger slides.
+- **Keep that** saves what you just played, even if nothing was recording.
+- **Hum a tune** or beatbox a rhythm. Monogrid finds the notes, tempo and chords, then builds a song around them.
+- **MIDI keyboards** plugged into the phone play the selected track.
+
+## Mix
+
+<p><img src="docs/images/mix.png" width="100%" alt="Mixer strips, balance stage and master page"></p>
+
+- **Strips** with volume, pan, echo, reverb, pump, filter and width.
+- **Balance** shows tracks as dots on a stage. Drag one closer to make it louder.
+- **Master** with loudness, glue, warmth, tone, width and a safety limiter.
+
+## Learn
+
+<p><img src="docs/images/learn.png" width="100%" alt="Guided tour, a lesson about chords, and a help page"></p>
+
+The question mark on any page explains it, using the names in your own song. Hold any knob to read what it does. Ten one-minute lessons go from a steady kick to a finished arrangement.
+
+## Visuals
+
+<p><img src="docs/images/visuals.png" width="100%" alt="Rhythm clock, ripple and orbit visuals"></p>
+
+Five full-screen visuals, drawn from the notes and the sound being played.
+
+## Light, dark and sideways
+
+<p><img src="docs/images/light.png" width="100%" alt="Song, Track and Mix in the light theme"></p>
+
+<p><img src="docs/images/wide.png" width="100%" alt="The Track page in landscape"></p>
 
 ## Install
-Open `Monogrid-3.2.apk` on the phone. It installs over earlier versions. If Samsung blocks it: Settings, Security and privacy, Auto Blocker, off.
-The microphone is used only for humming. The recording is analysed on the phone and not saved. The app has no internet permission.
+
+1. [Download Monogrid 3.2](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-3.2.apk) on the phone.
+2. Open the file and allow the install.
+3. If a Samsung phone blocks it, open Settings, Security and privacy, Auto Blocker, and turn it off for the install.
+
+Needs Android 10 or later. Updates install over the old version and keep your songs.
+
+## First song
+
+1. Pick a style. It starts playing straight away.
+2. Tap the scene names to hear the intro, the groove and the drop.
+3. Tap a clip, then **New idea** until you like it.
+4. Tap the clip again to open its track. Turn the four knobs and play along.
+5. Open **Timeline**, tap **Arrange for me**, then **Export**.
+
+## Export
+
+- **Finished mix:** WAV, 24-bit, 48 kHz.
+- **One file per track**, for mixing in a studio program.
+- **MIDI notes**, for other instruments.
+
+Files are saved on the phone in `Music/Monogrid`.
+
+## Privacy
+
+Monogrid has no internet permission, so nothing can leave the phone unless you share it. No account, no ads, no tracking. The microphone is used only while you hum, and the recording is analysed on the phone and not saved.
+
+## Releases
+
+- **[Monogrid 3.2](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-3.2.apk)** (latest)<br>Ideas on the main screens, guided tour. [Notes](CHANGELOG.md#32)
+- **[Monogrid 3.1](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-3.1.apk)**<br>One connected flow: Song, Track, Mix. [Notes](CHANGELOG.md#31)
+- **[Monogrid 3.0](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-3.0.apk)**<br>Rewritten: synth, scenes, timeline, humming. [Notes](CHANGELOG.md#30)
+- **[Monogrid 2.0](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-2.0.apk)**<br>Live instruments and the Play page. [Notes](CHANGELOG.md#20)
+- **[Monogrid 1.1](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-1.1.apk)**<br>The Shapes visual. [Notes](CHANGELOG.md#11)
+- **[Monogrid 1.0](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-1.0.apk)**<br>First complete drum machine. [Notes](CHANGELOG.md#10)
+- **[Monogrid 0.1](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-0.1.apk)**<br>Preview. [Notes](CHANGELOG.md#01)
+
+Every APK is signed with the same key. Checksums are in [`SHA256SUMS`](releases/SHA256SUMS).
+
+## How it works
+
+<p><img src="docs/images/architecture.png" width="100%" alt="From an idea to sound: writers, project, engine, tracks, master and output"></p>
+
+About 26,700 lines of plain Java in 50 files, with no libraries.
+
+- **Sound.** The engine renders blocks of 64 frames at 48 kHz. The audio thread never allocates, locks or waits for a file.
+- **Music.** Styles, scenes and variations are written from rules about rhythm, harmony and voice leading. No network and no AI model.
+- **Screen.** One custom view draws every page at the size it is given, from small phones to tablets.
+- **Songs.** Saved as JSON after each change. Files from every earlier version still open.
+
+[`DESIGN.md`](DESIGN.md) describes each class and the rules the code follows.
 
 ## Build
-See the top of `build.sh`. Updates must be signed with the same key. Raise versionCode in `AndroidManifest.xml` each time.
+
+No Android Studio and no Gradle. On Debian or Ubuntu:
+
+```sh
+sudo apt install aapt \
+  dalvik-exchange apksigner \
+  zipalign zip \
+  default-jdk-headless
+```
+
+Point the script at an `android.jar` for API 33 or later and at your own signing key:
+
+```sh
+export ANDROID_JAR=android.jar
+export KEYSTORE=my-key.jks
+export KEYPASS=my-password
+./build.sh
+```
+
+The APK is written to `build/Monogrid.apk`. An APK signed with another key does not install over the ones published here.
+
+## Tests
+
+84 tests: 10 for the engine and saved songs, and 74 that tap through the real app in a simulated phone with Robolectric. They cover portrait, landscape, small phones and tablets.
+
+The screenshots on this page come from the same setup: `GalleryTest` takes them and `tools/gallery.js` frames them.
+
+## Known limits
+
+- The automated tests do not replace a real phone. Processor load and touch feel depend on the device.
+- Humming works best in a quiet room, with short sounds and small gaps.
+- The mix of the built-in styles was balanced by measurement.
 
 ## Credits
-Ideas, not code, from FM-1 community firmwares: Felucca, SLOOP, Skiff, JIANT FM, FMini-1, OberVave, X0X, LOAF BREAKER, CoralFlower, h1, AMB-1, FRASIL, Mutable Dreams, Guru-600.
-The hand picture is adapted from Lucide (ISC licence).
+
+Ideas, not code, came from the community firmwares for the FM-1: Felucca, SLOOP, Skiff, JIANT FM, FMini-1, OberVave, X0X, LOAF BREAKER, CoralFlower, h1, AMB-1, FRASIL, Mutable Dreams and Guru-600.
+
+The hand picture is adapted from [Lucide](https://lucide.dev), ISC licence. Product names belong to their owners and only describe the style of a sound.
+
+## Licence
+
+No licence has been chosen yet, so all rights are reserved.

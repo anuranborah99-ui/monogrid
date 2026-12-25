@@ -1,0 +1,70 @@
+# Changelog
+
+Every version installs over the ones before it and opens their songs. Android does not install an older version over a newer one.
+
+## 3.2
+
+25 December 2026
+
+- **No more Ideas sheet.** New idea, Vary, Simpler, Busier, Fill, Mangle and Hum it now stand below the grid in Song and under the notes in Track.
+- **Guided tour.** The question mark explains the open page one thing at a time, with the track and scene names of the open song. What is lit can be used while the tour runs.
+- **Next step.** One suggestion beside Add track, from the first bass line to the export.
+- **Timeline by scenes.** One button per scene adds it to the end of the song.
+- **What is playing.** The transport names the scene or section being heard and switches between one scene and the whole song.
+- The same words everywhere: track, clip, scene, block and section. Help pages rewritten.
+
+## 3.1
+
+25 December 2026
+
+- **Three places instead of five pages.** Song shows everything, Track is one instrument up close, Mix is the balance.
+- **The Track page.** Notes, sound and keys of one instrument together. Each part opens to full size and closes again.
+- **One selection.** The chosen track and scene stay the same on every page. Choosing a scene also starts it.
+- **Keep that.** Turns what was just played into a clip, even when nothing was recording.
+- Advanced controls stay out of sight until a part is opened.
+
+## 3.0
+
+25 December 2026
+
+Rewritten from the ground up.
+
+- **Songs, not patterns.** Up to 12 tracks and 16 scenes, a timeline of up to 400 bars, sections, and curves for any control.
+- **A full synth on every track.** Three wavetable oscillators, 14 warps, two filters, three envelopes, four LFOs, a 16-slot matrix and eight effects.
+- **194 sounds and 20 drum kits**, all calculated on the phone.
+- **22 styles** that write a finished song: tracks, chords, four scenes and an arrangement.
+- **Hum a tune.** A melody or a beatboxed rhythm becomes a song with drums, bass and chords.
+- Piano roll, chord pads, Flow, a mixer with a balance stage, ten lessons and five visuals.
+- 24-bit WAV export. The look follows Google's Material apps.
+
+## 2.0
+
+23 December 2026
+
+- **Live instruments.** Any track can swap its drum for one of 12, among them acid, mono, poly, FM, organ and voice. 60 presets, chords and arpeggios.
+- **Play page.** In-key keyboard, drum pads, recording into the pattern and 16 live effects.
+- **Morphing** between two stored mixes. Density, Motion, Colour and Space over the whole piece.
+- 13 worlds to start from, and random new ones.
+- Material look in place of pixel art. Eight visuals.
+
+## 1.1
+
+23 December 2026
+
+- **Shapes.** A visual that draws each sound as a polygon on a rhythm clock. Tap a sound to see it alone.
+
+## 1.0
+
+23 December 2026
+
+- Eight sounds, up to 64 steps, patterns A to H and a song order.
+- Level, roll, note, chance and timing for every step.
+- 12 quests for beginners, a tour, and an Explain mode for every control.
+- Live effects, a beat and tune generator, and visuals.
+- Export as WAV, as one WAV per sound, or as MIDI.
+
+## 0.1
+
+23 December 2026
+
+- First preview: the step grid, synthesised drum kits, a song order, WAV export and four visuals.
