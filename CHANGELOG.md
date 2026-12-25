@@ -2,6 +2,12 @@
 
 Every version installs over the ones before it and opens their songs. Android does not install an older version over a newer one.
 
+## 3.2.1
+
+25 December 2026
+
+- **New logo and app icon.** An M made of five notes on the grid. Phones with themed icons get a one-colour version.
+
 ## 3.2
 
 25 December 2026

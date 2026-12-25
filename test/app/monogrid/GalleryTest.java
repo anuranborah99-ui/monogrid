@@ -21,4 +21,18 @@ public class GalleryTest extends Phone {
   @Test public void tour() throws Exception { song(3, 5, 2); v.startTour(); take("tour1"); for (int i = 0; i < 2; i++) tap(Tour.class, Tour.NEXT, 0, 0); take("tour2"); v.endTour(); v.open(new HelpSheet("song")); take("help"); v.closeSheets(); v.open(new LessonsSheet()); take("lessons"); v.closeSheets(); v.open(new LessonSheet(4)); run(1); take("lesson"); }
   @Test public void stage() throws Exception { song(3, 5, 2); Stage g = new Stage(); v.fill(g); for (int i = 0; i < 5; i++) { g.pick(i); for (int k = 0; k < 40; k++) { run(.03); wait(30); draw(); } shot("g_stage" + i); } }
   @Test @Config(qualifiers = "w780dp-h360dp-land-xxhdpi") public void wide() throws Exception { song(3, 5, 2); take("wide_song"); tab(StudioView.TRACK); take("wide_track"); }
+  /** The icon's shapes, read by Android's own path reader: five notes, all inside the area no launcher cuts off. */
+  @Test public void icon() throws Exception {
+    java.lang.reflect.Method read = Class.forName("android.util.PathParser").getMethod("createPathFromPathData", String.class);
+    for (String name : new String[] {"icon", "icon_mono"}) {
+      java.util.regex.Matcher m = java.util.regex.Pattern.compile("pathData=\"([^\"]+)\"").matcher(new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("res/drawable/" + name + ".xml")), "UTF-8"));
+      int n = 0;
+      while (m.find()) {
+        android.graphics.RectF b = new android.graphics.RectF(); ((android.graphics.Path) read.invoke(null, m.group(1))).computeBounds(b, true); n++;
+        assertTrue(b.width() > 8 && b.height() > 18);
+        for (float x : new float[] {b.left, b.right}) for (float y : new float[] {b.top, b.bottom}) assertTrue(Math.hypot(x - 54, y - 54) < 36);
+      }
+      assertEquals(5, n);
+    }
+  }
 }

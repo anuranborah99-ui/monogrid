@@ -1,7 +1,7 @@
 <p><img src="docs/images/hero.png" width="100%" alt="Monogrid: a groovebox, wavetable synth and song studio for Android"></p>
 
 <p align="center">
-  <img src="docs/badges/version.svg" alt="Version 3.2">
+  <img src="docs/badges/version.svg" alt="Version 3.2.1">
   <img src="docs/badges/android.svg" alt="Android 10 or later">
   <img src="docs/badges/size.svg" alt="APK 533 kB">
   <img src="docs/badges/libraries.svg" alt="No libraries">
@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <b><a href="https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-3.2.apk">Download the APK</a></b>
+  <b><a href="https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-3.2.1.apk">Download the APK</a></b>
   &nbsp;·&nbsp; <a href="#first-song">First song</a>
   &nbsp;·&nbsp; <a href="#releases">Releases</a>
   &nbsp;·&nbsp; <a href="#how-it-works">How it works</a>
@@ -103,7 +103,7 @@ Five full-screen visuals, drawn from the notes and the sound being played.
 
 ## Install
 
-1. [Download Monogrid 3.2](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-3.2.apk) on the phone.
+1. [Download Monogrid 3.2.1](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-3.2.1.apk) on the phone.
 2. Open the file and allow the install.
 3. If a Samsung phone blocks it, open Settings, Security and privacy, Auto Blocker, and turn it off for the install.
 
@@ -131,7 +131,8 @@ Monogrid has no internet permission, so nothing can leave the phone unless you s
 
 ## Releases
 
-- **[Monogrid 3.2](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-3.2.apk)** (latest)<br>Ideas on the main screens, guided tour. [Notes](CHANGELOG.md#32)
+- **[Monogrid 3.2.1](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-3.2.1.apk)** (latest)<br>New logo and app icon. [Notes](CHANGELOG.md#321)
+- **[Monogrid 3.2](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-3.2.apk)**<br>Ideas on the main screens, guided tour. [Notes](CHANGELOG.md#32)
 - **[Monogrid 3.1](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-3.1.apk)**<br>One connected flow: Song, Track, Mix. [Notes](CHANGELOG.md#31)
 - **[Monogrid 3.0](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-3.0.apk)**<br>Rewritten: synth, scenes, timeline, humming. [Notes](CHANGELOG.md#30)
 - **[Monogrid 2.0](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-2.0.apk)**<br>Live instruments and the Play page. [Notes](CHANGELOG.md#20)
@@ -180,7 +181,7 @@ The APK is written to `build/Monogrid.apk`. An APK signed with another key does 
 
 84 tests: 10 for the engine and saved songs, and 74 that tap through the real app in a simulated phone with Robolectric. They cover portrait, landscape, small phones and tablets.
 
-The screenshots on this page come from the same setup: `GalleryTest` takes them and `tools/gallery.js` frames them.
+The screenshots on this page come from the same setup: `GalleryTest` takes them and `tools/gallery.js` frames them. `tools/logo.py` draws the [logo](docs/logo) and the app icon.
 
 ## Known limits
 

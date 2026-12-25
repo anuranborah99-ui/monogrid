@@ -11,7 +11,7 @@ const phone = (n, w, style = '') => `<div class="phone" style="width:${w}px;padd
 // The launcher icon, drawn from the same paths as the app.
 const xml = fs.readFileSync(path.join(root, 'res/drawable/icon.xml'), 'utf8');
 const paths = [...xml.matchAll(/fillColor="([^"]+)" android:pathData="([^"]+)"/g)].map(m => `<path fill="${m[1]}" d="${m[2]}"/>`).join('');
-const icon = s => `<svg width="${s}" height="${s}" viewBox="18 18 72 72"><rect x="18" y="18" width="72" height="72" rx="17" fill="#12141C"/>${paths}</svg>`;
+const icon = s => `<svg width="${s}" height="${s}" viewBox="18 18 72 72"><rect x="18" y="18" width="72" height="72" rx="17" fill="#13151C"/>${paths}</svg>`;
 
 const css = `*{box-sizing:border-box;margin:0}body{font-family:'Inter Display',Inter,sans-serif;color:#ECEDF2;background:transparent}
 .panel{position:relative;overflow:hidden;border-radius:36px;background:linear-gradient(160deg,var(--a),#0E0F14 78%)}
@@ -40,6 +40,9 @@ const pages = {
   visuals: panel(['stage0', 'stage1', 'stage3'], '#43282A'),
   light: panel(['light_song', 'light_bass', 'light_mix'], '#5A4630'),
   wide: `<div class="panel" style="width:1600px;--a:#2B2648"><div class="row">${phone('wide_track', 1400, 'padding:24px;border-radius:78px').replace(/border-radius:133px/, 'border-radius:56px')}</div></div>`,
+  social: `<div class="panel" style="width:1280px;height:640px;border-radius:0;--a:#2B2648">
+    <div style="position:absolute;left:72px;top:150px;width:500px">${icon(120)}<h1 style="margin-top:32px;font-size:104px">Monogrid</h1><h2 style="font-size:36px">A groovebox, wavetable synth and song studio for Android.</h2></div>
+    ${phone('wave_song', 330, 'position:absolute;left:640px;top:60px')}${phone('wave_sound', 290, 'position:absolute;left:944px;top:120px')}</div>`,
   icon: `<div class="panel" style="width:256px;height:256px;border-radius:0;background:none">${icon(256)}</div>`,
 };
 (async () => {
