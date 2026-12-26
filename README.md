@@ -1,15 +1,15 @@
 <p><img src="docs/images/hero.png" width="100%" alt="Monogrid: a groovebox, wavetable synth and song studio for Android"></p>
 
 <p align="center">
-  <img src="docs/badges/version.svg" alt="Version 4.0">
+  <img src="docs/badges/version.svg" alt="Version 4.1">
   <img src="docs/badges/android.svg" alt="Android 10 or later">
-  <img src="docs/badges/size.svg" alt="APK 595 kB">
+  <img src="docs/badges/size.svg" alt="APK 599 kB">
   <img src="docs/badges/libraries.svg" alt="No libraries">
   <img src="docs/badges/internet.svg" alt="No internet permission">
 </p>
 
 <p align="center">
-  <b><a href="https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.0.apk">Download the APK</a></b>
+  <b><a href="https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.1.apk">Download the APK</a></b>
   &nbsp;·&nbsp; <a href="#first-song">First song</a>
   &nbsp;·&nbsp; <a href="#releases">Releases</a>
   &nbsp;·&nbsp; <a href="#how-it-works">How it works</a>
@@ -26,7 +26,7 @@ No samples come with the app. Every drum, string and bass is calculated on the p
 - **194** synth sounds and **20** drum kits
 - **22** styles, each a finished song written anew every time
 - **12** tracks, **16** scenes and **400** bars per song
-- **68** wavetables, **14** warps, **15** filter types
+- **68** wavetables, **13** warps, **15** filter types
 - **8** effects per track, **16** live effects for performing
 - **21** scales and **30** chord types
 - **10** lessons and **19** help pages
@@ -35,7 +35,7 @@ No samples come with the app. Every drum, string and bass is calculated on the p
 
 <p><img src="docs/images/song.png" width="100%" alt="Scene grid, timeline and style picker"></p>
 
-Rows are tracks, columns are scenes, boxes are clips. Tap a clip to hear it and tap a scene to hear its whole column. Changes land on the next bar, so the music never stumbles.
+Rows are tracks, each in its own colour. Columns are scenes, boxes are clips. Tap a clip to hear it and tap a scene to hear its whole column. Changes land on the next bar, so the music never stumbles.
 
 - **Next scene** writes a build, drop, break, lift or fill from the scene you have.
 - **Arrange for me** lays your scenes out as a whole song in one of four forms.
@@ -53,11 +53,11 @@ One page per instrument: its notes, its sound, and something to play it with. An
 - **Per clip:** New idea, Vary, Simpler, Busier, Fill and Mangle.
 - **Automation** drawn by hand or recorded from a knob.
 
-## Sound
+## Synth
 
 <p><img src="docs/images/sound.png" width="100%" alt="Macros and signal path, wavetable oscillator, effect chain"></p>
 
-Four macros cover most needs. Behind them is a complete synth.
+A place of its own in the bottom bar, for every track that is not a drum kit. Four macros cover most needs. Behind them is a complete synth.
 
 - **Three oscillators** with up to nine unison voices each, plus sub and noise.
 - **Two filters**, among them ladder, acid, comb, vowel and phaser.
@@ -127,7 +127,7 @@ Checked in 16 window sizes, from the cover screen of a flip phone to a desktop w
 
 ## Install
 
-1. [Download Monogrid 4.0](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.0.apk) on the phone.
+1. [Download Monogrid 4.1](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.1.apk) on the phone.
 2. Open the file and allow the install.
 3. If a Samsung phone blocks it, open Settings, Security and privacy, Auto Blocker, and turn it off for the install.
 
@@ -156,7 +156,8 @@ Monogrid has no internet permission, so nothing can leave the phone unless you s
 
 ## Releases
 
-- **[Monogrid 4.0](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.0.apk)** (latest)<br>Recordings, connections, every screen size. [Notes](CHANGELOG.md#40)
+- **[Monogrid 4.1](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.1.apk)** (latest)<br>Synth section and track colours. [Notes](CHANGELOG.md#41)
+- **[Monogrid 4.0](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.0.apk)**<br>Recordings, connections, every screen size. [Notes](CHANGELOG.md#40)
 - **[Monogrid 3.2.1](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-3.2.1.apk)**<br>New logo and app icon. [Notes](CHANGELOG.md#321)
 - **[Monogrid 3.2](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-3.2.apk)**<br>Ideas on the main screens, guided tour. [Notes](CHANGELOG.md#32)
 - **[Monogrid 3.1](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-3.1.apk)**<br>One connected flow: Song, Track, Mix. [Notes](CHANGELOG.md#31)

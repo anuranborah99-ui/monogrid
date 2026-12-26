@@ -2,6 +2,14 @@
 
 Every version installs over the ones before it and opens their songs. Android does not install an older version over a newer one.
 
+## 4.1
+
+26 December 2026
+
+- **Synth is a place of its own.** The bar at the bottom now has Song, Track, Synth and Mix. Synth shows every track that has one, with oscillators, filters, envelopes, matrix and effects, and larger keys with octave buttons.
+- **Colour.** Every instrument row has its own bright colour, from the grid and timeline to its knobs, keys, pads and mixer strip. Twelve colours, so no two tracks of a song share one.
+- Colours follow Material's roles and contrast rules in the dark and light theme.
+
 ## 4.0
 
 26 December 2026

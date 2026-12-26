@@ -96,3 +96,7 @@ Three places: Song, Track, Mix. `TrackScreen` joins small versions of NotesScree
 **Background.** `Background` is a media playback service. It runs only while something plays or a MIDI connection needs it, and only when switched on.
 
 **Screen sizes.** A page asks how much room it has, never which device it is on. Check new pages with `SizesTest` (text that collides or is cut, touch boxes that are too small) and `DeepTest` (every sheet, large text).
+
+## 4.1: Synth and colour
+Four places: Song, Track, Synth, Mix. Synth is `SoundScreen` with a track that is not a drum kit (`StudioView.synth()`); it hides drum tracks from the track row. A drum kit's sounds use the same page but belong to Track. `StudioView.openSynth` finds the right track.
+Track colours are Material roles made in `Look`: `track` with `onTrack`, `trackBox` with `onTrackBox`, and `tint` for a row, card or empty box. They are chosen by lightness as the eye sees it (OKLCH), so all twelve look equally bright. `LookTest` checks the contrast of every pair.

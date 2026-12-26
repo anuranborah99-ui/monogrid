@@ -938,9 +938,9 @@ final class PlayScreen extends Screen {
             float[] q = cells[i];
             int key = cellKey[i];
             boolean black = i >= blackFrom, fits = Theory.fits(key, p.key, p.scale), home = Theory.mod(key - p.key, 12) == 0, now = near(c, key);
-            int back = piano ? black ? k.dark ? k.surface : Look.mix(k.surface, k.on, 0.72f) : k.dark ? Look.mix(k.highest, k.on, 0.10f) : k.high : fits ? k.high : k.low;
-            if (now) back = Look.mix(back, ink, black ? 0.42f : k.dark ? 0.30f : 0.26f);
-            int name = piano && black && !k.dark && !now ? k.surface : now ? k.on : fits ? k.soft : k.faint;
+            int back = piano ? black ? k.dark ? k.surface : Look.mix(k.surface, k.on, 0.72f) : k.dark ? Look.mix(k.highest, k.on, 0.10f) : k.high : k.tint(k.surface, v.track, fits ? 0.38f : 0.15f);
+            if (now) back = piano ? Look.mix(back, ink, black ? 0.42f : k.dark ? 0.30f : 0.26f) : Look.mix(k.trackBox(v.track), ink, 0.22f);
+            int name = piano && black && !k.dark && !now ? k.surface : now ? piano ? k.on : k.onTrackBox(v.track) : fits ? k.soft : k.faint;
             if (hands.sounding(v.track, key)) { back = ink; name = k.onTrack(v.track); }
             u.round(q[0], q[1], q[2], q[3], piano ? 6 : 8, back);
             if (piano && black) u.outline(q[0], q[1], q[2], q[3], 6, k.dark ? k.line : k.surface, 1);
@@ -1123,7 +1123,7 @@ final class PlayScreen extends Screen {
             for (int n = 0; n < 2; n++) for (Hands.Touch o : n == 0 ? hands.stay : hands.touches) if (o.pad == i && o.kind == Hands.NOTES) on = o;
             Project.Chord c = on == null ? variant(i, rich) : on.chord;
             boolean now = heard != null && family(heard, chords[i]);
-            int back = on != null ? k.track(v.track) : now ? k.trackBox(v.track) : i == 7 ? k.low : k.high, ink = on != null ? k.onTrack(v.track) : now ? k.onTrackBox(v.track) : k.on;
+            int back = on != null ? k.track(v.track) : now ? k.trackBox(v.track) : k.tint(k.surface, v.track, i == 7 ? 0.2f : 0.42f), ink = on != null ? k.onTrack(v.track) : now ? k.onTrackBox(v.track) : k.on;
             u.round(a, q, z, y, 12, back);
             if (i == 7 && on == null && !now) u.outline(a, q, z, y, 12, k.line, 1);
             String order = "";

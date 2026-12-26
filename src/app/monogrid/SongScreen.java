@@ -136,19 +136,19 @@ final class SongScreen extends Screen {
         Project.Track k = v.project().tracks[t];
         Look c = u.k;
         boolean on = t == v.track, heard = v.project().audible(t);
-        if (on || u.hot(TRACK, t, 0)) u.piece(l, y + 2, r - 4, y + h - 2, 0, 10, on ? c.high : c.low);
+        u.piece(l, y + 2, r - 4, y + h - 2, 0, 10, !heard ? c.low : on ? c.trackBox(t) : c.tint(c.surface, t, u.hot(TRACK, t, 0) ? 0.7f : 0.42f));
         float top = y + 9, end = y + h - 9, level = StudioView.level(Math.max(v.s.engine.peakL[t], v.s.engine.peakR[t]));
-        u.round(l + 5, top, l + 8, end, 1.5f, heard ? Look.mix(c.surface, c.track(t), 0.38f) : c.highest);
+        u.round(l + 5, top, l + 8, end, 1.5f, heard ? Look.mix(c.surface, c.track(t), 0.5f) : c.highest);
         if (heard && level > 0) u.round(l + 5, end - (end - top) * level, l + 8, end, 1.5f, c.track(t));
         u.icon(Icons.track(k), l + 21, y + h / 2, 17, heard ? c.track(t) : c.faint);
         boolean big = r - l > 110;
         String more = k.mute ? "Muted" : k.solo ? "Solo" : big ? k.patch : null;
         float x = l + 34, room = r - 7 - x, cy = y + h / 2;
-        int ink = heard ? on ? c.on : c.soft : c.faint;
+        int ink = heard ? on ? c.onTrackBox(t) : c.on : c.faint;
         if (more == null || more.isEmpty()) name(u, k.name, x, cy, room, Ui.TINY, ink, Ui.LEFT);
         else {
             u.text(k.name, x, cy - 7, Ui.TINY, ink, Ui.LEFT, room);
-            u.text(more, x, cy + 7, Ui.TINY, k.solo ? c.primary : c.faint, Ui.LEFT, room);
+            u.text(more, x, cy + 7, Ui.TINY, k.solo ? c.track(t) : heard ? c.soft : c.faint, Ui.LEFT, room);
         }
         u.hit(TRACK, t, 0, l, y, r, y + h);
     }
@@ -314,14 +314,14 @@ final class SongScreen extends Screen {
         boolean on = t == v.track && s == v.scene, down = u.hot(CELL, t, s);
         u.hit(CELL, t, s, l - 2, y - 2, r + 2, b + 2);
         if (c == null) {
-            u.round(l, y, r, b, 8, down ? k.high : k.low);
-            u.icon("plus", (l + r) / 2, (y + b) / 2, on ? 16 : 12, on ? k.primary : k.line);
+            u.round(l, y, r, b, 8, k.tint(k.surface, t, !p.audible(t) ? 0.1f : down ? 0.5f : 0.2f));
+            u.icon("plus", (l + r) / 2, (y + b) / 2, on ? 16 : 12, on ? k.primary : Look.mix(k.surface, k.track(t), 0.45f));
             if (on) u.outline(l, y, r, b, 8, k.primary, 2);
             return;
         }
         boolean chosen = e.sceneOf(t) == s, runs = v.playing() && chosen, waits = v.playing() && !e.song && e.queuedOf(t) == s, heard = p.audible(t);
         int box = k.trackBox(t);
-        if (!heard) box = Look.mix(k.surface, box, 0.35f); else if (!runs && !(chosen && !e.song)) box = Look.mix(k.surface, box, k.dark ? 0.62f : 0.75f);
+        if (!heard) box = Look.mix(k.surface, box, 0.35f); else if (!runs && !(chosen && !e.song)) box = Look.mix(k.surface, box, k.dark ? 0.72f : 0.75f);
         u.round(l, y, r, b, 8, down ? Look.mix(box, k.on, 0.1f) : box);
         double at = runs ? e.clipTick(t, v.tick()) / (c.steps * (double) Project.TICKS) : -1;
         if (at >= 0) {
@@ -429,7 +429,7 @@ final class SongScreen extends Screen {
         for (int i = 0; i < p.tracks.length; i++) {
             float y = laneT + i * laneH - at.y;
             if (y > laneB || y + laneH < laneT) continue;
-            u.fill.setColor(i == v.track ? k.container : k.low);
+            u.fill.setColor(k.tint(k.surface, i, i == v.track ? 0.4f : 0.16f));
             u.c.drawRect(laneL, y + 1, laneR, y + laneH - 1, u.fill);
         }
         for (int q = first / step * step; q <= last; q += step) u.rule(x(q), laneT, x(q), floor, q % 4 == 0 ? k.highest : k.high, q % 4 == 0 && step == 1 ? 1.4f : 1);

@@ -51,7 +51,7 @@ final class MixScreen extends Screen {
 
     private int ink(int t) { return v.project().audible(t) ? v.look.track(t) : Look.mix(v.look.surface, v.look.track(t), 0.4f); }
 
-    private void card(Ui u, int i, float l, float t, float r, float b) { u.round(l, t, r, b, 12, i == v.track ? u.k.high : u.k.low); }
+    private void card(Ui u, int i, float l, float t, float r, float b) { u.round(l, t, r, b, 12, v.project().audible(i) ? u.k.tint(u.k.surface, i, i == v.track ? 0.5f : 0.22f) : u.k.low); }
 
     private void tall(Ui u, int i, Project.Track k, float l, float t, float r, float b) {
         float cx = (l + r) / 2;
@@ -100,7 +100,7 @@ final class MixScreen extends Screen {
     }
 
     private void state(Ui u, int id, int t, float l, float top, float r, float b, String s, boolean on, int back, int ink) {
-        u.round(l, top, r, b, on ? 14 : 8, on ? back : u.hot(id, t, 0) ? u.k.highest : t == v.track ? u.k.highest : u.k.high);
+        u.round(l, top, r, b, on ? 14 : 8, on ? back : v.project().audible(t) ? u.k.tint(u.k.high, t, u.hot(id, t, 0) ? 0.8f : 0.45f) : u.k.high);
         u.text(s, (l + r) / 2, (top + b) / 2, Ui.TINY, on ? ink : u.k.soft, Ui.CENTRE);
         u.hit(id, t, 0, l - 2, top - 2, r + 2, b + 2);
     }

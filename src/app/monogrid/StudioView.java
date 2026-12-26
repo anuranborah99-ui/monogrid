@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * The whole screen: top bar, one of three places (song, track, mix), transport and navigation, sheets on top. Sends fingers to the
+ * The whole screen: top bar, one of four places (song, track, synth, mix), transport and navigation, sheets on top. Sends fingers to the
  * screens and offers them the shared widgets for track controls.
  */
 final class StudioView extends View implements Session.Listener {
@@ -44,8 +44,8 @@ final class StudioView extends View implements Session.Listener {
 
     /** Pages. Notes, play and sound are the parts of a track, each with the whole page to itself. */
     static final int SONG = 0, NOTES = 1, PLAY = 2, SOUND = 3, MIX = 4, TRACK = 5, PAGES = 6;
-    private static final String[] TABS = {"Song", "Track", "Mix"}, TAB_ICONS = {"grid", "piano", "mixer"};
-    private static final int[] TAB_PAGE = {SONG, TRACK, MIX};
+    private static final String[] TABS = {"Song", "Track", "Synth", "Mix"}, TAB_ICONS = {"grid", "piano", "wave", "mixer"};
+    private static final int[] TAB_PAGE = {SONG, TRACK, SOUND, MIX};
 
     final Session s;
     final Host host;
@@ -120,6 +120,7 @@ final class StudioView extends View implements Session.Listener {
         track = t;
         if (sc >= 0) scene = sc;
         check();
+        if (s.project.tracks.length > 0 && !track().drums()) synthTrack = track;
         invalidate();
     }
 
@@ -135,21 +136,44 @@ final class StudioView extends View implements Session.Listener {
         grow = null;
         if (tab == TRACK && part(page)) grow = ((TrackScreen) pages[TRACK]).place[page].clone();
         turnAt = SystemClock.uptimeMillis();
+        before = tab;
         tab = page;
         pages[tab].shown();
         covered();
         invalidate();
     }
 
-    /** Is this page one part of a track, grown to full size? */
+    /** The page seen before this one, and the last chosen track that is not a drum kit. */
+    private int before, synthTrack = -1;
+
+    /** Can this page grow out of the track page? */
     static boolean part(int page) { return page == NOTES || page == PLAY || page == SOUND; }
+
+    /** The synth is a place of its own. A drum kit has no synth: its sounds stay a part of its track. */
+    boolean synth() { return tab == SOUND && !(s.project.tracks.length > 0 && track().drums()); }
+
+    /** Is a part of a track open at full size? */
+    private boolean inside() { return part(tab) && !synth(); }
+
+    /** Which button of the navigation is lit. */
+    private boolean here(int i) { return TAB_PAGE[i] == TRACK ? tab == TRACK || inside() : TAB_PAGE[i] == SOUND ? synth() : TAB_PAGE[i] == tab; }
+
+    /** Opens the synth, with the chosen track or the last one that has a synth. */
+    void openSynth() {
+        Project.Track[] ks = s.project.tracks;
+        int to = track < ks.length && !ks[track].drums() ? track : synthTrack >= 0 && synthTrack < ks.length && !ks[synthTrack].drums() ? synthTrack : -1;
+        for (int i = 0; i < ks.length && to < 0; i++) if (!ks[i].drums()) to = i;
+        if (to < 0) { ((SongScreen) pages[SONG]).addTrack(); say("Choose what the synth should play"); return; }
+        if (to != track) select(to, -1);
+        go(SOUND);
+    }
 
     /** One step out: from a part to its track, from anywhere else to the song. False at the top. */
     boolean back() {
         if (closeSheet()) return true;
         if (tour != null) { endTour(); return true; }
         if (tab == SONG) return false;
-        go(part(tab) ? TRACK : SONG);
+        go(inside() || synth() && before == TRACK ? TRACK : SONG);
         return true;
     }
 
@@ -535,10 +559,12 @@ final class StudioView extends View implements Session.Listener {
         float w = (r - 76 - x) / TABS.length;
         for (int i = 0; i < TABS.length; i++) {
             float cx = x + w * (i + 0.5f);
-            boolean here = TAB_PAGE[i] == tab || i == 1 && part(tab);
-            if (here) u.round(cx - 21, cy - 21, cx + 21, cy + 21, 14, look.second);
-            u.icon(TAB_ICONS[i], cx, cy - 6, 19, here ? look.onSecond : look.soft);
-            u.text(TABS[i], cx, cy + 12, Ui.TINY, here ? look.on : look.soft, Ui.CENTRE);
+            boolean here = here(i);
+            float half = Math.min(21, w / 2 - 1);
+            boolean named = here || w >= 44; // when it is tight only the open place shows its name
+            if (here) u.round(cx - half, cy - 21, cx + half, cy + 21, 14, look.second);
+            u.icon(TAB_ICONS[i], cx, named ? cy - 6 : cy, 19, here ? look.onSecond : look.soft);
+            if (named) u.text(TABS[i], cx, cy + 12, Ui.TINY, here ? look.on : look.soft, Ui.CENTRE);
             u.hit(S_TAB, i, 0, cx - w / 2, t, cx + w / 2, t + 52);
         }
     }
@@ -546,7 +572,7 @@ final class StudioView extends View implements Session.Listener {
     private boolean saying() { return tape != null || said != null && u.now - saidAt <= 4500 && sheets.isEmpty(); }
 
     private void tabItem(int i, float cx, float t, float w) {
-        boolean on = TAB_PAGE[i] == tab || i == 1 && part(tab);
+        boolean on = here(i);
         if (on) u.round(cx - 26, t + 4, cx + 26, t + 32, 14, look.second);
         else if (u.hot(S_TAB, i, 0)) u.round(cx - 26, t + 4, cx + 26, t + 32, 14, look.highest);
         u.icon(TAB_ICONS[i], cx, t + 18, 21, on ? look.onSecond : look.soft);
@@ -590,11 +616,12 @@ final class StudioView extends View implements Session.Listener {
     private void strip(float l, float t, float r) {
         u.owner(shell);
         u.spot("strip", l + 4, t + 2, r - 4, t + 44);
-        if (part(tab)) { u.iconButton(S_BACK, 0, l + 26, t + 22, "left", false, true); l += 44; }
+        if (inside()) { u.iconButton(S_BACK, 0, l + 26, t + 22, "left", false, true); l += 44; }
         Ui.Scroll q = u.scroll("tracks", l, t, r, t + 46, stripWide, 46, -1);
         Project.Track[] ks = project().tracks;
         float x = l + 12 - q.x, from = x;
         for (int i = 0; i < ks.length; i++) {
+            if (synth() && ks[i].drums()) continue;
             float w = Math.min(i == track ? 150 : 110, u.width(ks[i].name, Ui.SMALL) + 44);
             if (i == track && stripTrack != track) { // bring the chosen one into sight
                 stripTrack = track;
@@ -614,11 +641,11 @@ final class StudioView extends View implements Session.Listener {
     private void column(float l, float t, float b) {
         u.owner(shell);
         u.spot("strip", l + 4, t, l + 56, b - 4);
-        if (part(tab)) { u.iconButton(S_BACK, 0, l + 30, t + 20, "left", false, true); t += 42; }
+        if (inside()) { u.iconButton(S_BACK, 0, l + 30, t + 20, "left", false, true); t += 42; }
         Project.Track[] ks = project().tracks;
         Ui.Scroll q = u.scroll("track column", l, t, l + 56, b, 56, ks.length * 42 + 50, -1);
         float y = t + 2 - q.y;
-        for (int i = 0; i < ks.length; i++, y += 42) chip(i, l + 10, y, l + 50, y + 36, false);
+        for (int i = 0; i < ks.length; i++) if (!synth() || !ks[i].drums()) { chip(i, l + 10, y, l + 50, y + 36, false); y += 42; }
         if (ks.length < Project.MAX_TRACKS) u.iconButton(S_ADD, 0, l + 30, y + 18, "plus", false, true);
         u.endScroll();
     }
@@ -626,12 +653,12 @@ final class StudioView extends View implements Session.Listener {
     private void chip(int i, float l, float t, float r, float b, boolean named) {
         Project.Track k = project().tracks[i];
         boolean on = i == track, heard = project().audible(i);
-        int back = on ? look.trackBox(i) : u.hot(S_TRACK, i, 0) ? look.high : look.container, ink = on ? look.onTrackBox(i) : heard ? look.track(i) : look.faint;
+        int back = !heard ? on ? look.highest : look.container : on ? look.track(i) : look.tint(look.surface, i, u.hot(S_TRACK, i, 0) ? 0.85f : 0.55f), ink = !heard ? look.faint : on ? look.onTrack(i) : look.track(i);
         u.round(l, t, r, b, 10, back);
         u.icon(Icons.track(k), l + (named ? 17 : 20), (t + b) / 2 - 1, 17, ink);
-        if (named) u.text(k.name, l + 31, (t + b) / 2 - 1, Ui.SMALL, on ? ink : heard ? look.soft : look.faint, Ui.LEFT, r - l - 37);
+        if (named) u.text(k.name, l + 31, (t + b) / 2 - 1, Ui.SMALL, on ? ink : heard ? look.on : look.faint, Ui.LEFT, r - l - 37);
         float level = heard ? level(Math.max(s.engine.peakL[i], s.engine.peakR[i])) : 0;
-        if (level > 0) u.round(l + 8, b - 5, l + 8 + (r - l - 16) * level, b - 3, 1, look.track(i));
+        if (level > 0) u.round(l + 8, b - 5, l + 8 + (r - l - 16) * level, b - 3, 1, ink);
         u.hit(S_TRACK, i, 0, l - 3, t - 4, r + 3, b + 4);
     }
 
@@ -857,7 +884,7 @@ final class StudioView extends View implements Session.Listener {
                 case S_ADD: ((SongScreen) pages[SONG]).addTrack(); break;
                 case S_BACK: go(TRACK); break;
                 case S_TAPE: stopTape(); break;
-                case S_TAB: go(TAB_PAGE[a]); break;
+                case S_TAB: if (TAB_PAGE[a] == SOUND) openSynth(); else go(TAB_PAGE[a]); break;
                 case S_TITLE: StudioView.this.open(new SongsSheet()); break;
                 case S_UNDO: s.undo(); break;
                 case S_REDO: s.redo(); break;

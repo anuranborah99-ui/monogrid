@@ -15,7 +15,7 @@ final class SoundScreen extends Screen {
     // Touch ids.
     static final int T_NAME = 2, T_STEP_SOUND = 3, T_SAVE = 4, T_DICE = 5, T_TAB = 6, T_KEY = 7, T_STEP = 8, T_GO = 9, T_PICK = 10, T_WAVES = 11,
             G_TABLE = 12, G_FILTER = 13, G_ENV = 14, G_LFO = 15, T_SHAPE = 16, T_GRID = 17, T_PRESET = 18, T_DRAW = 19, T_RECORD = 60, W_ADD = 20, W_SOURCE = 21, W_TARGET = 22,
-            W_AMOUNT = 23, W_REMOVE = 24, X_OPEN = 25, X_GRIP = 26, X_MOVE = 27, P_PAD = 28, P_CHOOSE = 29, P_STEP = 30, W_TRY = 31;
+            W_AMOUNT = 23, W_REMOVE = 24, X_OPEN = 25, X_GRIP = 26, X_MOVE = 27, P_PAD = 28, P_CHOOSE = 29, P_STEP = 30, W_TRY = 31, T_OCTAVE = 32;
 
     private int tab = SIMPLE, drumTab = PADS;
     int osc, filter, env, lfo, pad, open = -1;
@@ -29,6 +29,8 @@ final class SoundScreen extends Screen {
     private float[] p;
     private int t, color;
     private boolean split;
+    /** The keys of the synth: how many octaves away from the usual place. */
+    private int octave;
     /** Content height of each tab in the frame before. */
     private final float[] tall = new float[NAMES.length];
     private Ui.Scroll page;
@@ -75,12 +77,18 @@ final class SoundScreen extends Screen {
         float w = r - l;
         if (split && !grown) {
             float mid = l + Math.max(262, Math.min(560, w * 0.44f)), foot = now == PADS ? b - 8 : b - 48;
-            if (now != PADS) keys(l + 16, b - 44, mid - 8);
+            if (now != PADS) keys(l + 16, b - 44, mid - 8, 38);
             side(now, l + 16, top + 4, mid - 8, foot);
             l = mid - 8;
         } else if (now != PADS) {
-            keys(l + 16, b - 42, Math.min(r - 16, l + 16 + 900));
-            b -= 48;
+            float e = Math.min(r - 16, l + 16 + 900);
+            if (b - top > 340) { // room for real keys
+                bigKeys(l + 16, b - 70, e);
+                b -= 76;
+            } else {
+                keys(l + 16, b - 42, e, 38);
+                b -= 48;
+            }
         }
         String name = "sound " + now + (split ? "w" : "") + (now == EFFECTS && split ? open : "");
         page = u.scroll(name, l, top, r, b, r - l, tall[now], -1);
@@ -151,8 +159,8 @@ final class SoundScreen extends Screen {
     }
 
     /** Eight notes of the song's scale, or the eight pads, to hear the sound at any time. */
-    private void keys(float l, float top, float r) {
-        strip[0] = l; strip[1] = top; strip[2] = r; strip[3] = top + 38;
+    private void keys(float l, float top, float r, float h) {
+        strip[0] = l; strip[1] = top; strip[2] = r; strip[3] = top + h;
         float w = (r - l - 7 * 4) / 8;
         for (int i = 0; i < 8; i++) {
             float x = l + i * (w + 4);
@@ -165,11 +173,27 @@ final class SoundScreen extends Screen {
                 u.icon(Drums.picture(sound(i)), x + w / 2, top + 19, 20, down ? u.k.onTrack(t) : u.k.soft);
                 continue;
             }
-            u.round(x, top, x + w, top + 38, 10, back);
             int note = key(v, i);
-            u.text(Theory.KEYS[note % 12], x + w / 2, top + 19, Ui.SMALL, down ? u.k.onTrack(t) : note % 12 == v.project().key ? u.k.on : u.k.faint, Ui.CENTRE);
+            if (!down) back = u.k.tint(u.k.surface, t, note % 12 == v.project().key ? 1 : 0.5f);
+            u.round(x, top, x + w, top + h, 10, back);
+            u.text(Theory.KEYS[note % 12], x + w / 2, top + h / 2, Ui.SMALL, down ? u.k.onTrack(t) : note % 12 == v.project().key ? u.k.onTrackBox(t) : u.k.soft, Ui.CENTRE);
         }
-        u.dragArea(T_KEY, 0, 0, l, top - 4, r, top + 42);
+        u.dragArea(T_KEY, 0, 0, l, top - 4, r, top + h + 4);
+        u.spot("play", l, top - 2, r, top + h + 2);
+    }
+
+    /** The keys with two buttons for lower and higher. */
+    private void bigKeys(float l, float top, float r) {
+        if (k.drums()) { keys(l, top, r, 38); return; }
+        keys(l + 40, top, r - 40, 64);
+        for (int d = -1; d <= 1; d += 2) {
+            float x = d < 0 ? l : r - 34;
+            boolean can = Math.abs(octave + d) <= 2;
+            u.round(x, top, x + 34, top + 64, 10, u.hot(T_OCTAVE, d, 0) ? u.k.highest : u.k.high);
+            u.icon(d < 0 ? "minus" : "plus", x + 17, top + 22, 16, can ? u.k.on : u.k.faint);
+            u.text("Octave", x + 17, top + 46, Ui.TINY, can ? u.k.soft : u.k.faint, Ui.CENTRE, 34);
+            if (can) u.hit(T_OCTAVE, d, 0, x - 6, top - 3, x + 37, top + 67);
+        }
     }
 
     /** What stands still on the left in a wide window. */
@@ -213,7 +237,7 @@ final class SoundScreen extends Screen {
 
     // ---- pieces ----
 
-    private void card(float l, float top, float r, float b) { u.round(l, top, r, b, 12, u.k.low); }
+    private void card(float l, float top, float r, float b) { u.round(l, top, r, b, 12, u.k.tint(u.k.surface, v.track, 0.2f)); }
 
     static int at(int osc, int slot) { return Params.OSC + osc * Params.OSC_SIZE + slot; }
 
@@ -1048,7 +1072,7 @@ final class SoundScreen extends Screen {
             float x = l + i % 4 * (w + 6), y = top + i / 4 * (h + 6), c = y + h / 2;
             boolean on = i == pad;
             float hit = Math.min(1, v.s.engine.padPeaks(t)[i] * 1.6f);
-            u.round(x, y, x + w, y + h, 12, Look.mix(on ? u.k.trackBox(t) : u.k.container, color, hit * 0.8f));
+            u.round(x, y, x + w, y + h, 12, Look.mix(on ? u.k.trackBox(t) : u.k.tint(u.k.surface, t, 0.35f), color, hit * 0.8f));
             int ink = hit > 0.55f ? u.k.onTrack(t) : on ? u.k.onTrackBox(t) : u.k.soft;
             u.icon(Drums.picture(sound(i)), x + w / 2, c - 9, 22, ink);
             u.text(Drums.label(sound(i)), x + w / 2, c + 14, Ui.TINY, ink, Ui.CENTRE, w - 8);
@@ -1104,7 +1128,7 @@ final class SoundScreen extends Screen {
     static int key(StudioView v, int i) {
         int[] s = Theory.SCALES[v.project().scale == 0 ? 1 : v.project().scale];
         int root = v.project().key + (v.track().role == Project.BASS ? 36 : 60) - (v.project().key > 6 ? 12 : 0);
-        return root + i / s.length * 12 + s[i % s.length];
+        return Project.range(root + ((SoundScreen) v.pages[StudioView.SOUND]).octave * 12 + i / s.length * 12 + s[i % s.length], 0, 127);
     }
 
     /** Plays the selected sound for a moment, unless the song already does. */
@@ -1293,6 +1317,7 @@ final class SoundScreen extends Screen {
         p = k.p;
         switch (id) {
             case T_NAME: v.open(new SoundSheet()); break;
+            case T_OCTAVE: octave = Project.range(octave + a, -2, 2); break;
             case T_STEP_SOUND: {
                 int n = k.drums() ? Drums.KITS.length : Patches.NAMES.length, i = factory();
                 if (i < 0) i = k.drums() ? 0 : first(k.role); else i = (i + a + n) % n;

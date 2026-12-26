@@ -109,7 +109,7 @@ final class TrackScreen extends Screen {
         float a = l + 12, z = r - 12, b = t + (low ? 44 : 108), cy = t + 22;
         set(StudioView.SOUND, a, t, z, b);
         u.spot("sound", a, t, z, b);
-        u.round(a, t, z, b, 14, q.low);
+        u.round(a, t, z, b, 14, q.tint(q.surface, v.track, 0.2f));
         zoom(u, StudioView.SOUND, r - 2, cy);
         float end = z - 42;
         if (low && v.low()) { u.iconButton(ZOOM, StudioView.PLAY, end - 18, cy, "piano", false, true); end -= 38; }

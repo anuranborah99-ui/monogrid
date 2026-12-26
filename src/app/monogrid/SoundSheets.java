@@ -115,7 +115,7 @@ final class SoundSheet extends Screen {
         u.endScroll();
         t += 48;
         if (rows.isEmpty()) {
-            u.paragraph(chip == MINE ? "Nothing saved yet. Save a sound with the disk button on the Sound page and it waits here, for every song."
+            u.paragraph(chip == MINE ? "Nothing saved yet. Save a sound with the disk button on the Synth page and it waits here, for every song."
                     : "No favourites yet. Tap the star beside a sound to keep it here.", l + 20, t + 16, r - l - 40, Ui.BODY, u.k.soft);
             return;
         }

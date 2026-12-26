@@ -9,16 +9,26 @@ public class TrackTest extends Phone {
   void shell(int id, int a) { Ui.Hit h = null; draw(); for (Ui.Hit x : v.u.hits) if (x.id == id && x.a == a && x.screen.getClass().getName().contains("StudioView$")) h = x; assertNotNull("shell " + id + "/" + a, h); tapAt(cx(h), cy(h)); }
   void open(int theme) throws Exception { launch(); theme(theme); s.create(Styles.make(1, 5)); s.prefs.edit().putInt("play.arp", 0).apply(); draw(); }
 
+  /** The synth is a place of its own: it leaves out drums, plays, and finds its way from any track. */
+  @Test public void synth() throws Exception {
+    open(2); v.select(0, 1); assertTrue(v.track().drums()); shell(5, 2); assertEquals(StudioView.SOUND, v.tab); assertTrue(v.synth()); assertFalse(v.track().drums()); assertNull(find(null, 18, 0, 0)); shot("synth_dark");
+    Ui.Hit k = need(SoundScreen.class, 7, 0, 0); ev(0, cx(k), cy(k)); wait(50); assertTrue(peak() > 0.01f); ev(1, cx(k), cy(k)); wait(50);
+    int a = SoundScreen.key(v, 0); tap(SoundScreen.class, SoundScreen.T_OCTAVE, 1, 0); assertEquals(a + 12, SoundScreen.key(v, 0));
+    assertTrue(v.back()); assertEquals(StudioView.SONG, v.tab);
+    v.select(2, 1); shell(5, 2); assertEquals(2, v.track); v.select(0, 1); assertFalse(v.synth()); draw(); shot("synth_kit"); assertTrue(v.back()); assertEquals(StudioView.TRACK, v.tab); shell(5, 2); assertEquals(2, v.track);
+    Project p = new Project(); p.addTrack(0); s.create(p); v.go(StudioView.SONG); draw(); shell(5, 2); assertEquals(StudioView.SONG, v.tab); assertNotNull(v.topSheet());
+  }
+  float peak() { float[] b = new float[512]; float m = 0; for (int i = 0; i < 40; i++) { s.engine.render(b, 256); for (float x : b) m = Math.max(m, Math.abs(x)); } return m; }
   @Test public void flow() throws Exception {
     open(2); assertEquals(StudioView.SONG, v.tab);
     tap(SongScreen.class, 7, 1, 1); assertTrue(v.playing()); assertEquals(StudioView.SONG, v.tab); tap(SongScreen.class, 7, 1, 1); assertEquals(StudioView.TRACK, v.tab); assertEquals(1, v.track); assertEquals(1, v.scene); run(1); shot("track_bass");
     // The same track on every part, one step back at a time.
     tap(T, TrackScreen.ZOOM, StudioView.NOTES, 0); assertEquals(StudioView.NOTES, v.tab); shot("track_notes"); assertTrue(v.back()); assertEquals(StudioView.TRACK, v.tab);
-    tap(T, TrackScreen.ZOOM, StudioView.SOUND, 0); shot("track_sound"); shell(20, 0); assertEquals(StudioView.TRACK, v.tab);
+    tap(T, TrackScreen.ZOOM, StudioView.SOUND, 0); shot("track_sound"); assertTrue(v.synth()); assertTrue(v.back()); assertEquals(StudioView.TRACK, v.tab);
     tap(T, TrackScreen.ZOOM, StudioView.PLAY, 0); shot("track_play"); shell(5, 1); assertEquals(StudioView.TRACK, v.tab);
     shell(18, 0); assertEquals(0, v.track); shot("track_drums"); shell(18, 0); assertTrue(v.topSheet() instanceof TrackSheet); v.closeSheet();
     shell(5, 0); assertEquals(StudioView.SONG, v.tab); assertFalse(v.back());
-    shell(5, 2); assertEquals(StudioView.MIX, v.tab); tap(MixScreen.class, 3, 2, 0); tap(MixScreen.class, 3, 2, 0); assertEquals(StudioView.TRACK, v.tab); assertEquals(2, v.track);
+    shell(5, 3); assertEquals(StudioView.MIX, v.tab); tap(MixScreen.class, 3, 2, 0); tap(MixScreen.class, 3, 2, 0); assertEquals(StudioView.TRACK, v.tab); assertEquals(2, v.track);
     // Choosing a scene is hearing it.
     tap(T, TrackScreen.SCENE, 0, 0); shot("track_scenes"); tap(ChoiceSheet.class, 1, 3, 0); assertEquals(3, v.scene); assertEquals(3, s.engine.queuedOf(2)); run(3); assertEquals(3, s.engine.sceneOf(2)); v.setPlaying(false);
   }
@@ -55,7 +65,7 @@ public class TrackTest extends Phone {
   void look(String n) throws Exception { String page = ""; for (int i = 0; i < 45 && v.tour != null; i++) { shot(n + (i < 10 ? "0" : "") + i); tap(Tour.class, Tour.NEXT, 0, 0); } assertNull(v.tour); assertTrue(s.flag("toured", false)); }
   void tour(String n, int theme) throws Exception { open(theme); v.select(1, 1); s.setFlag("toured", false); Learn.welcome(v); assertNotNull(v.tour); look(n); assertEquals(StudioView.MIX, v.tab); }
   @Test public void tours() throws Exception { tour("tour_", 2);
-    for (int p : new int[]{StudioView.NOTES, StudioView.SOUND, StudioView.PLAY}) { tab(p); shell(17, 0); look("tourp" + p + "_"); assertEquals(p, v.tab); }
+    for (int p : new int[]{StudioView.NOTES, StudioView.SOUND, StudioView.PLAY}) { tab(p); shell(17, 0); look("tourp" + p + "_"); assertEquals(p == StudioView.SOUND ? StudioView.MIX : p, v.tab); }
     // What is lit can be used, and the tour follows.
     tab(StudioView.SONG); ((SongScreen) v.pages[0]).view = 0; draw(); v.startTour(); tap(Tour.class, Tour.NEXT, 0, 0); tap(S, 7, 1, 1); assertEquals(StudioView.TRACK, v.tab); assertNotNull(v.tour); shot("tour_follow"); assertTrue(v.back()); assertNull(v.tour); assertEquals(StudioView.TRACK, v.tab);
     v.open(new HelpTopics()); shot("help_topics"); v.open(new HelpSheet("song")); shot("help_song"); v.closeSheet(); tap(HelpTopics.class, 2, 0, 0); assertNotNull(v.tour); v.endTour();
