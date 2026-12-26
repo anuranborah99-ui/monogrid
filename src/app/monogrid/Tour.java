@@ -90,7 +90,7 @@ final class Tour extends Screen {
                 l.add(new Step("panel", "Change the chosen clip", "New idea writes a fresh clip. Vary changes it a little. Simpler and Busier take notes away or add some. Fill ends it with a run-up, Mangle chops it into something strange. The arrow at the top undoes any of it."));
                 l.add(new Step("next", "Add more scenes", "Next scene writes what could follow the chosen one: a build, a drop, a break and more. Three or four scenes are enough for a song."));
                 l.add(new Step("bar", "What you hear", "The left button plays and stops. The name beside it is what plays now: one scene going round, or the whole song. Tap the name to switch."));
-                l.add(new Step("more", "Out into the world", "Behind these dots you export the song as sound, notes or one file, and link other gear under Connections: MIDI keyboards, grooveboxes, a shared clock and other music apps."));
+                l.add(new Step("more", "Out into the world", "Behind these dots you export the song as sound, notes or one file, and link other gear under Connections: MIDI keyboards, grooveboxes, a shared clock and other music apps. Feedback is there too, with help when something does not work."));
                 break;
             }
             case TIMELINE:

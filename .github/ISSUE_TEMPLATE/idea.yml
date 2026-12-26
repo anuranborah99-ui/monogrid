@@ -1,0 +1,15 @@
+name: Suggest an idea
+description: Something Monogrid should learn
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to do?
+      description: Describe the music you want to make, not only the button you miss.
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: How do you manage now?

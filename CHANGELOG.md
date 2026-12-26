@@ -2,6 +2,14 @@
 
 Every version installs over the ones before it and opens their songs. Android does not install an older version over a newer one.
 
+## 4.2
+
+26 December 2026
+
+- **Feedback.** A new page under the three dots: write a review, report a problem, suggest an idea, or look for a new version. Each opens a form in your browser.
+- **Troubleshooting.** Answers for silence, crackles, MIDI gear, files and more, in the app and on the project page.
+- **You see every report first.** It holds the version, phone model and window size. After a crash you can add the place in the code where it happened. No song names, no files, and nothing is sent by itself.
+
 ## 4.1
 
 26 December 2026

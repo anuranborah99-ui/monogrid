@@ -1,14 +1,13 @@
 package app.monogrid;
 
-import android.content.pm.PackageManager;
 import android.os.Build;
 
-/** The menu: export, lessons, help, visuals, settings. */
+/** The menu: export, connections, lessons, help, visuals, settings, feedback. */
 final class MoreSheet extends Screen {
-    private static final String[] NAMES = {"Export", "Connections", "Lessons", "Help", "Visuals", "Settings", "About"};
+    private static final String[] NAMES = {"Export", "Connections", "Lessons", "Help", "Visuals", "Settings", "Feedback", "About"};
     private static final String[] ABOUT = {"Save as sound, notes or song, and share", "MIDI, clock, other apps and files", "How songs are made, step by step",
-        "What every page and control does", "Watch the music full screen", "Look, recording, timing and tuning", "Version and thanks"};
-    private static final String[] ICONS = {"share", "link", "school", "help", "image", "settings", "song"};
+        "What every page and control does", "Watch the music full screen", "Look, recording, timing and tuning", "Review, report a problem, get help", "Version and thanks"};
+    private static final String[] ICONS = {"share", "link", "school", "help", "image", "settings", "chat", "song"};
 
     MoreSheet() {}
 
@@ -34,6 +33,7 @@ final class MoreSheet extends Screen {
         else if (a == 3) v.open(new HelpTopics());
         else if (a == 4) v.fill(new Stage());
         else if (a == 5) v.open(new SettingsSheet());
+        else if (a == 6) v.open(new FeedbackSheet());
         else v.open(new AboutSheet());
     }
 }
@@ -297,15 +297,9 @@ final class AboutSheet extends Screen {
         return h;
     }
 
-    private String version() {
-        try {
-            return "Version " + v.getContext().getPackageManager().getPackageInfo(v.getContext().getPackageName(), 0).versionName;
-        } catch (PackageManager.NameNotFoundException e) { return ""; }
-    }
-
     @Override void draw(Ui u, float l, float t, float r, float b) {
         u.text("Monogrid", l + 20, t + 12, Ui.TITLE, u.k.on, Ui.LEFT);
-        u.text(version(), l + 20, t + 36, Ui.NOTE, u.k.faint, Ui.LEFT);
+        u.text("Version " + Feedback.version(v.getContext()), l + 20, t + 36, Ui.NOTE, u.k.faint, Ui.LEFT);
         t += 60;
         for (int i = 0; i < TEXT.length; i++) {
             if (head(i)) { u.text(TEXT[i], l + 20, t + 12, Ui.SUBHEAD, u.k.on, Ui.LEFT); t += 26; }

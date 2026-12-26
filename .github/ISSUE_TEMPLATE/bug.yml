@@ -1,0 +1,51 @@
+name: Report a problem
+description: Something does not work or Monogrid stopped by itself
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Thank you for helping. Everybody can read this page, so leave out private things. [Troubleshooting](https://github.com/anuranborah99-ui/monogrid/blob/main/docs/TROUBLESHOOTING.md) may already have the answer."
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened?
+      description: And what did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can it be made to happen again?
+      placeholder: |
+        1. Open a new Techno song
+        2. Tap the bass clip twice
+        3. ...
+  - type: input
+    id: version
+    attributes:
+      label: Monogrid version
+      description: Three dots, About
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and Android version
+    validations:
+      required: true
+  - type: input
+    id: window
+    attributes:
+      label: Window size
+      description: Filled in when you start from the app
+  - type: input
+    id: gear
+    attributes:
+      label: Connected gear
+      description: Headphones, MIDI keyboard, audio interface
+  - type: textarea
+    id: crash
+    attributes:
+      label: Crash details
+      description: Filled in when you start from the app
+      render: text

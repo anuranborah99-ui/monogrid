@@ -6,6 +6,7 @@ import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
 import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
@@ -41,6 +42,7 @@ public final class MainActivity extends Activity implements StudioView.Host {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        Feedback.watch(this);
         session = new Session(this);
         session.engine.pool = new Pool(2, new Pool.Setup() {
             @Override public void ready() {
@@ -219,6 +221,12 @@ public final class MainActivity extends Activity implements StudioView.Host {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTICE);
         }
     }
+
+    @Override public void browse(String page) {
+        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(page))); } catch (ActivityNotFoundException e) { view.say("This phone has no browser to open the page with"); }
+    }
+
+    @Override public void copy(String text) { getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Monogrid", text)); }
 
     @Override public void pick(int what) {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(what == StudioView.PICK_SOUND ? "audio/*" : "*/*");

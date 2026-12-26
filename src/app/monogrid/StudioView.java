@@ -31,6 +31,9 @@ final class StudioView extends View implements Session.Listener {
         void withMicrophone(Runnable then);
         /** Lets the person choose a file: PICK_SOUND and so on. */
         void pick(int what);
+        /** Opens a page in the browser. */
+        void browse(String page);
+        void copy(String text);
         /** Asks to show a notification while the app sounds in the background. */
         void allowNotice();
     }
@@ -93,7 +96,7 @@ final class StudioView extends View implements Session.Listener {
         setFocusableInTouchMode(true);
         setDefaultFocusHighlightEnabled(false);
         requestFocus();
-        post(new Runnable() { @Override public void run() { Learn.welcome(StudioView.this); } });
+        post(new Runnable() { @Override public void run() { Learn.welcome(StudioView.this); Feedback.ask(StudioView.this); } });
     }
 
     // ---- shortcuts ----

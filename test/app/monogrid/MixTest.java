@@ -89,7 +89,7 @@ public class MixTest extends Phone {
     tap(x, 4, 0, 0); shot("settings_snap"); tap(ChoiceSheet.class, 1, 0, 0); assertEquals(0, v.recorder.snap); tap(x, 5, 0, 0); tap(ChoiceSheet.class, 1, 1, 0); assertEquals(4, s.engine.launchSteps);
     v.recorder.snap = 24; s.engine.launchSteps = 16; SettingsSheet.restore(v); assertEquals(0, v.recorder.snap); assertEquals(4, s.engine.launchSteps);
     tap(x, 6, 0, 0); Class<?> t = SettingsSheet.TuningSheet.class; for (int i = 5; i >= 0; i--) { tap(t, 1, i, 0); assertEquals(i, SettingsSheet.tuning(s.project)); if (i == 1) shot("settings_tuning"); } s.undo(); assertEquals(1, SettingsSheet.tuning(s.project)); assertEquals(1, SettingsSheet.tuning(Project.load(s.project.save())));
-    v.closeSheets(); v.open(new MoreSheet()); tap(MoreSheet.class, 1, 6, 0); assertTrue(v.topSheet() instanceof AboutSheet); shot("about"); v.closeSheets(); v.open(new MoreSheet()); tap(MoreSheet.class, 1, 4, 0); assertTrue(v.full instanceof Stage); v.closeSheet();
+    v.closeSheets(); v.open(new MoreSheet()); tap(MoreSheet.class, 1, 7, 0); assertTrue(v.topSheet() instanceof AboutSheet); shot("about"); v.closeSheets(); v.open(new MoreSheet()); tap(MoreSheet.class, 1, 4, 0); assertTrue(v.full instanceof Stage); v.closeSheet();
   }
   @Test public void help() throws Exception {
     begin(2); Map<String, Integer> seen = new HashMap<>();

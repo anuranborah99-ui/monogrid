@@ -1,0 +1,33 @@
+name: Write a review
+description: Tell others how Monogrid works for you
+title: "Review: "
+labels: [review]
+body:
+  - type: input
+    id: stars
+    attributes:
+      label: Stars
+      placeholder: 1 to 5
+    validations:
+      required: true
+  - type: textarea
+    id: review
+    attributes:
+      label: Your review
+      description: What do you make with it? What works well, and what does not?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Monogrid version
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and Android version
+  - type: checkboxes
+    id: quote
+    attributes:
+      label: Quoting
+      options:
+        - label: This review may be quoted on the project page and in videos, with my GitHub name

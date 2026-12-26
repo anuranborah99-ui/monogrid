@@ -293,7 +293,22 @@ final class Help {
             "Watch the music", "Full-screen pictures drawn from what is playing. Tap or swipe to change them, and use the back gesture to return."},
         {"learn", "Lessons", "school",
             "One idea at a time", "Each lesson takes about a minute: read, compare, then try it.",
-            "Your song is safe", "Lessons open a practice song of their own. At the end you can keep it or go back to yours."}};
+            "Your song is safe", "Lessons open a practice song of their own. At the end you can keep it or go back to yours."},
+        {"trouble", "Something does not work", "help",
+            "No sound", "Turn up the media volume while a song plays. Then look in Mix whether the track is muted or another one is on solo, and whether its slider is up.",
+            "Crackles or gaps", "Close other apps and turn off battery saving. If it goes on, lower Unison or switch off effects on the biggest sounds. A finished export never crackles, however full the song is.",
+            "Sound comes too late", "Bluetooth headphones always delay sound. Use a cable or the phone's speaker when you play along or record.",
+            "A MIDI device does not show up", "Unlock the phone, plug the device in again and try another cable, because some only charge. Pair Bluetooth gear in a Bluetooth MIDI app first. It then appears under Connections.",
+            "The microphone hears nothing", "Allow the microphone for Monogrid in the phone's settings, and close calls and other apps that use it.",
+            "Music stops when I leave the app", "Switch on Keep sounding in the background under Connections. If it still stops, set the battery use of Monogrid to unrestricted in the phone's settings.",
+            "A file does not open", "Use Open a file in the list of songs. Monogrid reads its own songs, MIDI files, WAV, MP3, M4A, FLAC and OGG, and takes the first minute of long sounds.",
+            "Something was changed by mistake", "The arrow at the top takes back one step at a time. Every song is saved by itself, and the ones before it are in the list behind the song's name.",
+            "Still stuck", "Open the three dots, then Feedback, then Report a problem."},
+        {"feedback", "Feedback", "chat",
+            "Reviews and ideas", "They open a form in your browser and everybody can read them, so leave out private things. The form needs a free GitHub account.",
+            "Reports", "A report holds the version of Monogrid, the model of the phone, its Android version and the size of the window. You see all of it before it goes anywhere.",
+            "After a crash", "When Monogrid stops by itself, it writes down the place in its code. No song names or music are in it, it stays on the phone, and you decide whether a report includes it.",
+            "Without an account", "Copy the report and paste it wherever you can reach the makers, such as a comment under the video."}};
 
     /** The page for a key. Unknown keys lead to the overview. */
     static String[] topic(String key) {

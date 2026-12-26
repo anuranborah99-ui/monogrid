@@ -1,17 +1,18 @@
 <p><img src="docs/images/hero.png" width="100%" alt="Monogrid: a groovebox, wavetable synth and song studio for Android"></p>
 
 <p align="center">
-  <img src="docs/badges/version.svg" alt="Version 4.1">
+  <img src="docs/badges/version.svg" alt="Version 4.2">
   <img src="docs/badges/android.svg" alt="Android 10 or later">
-  <img src="docs/badges/size.svg" alt="APK 599 kB">
+  <img src="docs/badges/size.svg" alt="APK 603 kB">
   <img src="docs/badges/libraries.svg" alt="No libraries">
   <img src="docs/badges/internet.svg" alt="No internet permission">
 </p>
 
 <p align="center">
-  <b><a href="https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.1.apk">Download the APK</a></b>
+  <b><a href="https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.2.apk">Download the APK</a></b>
   &nbsp;·&nbsp; <a href="#first-song">First song</a>
   &nbsp;·&nbsp; <a href="#releases">Releases</a>
+  &nbsp;·&nbsp; <a href="#help-and-feedback">Help</a>
   &nbsp;·&nbsp; <a href="#how-it-works">How it works</a>
 </p>
 
@@ -29,7 +30,7 @@ No samples come with the app. Every drum, string and bass is calculated on the p
 - **68** wavetables, **13** warps, **15** filter types
 - **8** effects per track, **16** live effects for performing
 - **21** scales and **30** chord types
-- **10** lessons and **19** help pages
+- **10** lessons and **21** help pages
 
 ## Song
 
@@ -127,7 +128,7 @@ Checked in 16 window sizes, from the cover screen of a flip phone to a desktop w
 
 ## Install
 
-1. [Download Monogrid 4.1](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.1.apk) on the phone.
+1. [Download Monogrid 4.2](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.2.apk) on the phone.
 2. Open the file and allow the install.
 3. If a Samsung phone blocks it, open Settings, Security and privacy, Auto Blocker, and turn it off for the install.
 
@@ -152,11 +153,21 @@ Files are saved on the phone in `Music/Monogrid`.
 
 ## Privacy
 
-Monogrid has no internet permission, so nothing can leave the phone unless you share it. No account, no ads, no tracking. The microphone is used only while you hum or record. What you hum is analysed on the phone and not saved. Sounds you record are kept inside the app and left out of cloud backups.
+Monogrid has no internet permission, so nothing can leave the phone unless you share it. No account, no ads, no tracking. The microphone is used only while you hum or record. What you hum is analysed on the phone and not saved. Sounds you record are kept inside the app and left out of cloud backups. After a crash the app notes the place in its code, on the phone only. You decide whether to put it in a report.
+
+## Help and feedback
+
+- [Troubleshooting](docs/TROUBLESHOOTING.md): no sound, crackles, MIDI, files, blocked installs.
+- [Report a problem](https://github.com/anuranborah99-ui/monogrid/issues/new?template=bug.yml)
+- [Suggest an idea](https://github.com/anuranborah99-ui/monogrid/issues/new?template=idea.yml)
+- [Write a review](https://github.com/anuranborah99-ui/monogrid/issues/new?template=review.yml), or [read what others say](https://github.com/anuranborah99-ui/monogrid/issues?q=label%3Areview)
+
+The same is in the app under the three dots, Feedback. There the version and phone are filled in, and you see the report before it goes anywhere.
 
 ## Releases
 
-- **[Monogrid 4.1](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.1.apk)** (latest)<br>Synth section and track colours. [Notes](CHANGELOG.md#41)
+- **[Monogrid 4.2](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.2.apk)** (latest)<br>Reviews, problem reports and troubleshooting. [Notes](CHANGELOG.md#42)
+- **[Monogrid 4.1](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.1.apk)**<br>Synth section and track colours. [Notes](CHANGELOG.md#41)
 - **[Monogrid 4.0](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.0.apk)**<br>Recordings, connections, every screen size. [Notes](CHANGELOG.md#40)
 - **[Monogrid 3.2.1](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-3.2.1.apk)**<br>New logo and app icon. [Notes](CHANGELOG.md#321)
 - **[Monogrid 3.2](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-3.2.apk)**<br>Ideas on the main screens, guided tour. [Notes](CHANGELOG.md#32)
@@ -173,7 +184,7 @@ Every APK is signed with the same key. Checksums are in [`SHA256SUMS`](releases/
 
 <p><img src="docs/images/architecture.png" width="100%" alt="From an idea to sound: writers, project, engine, tracks, master and output"></p>
 
-About 30,000 lines of plain Java in 64 files, with no libraries.
+About 30,000 lines of plain Java in 65 files, with no libraries.
 
 - **Sound.** The engine renders blocks of 64 frames at 48 kHz. The audio thread never allocates, locks or waits for a file.
 - **Music.** Styles, scenes and variations are written from rules about rhythm, harmony and voice leading. No network and no AI model.

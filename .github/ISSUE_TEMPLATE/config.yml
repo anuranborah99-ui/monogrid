@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Troubleshooting
+    url: https://github.com/anuranborah99-ui/monogrid/blob/main/docs/TROUBLESHOOTING.md
+    about: No sound, crackles, MIDI, files, or the install is blocked? Look here first.
