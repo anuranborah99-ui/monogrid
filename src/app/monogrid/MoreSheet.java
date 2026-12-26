@@ -150,8 +150,8 @@ final class ColourSheet extends Screen {
 
     /** The choice in use. Phones before Android 12 have no wallpaper colours and use those of the song. */
     static int now(StudioView v) {
-        int own = v.s.prefs.getInt("colours", 0);
-        return own > 0 ? Math.min(own, Look.THEMES.length) + 1 : Build.VERSION.SDK_INT >= 31 && v.s.flag("wallpaper", true) ? 0 : 1;
+        int own = v.own();
+        return own > 0 ? own + 1 : Build.VERSION.SDK_INT >= 31 && v.s.flag("wallpaper", true) ? 0 : 1;
     }
 
     private static int columns(float width) { return width > 760 ? 4 : width > 520 ? 3 : 2; }

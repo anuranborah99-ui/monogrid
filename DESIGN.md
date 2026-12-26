@@ -101,5 +101,7 @@ Three places: Song, Track, Mix. `TrackScreen` joins small versions of NotesScree
 Four places: Song, Track, Synth, Mix. Synth is `SoundScreen` with a track that is not a drum kit (`StudioView.synth()`); it hides drum tracks from the track row. A drum kit's sounds use the same page but belong to Track. `StudioView.openSynth` finds the right track.
 Track colours are Material roles made in `Look`: `track` with `onTrack`, `trackBox` with `onTrackBox`, and `tint` for a row, card or empty box. They are chosen by lightness as the eye sees it (OKLCH), so all twelve look equally bright. `LookTest` checks the contrast of every pair.
 
+Colours come from `Look.theme` (six themes, Graphite first) or `Look.set` (grown from the wallpaper or the song). A theme is one row of numbers: hue and strength of its surfaces, of its accent, and strength of the tracks. The lightness steps are shared, so a new theme only needs a row, a name and a line about it.
+
 ## 4.2: feedback
 `Feedback` writes the text of a report, builds links to the forms in `.github/ISSUE_TEMPLATE`, and keeps the last crash in `noBackupFilesDir`: kinds of errors and places in the code, never messages, because those can hold names. The field names in the links are the ids in the forms; `FeedbackTest` checks that they match. Troubleshooting is the help topic "trouble" and `docs/TROUBLESHOOTING.md`; change both together.

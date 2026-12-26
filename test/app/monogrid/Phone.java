@@ -17,7 +17,7 @@ public abstract class Phone {
   void wait(int ms) { ShadowLooper.idleMainLooper(ms, TimeUnit.MILLISECONDS); }
   /** Renders sound as if the audio thread ran. */
   void run(double sec) { float[] b = new float[512]; for (int i = 0; i < sec * 48000 / 256; i++) s.engine.render(b, 256); }
-  void theme(int n) { s.prefs.edit().putInt("theme", n).apply(); s.setFlag("wallpaper", false); draw(); }
+  void theme(int n) { s.prefs.edit().putInt("theme", n).putInt("colours", 1).apply(); v.colours(); draw(); }
   /** Topmost touch box with this id and numbers on a screen (null: any). */
   Ui.Hit find(Class<?> screen, int id, int a, int b) { draw(); for (int i = v.u.hits.size() - 1; i >= 0; i--) { Ui.Hit h = v.u.hits.get(i); if (h.id == id && h.a == a && h.b == b && h.scroll == null && (screen == null || screen.isInstance(h.screen))) return h; } return null; }
   Ui.Hit need(Class<?> c, int id, int a, int b) { Ui.Hit h = find(c, id, a, b); assertNotNull("nothing to touch: " + c + " " + id + "/" + a + "/" + b, h); return h; }

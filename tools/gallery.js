@@ -40,6 +40,7 @@ const pages = {
   screens: `<div class="panel" style="width:1600px;--a:#233A4A"><div class="row" style="align-items:center">${phone('tablet_track', 990, 'padding:20px;border-radius:44px').replace(/border-radius:94(\.\d+)?px/, 'border-radius:26px')}${phone('fold_track', 480, 'padding:14px;border-radius:36px').replace(/border-radius:45(\.\d+)?px/, 'border-radius:24px')}</div></div>`,
   learn: panel(['tour2', 'lesson', 'help'], '#26324C'),
   visuals: panel(['stage0', 'stage1', 'stage3'], '#43282A'),
+  themes: panel(['theme2d_song', 'theme3d_track', 'theme4d_mix'], '#2C3350'),
   light: panel(['light_song', 'light_bass', 'light_mix'], '#5A4630'),
   wide: `<div class="panel" style="width:1600px;--a:#2B2648"><div class="row">${phone('wide_track', 1400, 'padding:24px;border-radius:78px').replace(/border-radius:133px/, 'border-radius:56px')}</div></div>`,
   social: `<div class="panel" style="width:1280px;height:640px;border-radius:0;--a:#2B2648">

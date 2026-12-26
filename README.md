@@ -1,15 +1,15 @@
 <p><img src="docs/images/hero.png" width="100%" alt="Monogrid: a groovebox, wavetable synth and song studio for Android"></p>
 
 <p align="center">
-  <img src="docs/badges/version.svg" alt="Version 4.2">
+  <img src="docs/badges/version.svg" alt="Version 4.3">
   <img src="docs/badges/android.svg" alt="Android 10 or later">
-  <img src="docs/badges/size.svg" alt="APK 603 kB">
+  <img src="docs/badges/size.svg" alt="APK 607 kB">
   <img src="docs/badges/libraries.svg" alt="No libraries">
   <img src="docs/badges/internet.svg" alt="No internet permission">
 </p>
 
 <p align="center">
-  <b><a href="https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.2.apk">Download the APK</a></b>
+  <b><a href="https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.3.apk">Download the APK</a></b>
   &nbsp;·&nbsp; <a href="#first-song">First song</a>
   &nbsp;·&nbsp; <a href="#releases">Releases</a>
   &nbsp;·&nbsp; <a href="#help-and-feedback">Help</a>
@@ -120,6 +120,12 @@ Five full-screen visuals, drawn from the notes and the sound being played.
 
 Checked in 16 window sizes, from the cover screen of a flip phone to a desktop window, and with large system text.
 
+## Themes
+
+<p><img src="docs/images/themes.png" width="100%" alt="Song in Midnight, Track in Forest and Mix in Plum"></p>
+
+Graphite, Midnight, Forest, Plum, Clay and Black, each with a dark and a light side. The app can also match your wallpaper or the style of the song.
+
 ## Light, dark and sideways
 
 <p><img src="docs/images/light.png" width="100%" alt="Song, Track and Mix in the light theme"></p>
@@ -128,7 +134,7 @@ Checked in 16 window sizes, from the cover screen of a flip phone to a desktop w
 
 ## Install
 
-1. [Download Monogrid 4.2](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.2.apk) on the phone.
+1. [Download Monogrid 4.3](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.3.apk) on the phone.
 2. Open the file and allow the install.
 3. If a Samsung phone blocks it, open Settings, Security and privacy, Auto Blocker, and turn it off for the install.
 
@@ -166,7 +172,8 @@ The same is in the app under the three dots, Feedback. There the version and pho
 
 ## Releases
 
-- **[Monogrid 4.2](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.2.apk)** (latest)<br>Reviews, problem reports and troubleshooting. [Notes](CHANGELOG.md#42)
+- **[Monogrid 4.3](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.3.apk)** (latest)<br>Six themes. [Notes](CHANGELOG.md#43)
+- **[Monogrid 4.2](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.2.apk)**<br>Reviews, problem reports and troubleshooting. [Notes](CHANGELOG.md#42)
 - **[Monogrid 4.1](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.1.apk)**<br>Synth section and track colours. [Notes](CHANGELOG.md#41)
 - **[Monogrid 4.0](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.0.apk)**<br>Recordings, connections, every screen size. [Notes](CHANGELOG.md#40)
 - **[Monogrid 3.2.1](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-3.2.1.apk)**<br>New logo and app icon. [Notes](CHANGELOG.md#321)

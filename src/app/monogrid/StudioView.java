@@ -193,13 +193,16 @@ final class StudioView extends View implements Session.Listener {
         return Styles.COLOURS[Project.range(s.project.style, 0, Styles.COLOURS.length - 1)];
     }
 
+    /** The theme chosen, from 1, or 0 for colours of the wallpaper or the song. It starts with Graphite, unless the wallpaper was set by hand before there were themes. */
+    int own() { return Project.range(s.prefs.getInt("colours", s.prefs.contains("wallpaper") ? 0 : 1), 0, Look.THEMES.length); }
+
     void colours() {
         int seed = seed(Build.VERSION.SDK_INT >= 31 && s.flag("wallpaper", true));
         int theme = s.prefs.getInt("theme", 0); // 0 follows the phone, 1 light, 2 dark
         boolean night = (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
                 == android.content.res.Configuration.UI_MODE_NIGHT_YES;
         boolean dark = theme == 2 || theme == 0 && night;
-        int own = Math.min(s.prefs.getInt("colours", 0), Look.THEMES.length) - 1; // 0 grows them from the wallpaper or the song
+        int own = own() - 1; // below 0 they grow from the wallpaper or the song
         if (own >= 0) { if (look.theme != own || look.dark != dark) look.theme(own, dark); }
         else if (look.theme >= 0 || look.seed != seed || look.dark != dark || look.on == 0) look.set(seed, dark);
         if (Build.VERSION.SDK_INT >= 30 && getWindowInsetsController() != null) {

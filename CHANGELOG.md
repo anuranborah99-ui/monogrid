@@ -2,6 +2,15 @@
 
 Every version installs over the ones before it and opens their songs. Android does not install an older version over a newer one.
 
+## 4.3
+
+26 December 2026
+
+- **Six themes.** Graphite, Midnight, Forest, Plum, Clay and Black, each with a dark and a light side. Open the three dots, Settings, Colours, and tap a picture to wear it.
+- **Graphite is the new start.** Wallpaper colours and colours that follow the song's style are still there. If you set wallpaper colours by hand before, your choice stays.
+- Every theme keeps one bright colour per track and passes the same contrast checks.
+- The level meter of a track on the Song page now runs along the bottom of its name.
+
 ## 4.2
 
 26 December 2026
