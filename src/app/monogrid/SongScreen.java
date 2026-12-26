@@ -137,10 +137,9 @@ final class SongScreen extends Screen {
         Look c = u.k;
         boolean on = t == v.track, heard = v.project().audible(t);
         u.piece(l, y + 2, r - 4, y + h - 2, 0, 10, !heard ? c.low : on ? c.trackBox(t) : c.tint(c.surface, t, u.hot(TRACK, t, 0) ? 0.7f : 0.42f));
-        float top = y + 9, end = y + h - 9, level = StudioView.level(Math.max(v.s.engine.peakL[t], v.s.engine.peakR[t]));
-        u.round(l + 5, top, l + 8, end, 1.5f, heard ? Look.mix(c.surface, c.track(t), 0.5f) : c.highest);
-        if (heard && level > 0) u.round(l + 5, end - (end - top) * level, l + 8, end, 1.5f, c.track(t));
-        u.icon(Icons.track(k), l + 21, y + h / 2, 17, heard ? c.track(t) : c.faint);
+        float level = StudioView.level(Math.max(v.s.engine.peakL[t], v.s.engine.peakR[t]));
+        if (heard && level > 0) u.round(l + 12, y + h - 7, l + 12 + (r - l - 24) * level, y + h - 5, 1, c.track(t));
+        u.icon(Icons.track(k), l + 19, y + h / 2, 17, heard ? c.track(t) : c.faint);
         boolean big = r - l > 110;
         String more = k.mute ? "Muted" : k.solo ? "Solo" : big ? k.patch : null;
         float x = l + 34, room = r - 7 - x, cy = y + h / 2;

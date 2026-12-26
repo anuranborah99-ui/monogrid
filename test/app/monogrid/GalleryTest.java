@@ -21,6 +21,15 @@ public class GalleryTest extends Phone {
   @Test public void tour() throws Exception { song(3, 5, 2); v.startTour(); take("tour1"); for (int i = 0; i < 2; i++) tap(Tour.class, Tour.NEXT, 0, 0); take("tour2"); v.endTour(); v.open(new HelpSheet("song")); take("help"); v.closeSheets(); v.open(new LessonsSheet()); take("lessons"); v.closeSheets(); v.open(new LessonSheet(4)); run(1); take("lesson"); }
   @Test public void stage() throws Exception { song(3, 5, 2); Stage g = new Stage(); v.fill(g); for (int i = 0; i < 5; i++) { g.pick(i); for (int k = 0; k < 40; k++) { run(.03); wait(30); draw(); } shot("g_stage" + i); } }
   @Test @Config(qualifiers = "w780dp-h360dp-land-xxhdpi") public void wide() throws Exception { song(3, 5, 2); take("wide_song"); tab(StudioView.TRACK); take("wide_track"); }
+  /** Song, Track and Mix in every theme, dark and light. */
+  @Test public void themes() throws Exception {
+    song(3, 5, 2);
+    for (int i = 1; i <= Look.THEMES.length; i++) for (int d = 2; d > 0; d--) {
+      s.prefs.edit().putInt("colours", i).putInt("theme", d).commit(); v.colours(); String n = "theme" + i + (d == 2 ? "d" : "l") + "_";
+      tab(StudioView.SONG); take(n + "song"); tab(StudioView.TRACK); take(n + "track"); tab(StudioView.MIX); take(n + "mix");
+    }
+    s.prefs.edit().putInt("colours", 1).putInt("theme", 2).commit(); v.colours(); v.open(new ColourSheet()); take("colours");
+  }
   /** A sound of the song recorded, and the page of connections. */
   @Test public void connect() throws Exception {
     song(3, 5, 2); v.open(new RecordSheet(-1)); take("record");

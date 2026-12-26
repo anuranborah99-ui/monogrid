@@ -187,14 +187,21 @@ final class StudioView extends View implements Session.Listener {
     private float[] grow;
     private long turnAt;
 
+    /** The colour everything grows from: that of the phone's wallpaper, or of the song's style. */
+    int seed(boolean wallpaper) {
+        if (wallpaper && Build.VERSION.SDK_INT >= 31) return getContext().getColor(android.R.color.system_accent1_500);
+        return Styles.COLOURS[Project.range(s.project.style, 0, Styles.COLOURS.length - 1)];
+    }
+
     void colours() {
-        int seed = Styles.COLOURS[Project.range(s.project.style, 0, Styles.COLOURS.length - 1)];
-        if (Build.VERSION.SDK_INT >= 31 && s.flag("wallpaper", true)) seed = getContext().getColor(android.R.color.system_accent1_500);
+        int seed = seed(Build.VERSION.SDK_INT >= 31 && s.flag("wallpaper", true));
         int theme = s.prefs.getInt("theme", 0); // 0 follows the phone, 1 light, 2 dark
         boolean night = (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
                 == android.content.res.Configuration.UI_MODE_NIGHT_YES;
         boolean dark = theme == 2 || theme == 0 && night;
-        if (look.seed != seed || look.dark != dark || look.on == 0) look.set(seed, dark);
+        int own = Math.min(s.prefs.getInt("colours", 0), Look.THEMES.length) - 1; // 0 grows them from the wallpaper or the song
+        if (own >= 0) { if (look.theme != own || look.dark != dark) look.theme(own, dark); }
+        else if (look.theme >= 0 || look.seed != seed || look.dark != dark || look.on == 0) look.set(seed, dark);
         if (Build.VERSION.SDK_INT >= 30 && getWindowInsetsController() != null) {
             int bars = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
             getWindowInsetsController().setSystemBarsAppearance(dark ? 0 : bars, bars);

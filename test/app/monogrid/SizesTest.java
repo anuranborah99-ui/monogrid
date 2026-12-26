@@ -42,7 +42,7 @@ public class SizesTest extends Phone {
     v.select(0, 3); draw(); look("dsound"); v.select(2, 3); tab(StudioView.PLAY); PlayScreen p = (PlayScreen) v.pages[StudioView.PLAY]; for (int i : new int[] {0, 1, 2, 4}) { v.select(2, 3); draw(); p.setMode(i); draw(); look("play" + i); } p.setMode(0); v.select(0, 3); draw(); look("dplay");
     tab(StudioView.MIX); for (int i = 0; i < 3; i++) { mix().mode = i; look("mix" + i); }
     tab(StudioView.SONG); v.setSong(true); ((SongScreen) v.pages[0]).view = 1; run(18); draw(); look("timeline"); v.setSong(false); ((SongScreen) v.pages[0]).view = 0; run(1);
-    Screen[] sheets = {new NewSongSheet(), new MoreSheet(), new ConnectSheet(), new ExportSheet(), new RecordSheet(-1), new SongsSheet(), new TempoSheet(), new TrackSheet(1), new SoundSheet(), new HelpSheet("song"), new SettingsSheet(), new LessonsSheet(), new HumSheet()};
+    Screen[] sheets = {new NewSongSheet(), new MoreSheet(), new ConnectSheet(), new ExportSheet(), new RecordSheet(-1), new SongsSheet(), new TempoSheet(), new TrackSheet(1), new SoundSheet(), new HelpSheet("song"), new SettingsSheet(), new ColourSheet(), new LessonsSheet(), new HumSheet()};
     for (Screen q : sheets) { v.open(q); draw(); wait(400); look("s_" + q.getClass().getSimpleName()); v.closeSheets(); }
     v.startTour(); look("tour"); v.endTour(); v.open(new LessonSheet(4)); draw(); run(1); look("lesson"); v.closeSheets();
     Stage g = new Stage(); v.fill(g); for (int k = 0; k < 20; k++) { run(.03); wait(30); draw(); } look("stage");

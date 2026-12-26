@@ -13,7 +13,67 @@ final class Look {
     /** Colour roles of every track, as Material pairs them: main with text on it, container with text on it. */
     private final int[] main = new int[12], onMain = new int[12], box = new int[12], onBox = new int[12];
 
+    /** Themes with colours of their own. Without one, everything grows from a seed colour. */
+    static final String[] THEMES = {"Graphite", "Midnight", "Forest", "Plum", "Clay", "Black"};
+    static final String[] THEMES_ABOUT = {"Neutral grey with amber, like studio gear", "Deep blue with a bright cyan", "Dark green with fresh lime", "Purple with bright pink",
+        "Warm brown with softer tracks", "Pure black or white, only the tracks have colour"};
+    /** Of every theme: hue and strength of its surfaces, hue and strength of its accent, strength of the track colours. */
+    private static final float[][] THEME = {{70, 0.004f, 68, 0.16f, 0.20f}, {265, 0.040f, 210, 0.14f, 0.20f}, {160, 0.028f, 128, 0.19f, 0.20f}, {310, 0.040f, 350, 0.17f, 0.20f},
+        {50, 0.020f, 42, 0.12f, 0.13f}, {0, 0, 0, 0, 0.23f}};
+    /** The theme in use, or -1. */
+    int theme = -1;
+
+    /** Colours of a theme: the same lightness steps for all, so that every page reads equally well in each. */
+    void theme(int which, boolean dark) {
+        theme = which;
+        seed = 0;
+        this.dark = dark;
+        float[] q = THEME[which];
+        float hue = q[0], c = q[1], accent = q[2], strong = q[3];
+        boolean black = c == 0;
+        if (dark) {
+            surface = seen(black ? 0 : 0.175f, c * 0.8f, hue);
+            low = seen(black ? 0.165f : 0.21f, c, hue);
+            container = seen(black ? 0.19f : 0.23f, c, hue);
+            high = seen(black ? 0.235f : 0.27f, c * 1.1f, hue);
+            highest = seen(black ? 0.28f : 0.315f, c * 1.2f, hue);
+            on = seen(0.94f, c * 0.3f, hue);
+            soft = seen(0.83f, c * 0.5f, hue);
+            faint = seen(0.71f, c * 0.6f, hue);
+            line = seen(0.38f, c, hue);
+            primary = seen(black ? 0.96f : 0.83f, strong, accent);
+            onPrimary = seen(0.22f, strong * 0.35f, accent);
+            primaryBox = seen(0.42f, strong * 0.6f, accent);
+            onPrimaryBox = seen(0.95f, strong * 0.2f, accent);
+            second = seen(black ? 0.34f : 0.39f, strong * 0.45f, accent);
+            onSecond = seen(0.95f, strong * 0.2f, accent);
+            error = 0xFFF2B8B5;
+            onError = 0xFF601410;
+        } else {
+            surface = seen(black ? 1 : 0.987f, c * 0.2f, hue);
+            low = seen(0.968f, c * 0.35f, hue);
+            container = seen(0.955f, c * 0.45f, hue);
+            high = seen(0.935f, c * 0.55f, hue);
+            highest = seen(0.91f, c * 0.7f, hue);
+            on = seen(0.22f, c * 0.7f, hue);
+            soft = seen(0.40f, c, hue);
+            faint = seen(0.50f, c, hue);
+            line = seen(0.81f, c * 0.7f, hue);
+            float l = black ? 0.22f : 0.62f;
+            do primary = seen(l, strong, accent); while (contrast(primary, highest) < 4.6 && (l -= 0.01f) > 0);
+            onPrimary = 0xFFFFFFFF;
+            primaryBox = seen(0.92f, strong * 0.35f, accent);
+            onPrimaryBox = seen(0.32f, strong * 0.6f, accent);
+            second = seen(black ? 0.88f : 0.90f, strong * 0.42f, accent);
+            onSecond = seen(0.27f, strong * 0.5f, accent);
+            error = 0xFFB3261E;
+            onError = 0xFFFFFFFF;
+        }
+        tracks(q[4]);
+    }
+
     void set(int seed, boolean dark) {
+        theme = -1;
         this.seed = seed;
         this.dark = dark;
         float[] h = new float[3];
@@ -55,15 +115,21 @@ final class Look {
             error = 0xFFB3261E;
             onError = 0xFFFFFFFF;
         }
+        tracks(0.20f);
+    }
+
+    /** One bright colour for every track, with this strength. */
+    private void tracks(float strong) {
+        float box = strong * 0.6f, text = strong * 0.25f;
         for (int i = 0; i < 12; i++) {
             float t = HUES[i];
             boolean warm = t > 40 && t < 135; // yellows only look yellow when they are light
             float l = dark ? warm ? 0.82f : 0.75f : 0.62f;
-            main[i] = seen(l, dark ? 0.20f : 0.22f, t);
-            while (!dark && contrast(main[i], 0xFFFFFFFF) < 4.6) main[i] = seen(l -= 0.01f, 0.22f, t); // as bright as white text on it allows
+            main[i] = seen(l, dark ? strong : strong * 1.1f, t);
+            while (!dark && contrast(main[i], 0xFFFFFFFF) < 4.6) main[i] = seen(l -= 0.01f, strong * 1.1f, t); // as bright as white text on it allows
             onMain[i] = dark ? seen(0.22f, 0.07f, t) : 0xFFFFFFFF;
-            box[i] = dark ? seen(0.37f, 0.12f, t) : seen(0.91f, 0.08f, t);
-            onBox[i] = dark ? seen(0.93f, 0.05f, t) : seen(0.34f, 0.12f, t);
+            this.box[i] = dark ? seen(0.37f, box, t) : seen(0.91f, strong * 0.4f, t);
+            onBox[i] = dark ? seen(0.93f, text, t) : seen(0.34f, box, t);
         }
     }
 

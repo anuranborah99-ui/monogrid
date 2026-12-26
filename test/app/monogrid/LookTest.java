@@ -13,8 +13,8 @@ public class LookTest {
     Look k = new Look();
     int[] seeds = java.util.Arrays.copyOf(Styles.COLOURS, Styles.COLOURS.length + 4);
     seeds[seeds.length - 4] = 0xFF0000FF; seeds[seeds.length - 3] = 0xFFFFFF00; seeds[seeds.length - 2] = 0xFF00FF00; seeds[seeds.length - 1] = 0xFF777777;
-    for (int seed : seeds) for (int d = 0; d < 2; d++) {
-      k.set(seed, d == 0); String n = String.format("%08X ", seed) + (d == 0 ? "dark " : "light ");
+    for (int w = 0; w < seeds.length + Look.THEMES.length; w++) for (int d = 0; d < 2; d++) {
+      String n; if (w < seeds.length) { k.set(seeds[w], d == 0); n = String.format("%08X ", seeds[w]); } else { k.theme(w - seeds.length, d == 0); n = Look.THEMES[w - seeds.length]; } n += d == 0 ? " dark " : " light ";
       need(4.5, k.on, k.highest, n + "on"); need(4.5, k.soft, k.high, n + "soft"); need(4.5, k.onSecond, k.second, n + "second"); need(4.5, k.onPrimary, k.primary, n + "primary"); need(4.5, k.primary, k.surface, n + "primary text"); need(4.5, k.onPrimaryBox, k.primaryBox, n + "primary box"); need(4.5, k.faint, k.low, n + "faint");
       for (int i = 0; i < 12; i++) {
         String m = n + "track " + i + " ";
@@ -27,7 +27,7 @@ public class LookTest {
   /** Every pair of tracks can be told apart. */
   @Test public void different() {
     Look k = new Look();
-    for (int d = 0; d < 2; d++) { k.set(0xFF6C63B0, d == 0);
-      for (int i = 0; i < 12; i++) for (int j = 0; j < i; j++) { int a = k.track(i), b = k.track(j); double x = Math.hypot(Math.hypot(Color.red(a) - Color.red(b), Color.green(a) - Color.green(b)), Color.blue(a) - Color.blue(b)); assertTrue(i + " and " + j + " " + x, x > 35); } }
+    for (int w = -1; w < Look.THEMES.length; w++) for (int d = 0; d < 2; d++) { if (w < 0) k.set(0xFF6C63B0, d == 0); else k.theme(w, d == 0);
+      for (int i = 0; i < 12; i++) for (int j = 0; j < i; j++) { int a = k.track(i), b = k.track(j); double x = Math.hypot(Math.hypot(Color.red(a) - Color.red(b), Color.green(a) - Color.green(b)), Color.blue(a) - Color.blue(b)); assertTrue(w + " " + d + ": " + i + " and " + j + " " + x, x > 35); } }
   }
 }

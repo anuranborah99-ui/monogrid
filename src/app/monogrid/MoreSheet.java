@@ -1,6 +1,7 @@
 package app.monogrid;
 
 import android.os.Build;
+import java.util.List;
 
 /** The menu: export, connections, lessons, help, visuals, settings, feedback. */
 final class MoreSheet extends Screen {
@@ -135,6 +136,72 @@ final class ExportSheet extends Screen {
     }
 }
 
+/** Every set of colours as a small picture of the app. A tap wears it at once. */
+final class ColourSheet extends Screen {
+    static final String[] NAMES = {"Wallpaper", "Song", Look.THEMES[0], Look.THEMES[1], Look.THEMES[2], Look.THEMES[3], Look.THEMES[4], Look.THEMES[5]};
+    private static final String[] ABOUT = {"Matches your phone", "Changes with the style of the song", Look.THEMES_ABOUT[0], Look.THEMES_ABOUT[1], Look.THEMES_ABOUT[2], Look.THEMES_ABOUT[3],
+        Look.THEMES_ABOUT[4], Look.THEMES_ABOUT[5]};
+    private static final float TALL = 132;
+    private final Look[] looks = new Look[NAMES.length];
+
+    @Override String title() { return "Colours"; }
+
+    @Override String help() { return "settings"; }
+
+    /** The choice in use. Phones before Android 12 have no wallpaper colours and use those of the song. */
+    static int now(StudioView v) {
+        int own = v.s.prefs.getInt("colours", 0);
+        return own > 0 ? Math.min(own, Look.THEMES.length) + 1 : Build.VERSION.SDK_INT >= 31 && v.s.flag("wallpaper", true) ? 0 : 1;
+    }
+
+    private static int columns(float width) { return width > 760 ? 4 : width > 520 ? 3 : 2; }
+
+    @Override float height(float width) { int n = columns(width); return (NAMES.length + n - 1) / n * (TALL + 8) + 16; }
+
+    /** The colours of one choice, worked out once for dark and light. */
+    private Look look(int i) {
+        if (looks[i] == null) looks[i] = new Look();
+        Look k = looks[i];
+        boolean dark = v.look.dark;
+        if (i >= 2) { if (k.theme != i - 2 || k.dark != dark) k.theme(i - 2, dark); }
+        else { int seed = v.seed(i == 0); if (k.on == 0 || k.seed != seed || k.dark != dark) k.set(seed, dark); }
+        return k;
+    }
+
+    @Override void draw(Ui u, float l, float t, float r, float b) {
+        int n = columns(r - l), now = now(v);
+        float w = (r - l - 32 - (n - 1) * 8) / n;
+        for (int i = 0; i < NAMES.length; i++) {
+            float x = l + 16 + i % n * (w + 8), y = t + i / n * (TALL + 8);
+            boolean off = i == 0 && Build.VERSION.SDK_INT < 31;
+            Look k = look(i);
+            u.round(x, y, x + w, y + TALL, 12, k.surface);
+            u.outline(x, y, x + w, y + TALL, 12, i == now ? u.k.primary : u.k.line, i == now ? 3 : 1);
+            for (int q = 0; q < 3; q++) { // three rows of a song
+                float top = y + 10 + q * 17, cw = (w - 24 - 9) / 4;
+                for (int c = 0; c < 4; c++) u.round(x + 12 + c * (cw + 3), top, x + 12 + c * (cw + 3) + cw, top + 14, 4, c == 0 ? k.track(q) : (q + c) % 4 == 3 ? k.tint(k.surface, q, 0.25f) : k.trackBox(q));
+            }
+            u.round(x + 12, y + 64, x + 40, y + 78, 7, k.primary);
+            u.round(x + 44, y + 64, x + 72, y + 78, 7, k.second);
+            u.round(x + 76, y + 64, x + w - 12, y + 78, 7, k.high);
+            u.text(NAMES[i], x + 12, y + 92, Ui.LABEL, off ? k.faint : k.on, Ui.LEFT, w - 44);
+            List<String> rows = u.wrap(off ? "Needs Android 12" : ABOUT[i], w - 24, Ui.TINY);
+            for (int q = 0; q < Math.min(2, rows.size()); q++) u.text(rows.get(q), x + 12, y + 107 + q * 13, Ui.TINY, k.soft, Ui.LEFT, w - 24);
+            if (i == now) u.icon("check", x + w - 20, y + 92, 16, k.primary);
+            if (!off) u.hit(1, i, 0, x, y, x + w, y + TALL);
+        }
+    }
+
+    @Override void doubleTap(int id, int a, int b, float x, float y) { tap(id, a, b, x, y); }
+
+    @Override void tap(int id, int a, int b, float x, float y) {
+        v.s.prefs.edit().putInt("colours", Math.max(0, a - 1)).apply();
+        if (a < 2) v.s.setFlag("wallpaper", a == 0);
+        v.colours();
+        v.invalidate();
+    }
+}
+
 /** How the app looks, records and keeps time, and the tuning of the open song. */
 final class SettingsSheet extends Screen {
     private static final int H_THEME = 1, H_WALL = 2, H_CLICK = 3, H_SNAP = 4, H_LAUNCH = 5, H_TUNING = 6, H_SIZE = 7;
@@ -166,9 +233,7 @@ final class SettingsSheet extends Screen {
 
     @Override String help() { return "settings"; }
 
-    private boolean wallpaper() { return Build.VERSION.SDK_INT >= 31; }
-
-    @Override float height(float width) { return 74 + 98 + (wallpaper() ? 58 : 0) + 34 + 3 * 58 + 34 + 58 + 12; }
+    @Override float height(float width) { return 74 + 98 + 58 + 34 + 3 * 58 + 34 + 58 + 12; }
 
     private static int at(int[] of, int x) { for (int i = 0; i < of.length; i++) if (of[i] == x) return i; return -1; }
 
@@ -193,12 +258,8 @@ final class SettingsSheet extends Screen {
         u.segments(H_SIZE, x, t + 26, r - 20, StudioView.SIZES, v.s.prefs.getInt("size", 1));
         u.text(v.getWidth() / v.scale() < 330 ? "This window has room for no more" : "Automatic fits the screen and the phone's font size", x, t + 76, Ui.NOTE, u.k.faint, Ui.LEFT, r - 20 - x);
         t += 98;
-        if (wallpaper()) {
-            boolean on = v.s.flag("wallpaper", true);
-            line(u, H_WALL, l, t, r, "Wallpaper colours", on ? "Matches your phone" : "Follows the style of the song");
-            u.toggle(H_WALL, 0, r - 20, t + 29, on);
-            t += 58;
-        }
+        pick(u, H_WALL, l, t, r, "Colours", "Eight ways to dress the app", ColourSheet.NAMES[ColourSheet.now(v)]);
+        t += 58;
         u.text("Recording and playing", x, t + 20, Ui.SUBHEAD, u.k.soft, Ui.LEFT);
         t += 34;
         line(u, H_CLICK, l, t, r, "Metronome", "Ticks along while the song plays");
@@ -233,7 +294,7 @@ final class SettingsSheet extends Screen {
     @Override void tap(int id, int a, int b, float x, float y) {
         if (id == H_SIZE) { v.s.prefs.edit().putInt("size", a).apply(); v.fit(); }
         else if (id == H_THEME) { v.s.prefs.edit().putInt("theme", a).apply(); v.colours(); }
-        else if (id == H_WALL) { v.s.setFlag("wallpaper", !v.s.flag("wallpaper", true)); v.colours(); }
+        else if (id == H_WALL) v.open(new ColourSheet());
         else if (id == H_CLICK) v.s.engine.click = !v.s.engine.click;
         else if (id == H_SNAP) v.choose("Recording snap", SNAP_NAMES, SNAP_ABOUT, null, at(SNAPS, v.recorder.snap), new StudioView.Pick() {
             @Override public void picked(int i) { v.recorder.snap = SNAPS[i]; v.s.prefs.edit().putInt("snap", SNAPS[i]).apply(); }

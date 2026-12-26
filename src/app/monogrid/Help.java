@@ -285,6 +285,7 @@ final class Help {
             "The song itself", "One file with all tracks, clips, sounds and the recordings they use. Open it in Monogrid on another phone, or keep it safe somewhere else.",
             "Where it goes", "Files are saved on this phone in Music, in the folder Monogrid, and songs in Download. Nothing is uploaded."},
         {"settings", "Settings", "settings",
+            "Colours", "Open Colours to choose from eight looks. Each has a dark and a light side, and Theme above it decides which one you see. Every track keeps a colour of its own in all of them.",
             "Size of everything", "Automatic fits every page to the window, from a folded phone to a tablet, and follows the font size of the phone. Choose Large or Largest when things are hard to read or to hit.",
             "Recording snap", "Moves recorded notes to the nearest step, so small timing slips disappear. Turn it off to keep your timing exactly.",
             "Clip start", "How long a clip waits after you tap it. One bar keeps everything together.",
