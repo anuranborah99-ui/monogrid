@@ -33,4 +33,5 @@ jobs:
           publish 3.1 "$(at 60d525e)" --latest=false
           publish 3.2 "$(at cfc08a8)" --latest=false
           publish 3.2.1 "$(at c10c7f6)" --latest=false
-          publish 4.0 "$(at 5ed2c3c)" --latest
+          publish 4.0 "$(at 5ed2c3c)" --latest=false
+          publish 4.1 "$(at c5b882f)" --latest
