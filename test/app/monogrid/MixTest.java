@@ -113,7 +113,7 @@ public class MixTest extends Phone {
         shot("lesson_" + l + g); if (g == 1) { tap(x, 4, 0, 0); tap(x, 5, 0, 0); }
         tap(x, 5, 0, 0);
       }
-      assertTrue(Learn.done(v, l)); if (l == 0 || l == 9) shot("lesson_end" + l); assertEquals(own, s.file); if (l < 9) tap(x, 8 + 1, 0, 0);
+      assertTrue(Learn.done(v, l)); if (l == 0 || l >= 9) shot("lesson_end" + l); assertEquals(own, s.file); if (l < Learn.NAMES.length - 1) tap(x, 8 + 1, 0, 0);
     }
     tap(x, 7, 0, 0); settle(); assertNull(v.topSheet()); assertEquals(home, s.file); assertEquals(was, s.project.save()); assertEquals(n, files()); v.open(new LessonsSheet()); shot("lessons_done");
     tap(LessonsSheet.class, 1, 4, 0); v.closeSheet(); shot("lesson_left"); Ui.Hit back = need(null, 14, 0, 0); tapAt(cx(back), cy(back)); settle(); assertEquals(home, s.file); assertEquals(n, files());

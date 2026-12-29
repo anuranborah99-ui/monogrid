@@ -2,6 +2,20 @@
 
 Every version installs over the ones before it and opens their songs. Android does not install an older version over a newer one.
 
+## 4.4
+
+29 December 2026
+
+- **Humming comes out as you hummed it.** Notes keep your own timing, and slides, scoops and vibrato move the pitch of the synth. Choose On beat for notes placed on the grid.
+- **Fewer wrong notes.** Repeated notes are told apart better, and a trembling voice or a slide no longer adds notes you did not sing.
+- **Several instruments.** The tune goes from one instrument to another and both play it together, with bass, chords and drums. Every scene of the song now has your whole tune, note for note.
+- **Compare it.** Play the notes, then your own voice, one below the other. The page also shows how much of your hum the notes follow.
+- Long tunes are no longer cut off after eight bars at fast tempos, and notes sung before the first bar are heard first.
+- **Large steps for drums.** The Track page shows one drum in 16 large steps. Tap, slide to paint, drag up or down for loudness, and edit one bar or all bars together. Pattern fills a drum with one tap, and every pad shows what it plays.
+- **Pads as on the classic grooveboxes.** Levels puts one drum on eight pads, by loudness or by pitch. Mute silences single drums, Erase takes out hits while you hold a pad, and Full level makes every hit loud.
+- **Chop onto pads.** Any recording becomes up to eight slices, cut at its hits or in equal parts, with a clip that plays them in time.
+- **Two new lessons,** about pads and slices and about humming, and two new help pages. The tour covers the new pages.
+
 ## 4.3
 
 26 December 2026

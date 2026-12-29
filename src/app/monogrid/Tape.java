@@ -50,6 +50,7 @@ final class Tape {
         p.tracks = new Project.Track[]{k};
         p.curves = new Project.Curve[0];
         k.mute = k.solo = false;
+        k.off = 0;
         System.arraycopy(Params.START, Params.PATCH_END, k.p, Params.PATCH_END, Params.PAD - Params.PATCH_END);
         return new Engine(p, 1);
     }

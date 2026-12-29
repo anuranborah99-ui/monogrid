@@ -13,7 +13,7 @@ final class Recorder {
     boolean on;
 
     private static final class Played {
-        int track, key, vel;
+        int track, key, vel, bend;
         long down, up;       // milliseconds
         double at = -1, end; // clip ticks while playing
         Project.Clip clip;
@@ -25,10 +25,12 @@ final class Recorder {
 
     Recorder(StudioView v) { this.v = v; }
 
-    void down(int track, int key, float vel) {
+    /** bend: pitch of a drum hit in semitones. */
+    void down(int track, int key, float vel, int bend) {
         Played n = new Played();
         n.track = track;
         n.key = key;
+        n.bend = bend;
         n.song = v.project();
         n.vel = Project.range(Math.round(vel * 100), 1, 100);
         n.down = android.os.SystemClock.uptimeMillis();
@@ -68,7 +70,9 @@ final class Recorder {
             boolean drums = v.project().tracks[track].drums();
             int len = drums ? Project.TICKS : Math.max(Project.TICKS / 2, snap > 0 ? Math.max(snap, snapped((n.up - n.down) * perMs)) : (int) ((n.up - n.down) * perMs));
             keep();
-            n.clip.add(new Project.Note(at, Math.min(len, total), key, n.vel));
+            Project.Note made = new Project.Note(at, Math.min(len, total), key, n.vel);
+            made.bend = n.bend;
+            n.clip.add(made);
             v.s.touched();
             return;
         }
@@ -122,7 +126,9 @@ final class Recorder {
         for (Played n : l) {
             int at = snapped(lead + (n.down - l.get(0).down) * perMs) % (bars * Project.BAR);
             int len = p.tracks[track].drums() ? Project.TICKS : Math.max(Project.TICKS / 2, snapped((n.up - n.down) * perMs));
-            out.add(new Project.Note(at, Math.min(len, bars * Project.BAR), n.key, n.vel));
+            Project.Note made = new Project.Note(at, Math.min(len, bars * Project.BAR), n.key, n.vel);
+            made.bend = n.bend;
+            out.add(made);
         }
         c.set(out);
         log.removeAll(l);

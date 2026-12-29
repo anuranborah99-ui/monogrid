@@ -34,6 +34,8 @@ final class Samples {
         double root = 60;
         /** What it does in a beat: a {@link Drums} role. */
         int role = Drums.PERC;
+        /** Slices of one recording share a number and silence each other. 0 for the rest. */
+        int set;
 
         Take() {}
 
@@ -41,7 +43,7 @@ final class Samples {
 
         Take copy() {
             Take t = new Take(name, l, r);
-            t.uid = uid; t.start = start; t.end = end; t.loop = loop; t.loopFrom = loopFrom; t.loopTo = loopTo; t.root = root; t.role = role;
+            t.uid = uid; t.start = start; t.end = end; t.loop = loop; t.loopFrom = loopFrom; t.loopTo = loopTo; t.root = root; t.role = role; t.set = set;
             return t;
         }
 
@@ -75,8 +77,8 @@ final class Samples {
     /** What is known about a recording without having its sound in memory. */
     static final class Info {
         final String name;
-        final int role;
-        Info(String name, int role) { this.name = name; this.role = role; }
+        final int role, set;
+        Info(String name, int role, int set) { this.name = name; this.role = role; this.set = set; }
     }
 
     /** Ready to play over the keys. Never changes once made, so the audio thread may read it. */
@@ -141,7 +143,7 @@ final class Samples {
     /** Takes over a new or changed recording. Copies that were in memory are made again. */
     static void put(int id, Take t) {
         t.check();
-        info(id, new Info(t.name, t.role));
+        info(id, new Info(t.name, t.role, t.set));
         if (PADS.get(id - FIRST) != null) PADS.set(id - FIRST, one(t));
         if (KEYS.get(id - FIRST) != null) KEYS.set(id - FIRST, new Ready(t));
     }
@@ -161,7 +163,7 @@ final class Samples {
         try {
             Take t = s == null ? null : s.read(id);
             if (t == null) return;
-            info(id, new Info(t.name, t.role));
+            info(id, new Info(t.name, t.role, t.set));
             if (keys) KEYS.set(id - FIRST, new Ready(t)); else PADS.set(id - FIRST, one(t));
         } catch (OutOfMemoryError e) {
             // This one stays silent. The rest of the song goes on.

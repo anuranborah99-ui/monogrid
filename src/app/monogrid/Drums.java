@@ -188,10 +188,14 @@ final class Drums {
         }
     }
 
-    /** A closed hat silences the open hat of its kit, and break slices silence each other. */
+    /** A closed hat silences the open hat of its kit, and slices of one recording silence each other. */
     static boolean cuts(int struck, int ringing) {
         if (struck < 0 || ringing < 0 || struck == ringing) return false;
         if (struck / 8 == BREAKS / 8 && ringing / 8 == BREAKS / 8) return true;
+        if (Samples.is(struck) && Samples.is(ringing)) {
+            Samples.Info a = Samples.info(struck), b = Samples.info(ringing);
+            if (a != null && b != null && a.set != 0 && a.set == b.set) return true;
+        }
         return role(struck) == HAT && role(ringing) == OPEN;
     }
 

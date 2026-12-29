@@ -40,10 +40,10 @@ final class Learn {
     }
 
     static final String[] NAMES = {"The beat", "The backbeat", "Hats and swing", "Bass and kick", "Chords and mood", "A melody that fits", "Build and drop",
-        "Shaping a sound", "Space and pump", "Finishing a song"};
+        "Shaping a sound", "Space and pump", "Finishing a song", "Pads and slices", "From your voice"};
     static final String[] ABOUT = {"The pulse everything stands on", "The snare that makes people clap", "Small sounds that set the speed", "Two low sounds, one space",
-        "Happy, sad and in between", "Why some notes sound right", "Tension and release", "Bright, dark, still and moving", "Near, far and breathing", "From a loop to a whole piece"};
-    static final String[] ICONS = {"KICK", "SNARE", "HAT", "BASS", "chords", "roll", "bolt", "filter", "image", "timeline"};
+        "Happy, sad and in between", "Why some notes sound right", "Tension and release", "Bright, dark, still and moving", "Near, far and breathing", "From a loop to a whole piece", "Mutes, rolls and chopped loops", "Why a hum beats a grid"};
+    static final String[] ICONS = {"KICK", "SNARE", "HAT", "BASS", "chords", "roll", "bolt", "filter", "image", "timeline", "pads", "mic"};
 
     static final Page[][] PAGES = {
         {new Page("A steady pulse", "Nearly all music has a pulse, the part you nod along to. Tap to compare a kick that wanders with one that is even.").pair("Wandering", "Even"),
@@ -85,7 +85,14 @@ final class Learn {
             new Page("Breathing", "Letting everything dip when the kick hits makes room for it, and gives dance music its pull.").pair("Steady", "Pumping").slide(Project.CHORDS, Params.DUCK)},
         {new Page("A loop is not a song yet", "A loop stays where it is. A song goes somewhere: it begins small, grows, takes a breath and comes back.").pair("Loop", "Song"),
             new Page("Pick a shape", "Each of these arranges the same clips in another way. The bar shows the parts and where you are.").acts("Short", "Club", "Song", "Slow burn").form(),
-            new Page("Call it done", "Finished is better than perfect. Export the song, listen to it tomorrow on other speakers, and start the next one.").acts("Export").form()}};
+            new Page("Call it done", "Finished is better than perfect. Export the song, listen to it tomorrow on other speakers, and start the next one.").acts("Export").form()},
+        {new Page("Take it out, bring it back", "Taking a drum away makes people wait for it. Listen to the beat with and without its kick. On the Track page, choose Mute above the pads and tap a pad to do this live.").pair("Without kick", "All drums"),
+            new Page("A roll", "Quick repeats lead the ear into the next bar. Open the pads with the arrow beside them, hold a speed such as 1/32 and then a pad. Let go on the first beat.").pair("Plain", "With a roll"),
+            new Page("Louder and softer", "One drum on eight pads, from quiet to loud, makes a part that sounds played. Choose Levels above the pads to do it with your fingers.").pair("One level", "Many levels"),
+            new Page("Chop a loop", "Cut a recorded loop into slices, put them on the pads and play them in another order. Every tap here shuffles the same break. Your own recordings have a button for it, called Chop onto pads.").acts("Another order")},
+        {new Page("Between the notes", "A voice slides into notes and trembles on long ones. A grid leaves that out. This is the same tune in both ways.").pair("On the beat", "As sung"),
+            new Page("Two voices", "A tune stays fresh when instruments take turns, like a question and its answer.").pair("One instrument", "Taking turns"),
+            new Page("Your turn", "Choose a melody track and tap Hum it, in the row of ideas on the Song and Track pages. Sing doo or dah with small gaps, then compare the notes with your voice.")}};
 
     static boolean done(StudioView v, int n) { return v.s.flag("lesson" + n, false); }
 }
@@ -164,6 +171,8 @@ final class LessonSheet extends Screen {
     // Things remembered from the start of the lesson, to switch back to.
     private Project.Clip saved;
     private Project.Chord[] chords;
+    /** Second instrument of the lesson on humming. */
+    private int answer = -1;
 
     LessonSheet(int lesson) { this.lesson = lesson; }
 
@@ -230,8 +239,8 @@ final class LessonSheet extends Screen {
     private void start(int n) {
         lesson = n;
         page = act = 0;
-        int[] style = {0, 0, 0, Maker.HOUSE, Maker.DEEP, Maker.SYNTHWAVE, Maker.TRANCE, Maker.SYNTHWAVE, Maker.DEEP, Maker.HOUSE};
-        Project p = n < 3 ? drums() : Styles.make(style[n], 11);
+        int[] style = {0, 0, 0, Maker.HOUSE, Maker.DEEP, Maker.SYNTHWAVE, Maker.TRANCE, Maker.SYNTHWAVE, Maker.DEEP, Maker.HOUSE, 0, Maker.SYNTHWAVE};
+        Project p = n < 3 || n == 10 ? drums() : Styles.make(style[n], 11);
         p.title = "Lesson: " + Learn.NAMES[n].toLowerCase(java.util.Locale.US);
         own = SongsSheet.bring(v, p, own, false);
         p = v.project();
@@ -261,6 +270,24 @@ final class LessonSheet extends Screen {
                 break;
             }
             case 8: only(Project.DRUMS, Project.CHORDS); k.p[Params.SEND_REVERB] = k.p[Params.SEND_DELAY] = k.p[Params.DUCK] = 0; k.p[Params.VOLUME] = 0.65f; break;
+            case 10: hits(0, 92, EVEN); hits(1, 88, BACK); hits(3, 74, EIGHTHS); break;
+            case 11: {
+                only(Project.DRUMS, Project.BASS, Project.CHORDS, Project.MELODY);
+                saved = clip(Project.MELODY).copy();
+                for (Project.Lane l : saved.lanes) saved.dropLane(l.param);
+                Patches.load(p.tracks[track(Project.MELODY)], Patches.find("Mini Lead"));
+                answer = -1;
+                if (p.tracks.length < Project.MAX_TRACKS) {
+                    Project.Track a = p.addTrack(Project.ARP);
+                    a.name = "Answer";
+                    Patches.load(a, Patches.find("Flute"));
+                    a.p[Params.VOLUME] = p.tracks[track(Project.MELODY)].p[Params.VOLUME];
+                    answer = p.tracks.length - 1;
+                    a.clips[scene()] = new Project.Clip(saved.steps);
+                }
+                v.s.prepare(p);
+                break;
+            }
             default:
         }
         v.s.touched();
@@ -286,6 +313,7 @@ final class LessonSheet extends Screen {
         Learn.Page p = now();
         if (p.row >= 0) hits(p.row, 85);
         if (lesson == 2 && page == 3) sixteenths(true);
+        if (lesson == 10) breaks(page == 3);
         if (lesson == 4 && page == 2) chords = v.project().scenes[scene()].chords;
         if (p.pair != null) compare(0);
         v.s.touched();
@@ -354,6 +382,10 @@ final class LessonSheet extends Screen {
             case 81: set(Project.CHORDS, Params.SEND_DELAY, 0, 0.7f); break;
             case 82: set(Project.CHORDS, Params.DUCK, 0, 1); break;
             case 90: v.setSong(!a); break;
+            case 100: p.tracks[0].off = a ? 1 << Maker.pads(p.tracks[0])[0] : 0; break;
+            case 101: roll(!a); break;
+            case 102: if (a) hits(3, 74, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15); else sixteenths(true); break;
+            case 110: case 111: sung(page == 1 || !a, page == 1 && !a); break;
             default:
         }
         v.s.touched();
@@ -370,6 +402,57 @@ final class LessonSheet extends Screen {
         p.scenes[scene()].chords = c;
         int t = track(Project.CHORDS);
         p.tracks[t].clips[scene()] = Maker.make(new Random(3), p, t, scene(), p.style, new Maker.Feel(0.5f, 0.5f, 0.2f));
+    }
+
+    /** Snare hits that run into the next bar. */
+    private void roll(boolean on) {
+        hits(1, 88, BACK);
+        if (!on) return;
+        Project.Clip c = v.project().tracks[0].clips[0];
+        int pad = Maker.pads(v.project().tracks[0])[1];
+        List<Project.Note> l = new ArrayList<>();
+        for (Project.Note n : c.notes) l.add(n);
+        for (int i = 0; i < 6; i++) l.add(new Project.Note(13 * Project.TICKS + i * Project.TICKS / 2, Project.TICKS / 2, pad, 45 + i * 9));
+        c.set(l);
+    }
+
+    /** The practice track plays a sliced break, or the kit it began with. */
+    private void breaks(boolean on) {
+        Project.Track t = v.project().tracks[0];
+        boolean now = t.patch.equals("Break slices");
+        if (on == now) return;
+        Drums.load(t, Styles.kit(on ? "Break slices" : "909"));
+        t.off = 0;
+        if (on) { saved = t.clips[0].copy(); slices(false); } else if (saved != null) t.clips[0] = saved.copy();
+        v.s.prepare(v.project());
+    }
+
+    private void slices(boolean mixed) {
+        List<Project.Note> l = new ArrayList<>();
+        for (int i = 0; i < 8; i++) l.add(new Project.Note(i * 2 * Project.TICKS, 2 * Project.TICKS, mixed && i % 4 != 0 ? r.nextInt(8) : i, 90));
+        v.project().tracks[0].clips[0].set(l);
+    }
+
+    /** The tune as a grid has it or as a voice sings it, by one instrument or by two in turn. */
+    private void sung(boolean free, boolean two) {
+        Project p = v.project();
+        Project.Clip c = saved.copy(), other = new Project.Clip(c.steps);
+        other.speed = c.speed;
+        List<Project.Note> one = new ArrayList<>(), rest = new ArrayList<>();
+        int turn = Math.max(1, Math.min(2, c.steps / 32)) * Project.BAR;
+        for (Project.Note n : c.notes) {
+            if (free && n.roll == 1) {
+                byte[] w = new byte[48];
+                double long1 = Math.min(1, n.len / 96.0);
+                for (int i = 0; i < w.length; i++) { double x = i / 47.0; w[i] = (byte) Math.round((-1.6 * Math.exp(-x * 14 * long1) + (x > 0.35 ? Math.sin(x * long1 * 38) * 0.35 * long1 : 0)) / Project.Note.FINE); }
+                n.curve = w;
+            }
+            (two && answer >= 0 && n.at / turn % 2 == 1 ? rest : one).add(n);
+        }
+        c.set(one);
+        other.set(rest);
+        p.tracks[track(Project.MELODY)].clips[scene()] = c;
+        if (answer >= 0 && answer < p.tracks.length) p.tracks[answer].clips[scene()] = other;
     }
 
     /** Lesson on melodies: notes from anywhere, or the tune an octave or two down. */
@@ -399,6 +482,9 @@ final class LessonSheet extends Screen {
             int t = track(Project.MELODY);
             p.tracks[t].clips[scene()] = Maker.make(r, p, t, scene(), p.style, new Maker.Feel(0.6f, 0.5f, 0.4f));
             saved = p.tracks[t].clips[scene()].copy();
+            act = -1;
+        } else if (lesson == 10) {
+            slices(true);
             act = -1;
         } else if (lesson == 6) v.s.engine.launchScene(4 + a);
         else if (page == 1) {

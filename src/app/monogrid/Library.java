@@ -23,7 +23,7 @@ import org.json.JSONObject;
 final class Library implements Samples.Source {
     /** One line of the list. */
     static final class Item {
-        int id, role;
+        int id, role, set;
         String name, uid;
         float seconds;
         boolean loop;
@@ -52,7 +52,7 @@ final class Library implements Samples.Source {
             try { l.add(item(id, new JSONObject(read(text(id))))); } catch (IOException | JSONException e) { /* A broken entry is left out. */ }
         }
         Collections.sort(l, new Comparator<Item>() { @Override public int compare(Item a, Item b) { return a.made != b.made ? Long.compare(b.made, a.made) : b.id - a.id; } });
-        for (Item i : l) Samples.info(i.id, new Samples.Info(i.name, i.role));
+        for (Item i : l) Samples.info(i.id, new Samples.Info(i.name, i.role, i.set));
         return items = Collections.unmodifiableList(l);
     }
 
@@ -62,6 +62,7 @@ final class Library implements Samples.Source {
         i.name = name(o.optString("name", "Recording"));
         i.uid = o.optString("uid", "");
         i.role = Project.range(o.optInt("role", Drums.PERC), 0, Drums.TONAL);
+        i.set = o.optInt("set");
         i.seconds = Math.max(0, o.optInt("end") - o.optInt("start")) / (float) Samples.SR;
         i.loop = o.optBoolean("loop");
         i.root = o.optDouble("root", 60);
@@ -133,7 +134,7 @@ final class Library implements Samples.Source {
 
     static JSONObject json(Samples.Take t) throws JSONException {
         return new JSONObject().put("name", t.name).put("uid", t.uid).put("start", t.start).put("end", t.end).put("loop", t.loop)
-                .put("from", t.loopFrom).put("to", t.loopTo).put("root", t.root).put("role", t.role);
+                .put("from", t.loopFrom).put("to", t.loopTo).put("root", t.root).put("role", t.role).put("set", t.set);
     }
 
     static void settings(JSONObject o, Samples.Take t) {
@@ -148,6 +149,7 @@ final class Library implements Samples.Source {
         t.loopTo = o.optInt("to", t.end);
         t.root = o.optDouble("root", 60);
         t.role = o.optInt("role", Drums.PERC);
+        t.set = o.optInt("set");
         t.check();
     }
 

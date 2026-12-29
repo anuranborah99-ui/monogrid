@@ -29,6 +29,8 @@ final class Hands {
         int[] keys = new int[0];
         boolean[] on = new boolean[0];
         int bassTrack = -1, bass = -1;
+        /** Drums: pitch in semitones. */
+        int bend;
         float vel = 0.8f;
         /** -1 to 1 from the place the finger went down, or 0 to 1 on the phrase pad. */
         float slide;
@@ -132,7 +134,7 @@ final class Hands {
                 for (int k = 0; k < was.length; k++) if (was[k] == keys[i] && on[k]) { t.on[i] = true; on[k] = false; }
                 if (t.on[i]) continue;
                 double wait = t.kind == NOTES ? new int[]{0, 10, 28, 65}[strum] * n++ : 0;
-                if (wait == 0) { t.on[i] = true; on(t.track, keys[i], t.vel, up(t)); }
+                if (wait == 0) { t.on[i] = true; on(t.track, keys[i], t.vel, t.kind == PAD ? t.bend : up(t)); }
                 else { wake(); Ev e = add(now() + wait * perMs(), t.track, keys[i], t.vel); e.who = t; e.index = i; }
             }
             // Old notes end after the new ones began, so gliding sounds join them.
@@ -479,7 +481,7 @@ final class Hands {
             if (t.kind != PAD || t.keys.length == 0) continue;
             double e = at - rushFrom;
             float vel = repeat == RUSH ? t.vel * (0.5f + 0.5f * (float) Math.min(1, e / 384)) : t.vel * (beat ? 1 : 0.88f);
-            note(t.track, t.keys[0], vel, 0, at, len * 0.5);
+            note(t.track, t.keys[0], vel, t.bend, at, len * 0.5);
         }
     }
 
@@ -577,11 +579,11 @@ final class Hands {
 
 /** The page for playing: keys, chords, phrases, drum pads and effects. */
 final class PlayScreen extends Screen {
-    static final int KEYS = 0, CHORDS = 1, FLOW = 2, PADS = 3, EFFECTS = 4;
-    static final String[] MODES = {"Keys", "Chords", "Flow", "Pads", "Effects"};
+    static final int KEYS = 0, CHORDS = 1, FLOW = 2, PADS = 3, EFFECTS = 4, LEVELS = 5, MUTES = 6, ERASE = 7;
+    static final String[] MODES = {"Keys", "Chords", "Flow", "Pads", "Effects", "Levels", "Mute", "Erase"};
     static final int MODE = 2, KEEP = 5, KEY = 10, LAYOUT = 11, OCTAVE = 12, EVEN = 13, ARP = 14, RATE = 15, SPAN = 16,
             HOLD = 17, CHORD = 20, RICH = 21, STRUM = 22, BASS = 23, VOICING = 24, STRIP = 25, WRITE = 26, USE = 27, CANCEL = 28, PHRASE = 30, RHYTHM = 31,
-            RANGE = 32, PAD = 40, REPEAT = 41, LATCH = 42, FX = 50, XY = 51, FX_LATCH = 52, FX_OFF = 53;
+            RANGE = 32, PAD = 40, REPEAT = 41, LATCH = 42, FULL = 43, SPREAD = 44, LEVEL = 45, SOUND = 46, SILENCE = 47, WIPE = 48, FX = 50, XY = 51, FX_LATCH = 52, FX_OFF = 53;
 
     static final int ROWS = 0, FOURTHS = 1, ALL = 2, PIANO = 3;
     private static final String[] LAYOUTS = {"In key", "In key, fourths", "All notes", "Piano"};
@@ -605,7 +607,7 @@ final class PlayScreen extends Screen {
     private int seenTrack = -1;
     private Project seenSong;
     int mode = -1, layout, voicing, rich = 2, lastFx = Punch.DOWN;
-    boolean even, bass, latchPads, latchFx;
+    boolean even, bass, latchPads, latchFx, full, tuned;
     int latched;
 
     /** Chords being written into the scene, or null. */
@@ -634,6 +636,8 @@ final class PlayScreen extends Screen {
         voicing = pref("voicing", 0, 4);
         even = pref("even", 0, 1) == 1;
         bass = pref("bass", 0, 1) == 1;
+        full = pref("full", 0, 1) == 1;
+        tuned = pref("tuned", 0, 1) == 1;
         hands.arp = pref("arp", 0, 5);
         hands.rate = pref("rate", 1, 3);
         hands.octaves = pref("octaves", 1, 4);
@@ -678,15 +682,19 @@ final class PlayScreen extends Screen {
             if (mode != EFFECTS && !drums) change(pref("mode" + role, role == Project.CHORDS || role == Project.TEXTURE ? CHORDS : KEYS, 2));
         }
         if (drums && mode < PADS) change(PADS);
-        else if (!drums && mode == PADS) change(pref("mode" + v.track().role, KEYS, 2));
+        else if (!drums && drumMode(mode)) change(pref("mode" + v.track().role, KEYS, 2));
     }
+
+    /** Ways to play that only drums have. */
+    static boolean drumMode(int m) { return m == PADS || m >= LEVELS; }
 
     private void change(int m) {
         if (m == mode) return;
         letGo();
+        wiping = 0;
         mode = m;
         writing = null;
-        keep("mode", m);
+        keep("mode", m >= LEVELS ? PADS : m);
     }
 
     /** Chooses a mode, and a track that suits it when the current one does not. */
@@ -695,13 +703,13 @@ final class PlayScreen extends Screen {
         change(m);
         int had = v.track().role;
         if (m < PADS && had != Project.DRUMS) keep("mode" + had, m);
-        if (m == EFFECTS || m == PADS && had == Project.DRUMS || (m == KEYS || m == FLOW) && had != Project.DRUMS) return;
+        if (m == EFFECTS || drumMode(m) && had == Project.DRUMS || (m == KEYS || m == FLOW) && had != Project.DRUMS) return;
         if (m == CHORDS && (had == Project.CHORDS || had == Project.ARP || had == Project.TEXTURE)) return; // leads and basses often play one note at a time
-        int[] order = m == PADS ? new int[]{Project.DRUMS} : m == CHORDS ? new int[]{Project.CHORDS, Project.TEXTURE, Project.ARP, Project.MELODY, Project.BASS}
+        int[] order = drumMode(m) ? new int[]{Project.DRUMS} : m == CHORDS ? new int[]{Project.CHORDS, Project.TEXTURE, Project.ARP, Project.MELODY, Project.BASS}
                 : new int[]{Project.MELODY, Project.ARP, Project.CHORDS, Project.TEXTURE, Project.BASS};
         Project p = v.project();
         for (int role : order) for (int t = 0; t < p.tracks.length; t++) if (p.tracks[t].role == role) { if (m < PADS) keep("mode" + role, m); v.select(t, -1); hands.check(); return; }
-        if (p.tracks.length >= Project.MAX_TRACKS) { change(m == PADS ? KEYS : PADS); v.say("This song has no track for that"); return; }
+        if (p.tracks.length >= Project.MAX_TRACKS) { change(drumMode(m) ? KEYS : PADS); v.say("This song has no track for that"); return; }
         v.s.snapshot();
         Project.Track t = p.addTrack(order[0]);
         if (t.drums()) { Drums.load(t, 0); v.s.prepare(p); } else Patches.load(t, Patches.forRole(order[0])[0]);
@@ -741,7 +749,11 @@ final class PlayScreen extends Screen {
             float end = r;
             if (kept) { end -= u.chipWidth("Keep that", "loop"); u.chip(KEEP, 0, end, b + 3, "Keep that", "loop", true); end -= 10; }
             String h = hint(kept);
-            if (!v.low()) u.text(h, l, b + 19, Ui.NOTE, u.k.faint, Ui.LEFT, end - l);
+            if (!v.low() && mode == PADS && r - l < 460) { // no room beside the speeds
+                float w = u.chipWidth("Full level", null);
+                u.chip(FULL, 0, l, b + 3, "Full level", null, full);
+                u.text(full ? "Every hit is loud" : "Lower is louder", l + w + 10, b + 19, Ui.NOTE, u.k.faint, Ui.LEFT, end - l - w - 10);
+            } else if (!v.low()) u.text(h, l, b + 19, Ui.NOTE, u.k.faint, Ui.LEFT, end - l);
         }
         float end = r;
         if (wide && kept) { end -= u.chipWidth("Keep that", "loop"); u.chip(KEEP, 0, end, t + 4, "Keep that", "loop", true); end -= 10; }
@@ -750,7 +762,7 @@ final class PlayScreen extends Screen {
 
     /** The ways to play that suit this track. */
     private void modes(Ui u, float l, float t, float r) {
-        int[] all = v.track().drums() ? new int[]{PADS, EFFECTS} : new int[]{KEYS, CHORDS, FLOW, EFFECTS};
+        int[] all = v.track().drums() ? new int[]{PADS, LEVELS, MUTES, ERASE, EFFECTS} : new int[]{KEYS, CHORDS, FLOW, EFFECTS};
         float w = (r - l + 2) / all.length;
         u.spot("modes", l - 4, t - 4, r + 4, t + 38);
         for (int i = 0; i < all.length; i++) {
@@ -767,7 +779,8 @@ final class PlayScreen extends Screen {
             case KEYS: drawKeys(u, l, t, r, b, end, wide); break;
             case CHORDS: drawChords(u, l, t, r, b, end, wide); break;
             case FLOW: drawFlow(u, l, t, r, b, end, wide); break;
-            case PADS: drawPads(u, l, t, r, b, end); break;
+            case PADS: case MUTES: case ERASE: drawPads(u, l, t, r, b, end); break;
+            case LEVELS: drawLevels(u, l, t, r, b); break;
             default: drawEffects(u, l, t, r, b, wide);
         }
         if (hands.busy() || !hands.touches.isEmpty()) v.postInvalidateOnAnimation();
@@ -779,6 +792,9 @@ final class PlayScreen extends Screen {
             case CHORDS: return writing != null ? "Play 2 to 8 chords in order" : brief ? "Slide up for more" : "Slide a held chord up for more, down for darker";
             case FLOW: return brief ? "Every note fits" : "Every note fits the chords, wherever you touch";
             case PADS: return brief ? "Lower is louder" : "Lower on a pad is louder. Hold a speed to repeat";
+            case LEVELS: return brief ? "One drum, eight ways" : "One drum on all pads, from quiet to loud or low to high";
+            case MUTES: return brief ? "Tap to silence" : "Tap a pad to silence it. Tap again to bring it back";
+            case ERASE: return brief ? "Hold to erase" : "Hold a pad while the music plays: its hits are erased";
             default: return latchFx ? "Tap an effect on or off" : "Hold an effect, slide to steer it";
         }
     }
@@ -1281,8 +1297,11 @@ final class PlayScreen extends Screen {
 
     private void drawPads(Ui u, float l, float t, float r, float b, float end) {
         Look k = u.k;
-        if (!little) {
-            float lw = u.chipWidth("Latch", null);
+        if (mode == PADS && (!little || b - t >= 260)) {
+            if (little) end = r;
+            boolean room = end - l >= 460;
+            float fw = u.chipWidth("Full level", null), lw = u.chipWidth("Latch", null);
+            if (room) { u.chip(FULL, 0, end - fw, t + 4, "Full level", null, full); end -= fw + 8; }
             u.chip(LATCH, 0, end - lw, t + 4, "Latch", null, latchPads);
             int on = -1;
             for (int i = 0; i < REPEATS.length; i++) if (hands.repeat == REPEATS[i]) on = i;
@@ -1306,7 +1325,20 @@ final class PlayScreen extends Screen {
             int text = light > 0.5f ? k.onTrack(v.track) : k.on, soft = light > 0.5f ? text : k.soft;
             float cx = (a + z) / 2, cy = (q + y) / 2;
             String name = drumName(track, sound);
-            if (y - q >= 58) { 
+            boolean off = (track.off >> i & 1) != 0;
+            if (off) { // muted: drawn faint, with a sign in the corner
+                text = k.faint;
+                soft = k.faint;
+                if (y - q >= 40) u.icon("mute", z - 14, q + 14, 15, k.error);
+            }
+            if (mode == ERASE && (wiping >> i & 1) != 0) u.outline(a, q, z, y, 12, k.error, 2);
+            if (little) { // the chosen drum, and what it plays in this bar
+                boolean on = ((NotesScreen) v.pages[StudioView.NOTES]).row == i;
+                if (on) u.outline(a, q, z, y, 12, ink, 2);
+                ((TrackScreen) v.pages[StudioView.TRACK]).steps.pattern(u, i, a + 9, y - 13, z - 9, y - 6, light > 0.5f ? text : ink, light > 0.5f ? Look.mix(ink, text, 0.3f) : k.highest);
+                cy -= y - q >= 58 ? 6 : 5;
+            }
+            if (y - q >= 58) {
                 int cut = name.lastIndexOf(' ');
                 boolean two = cut > 0 && u.width(name, Ui.SMALL) > z - a - 10 && y - q > 76;
                 u.icon(Drums.picture(sound), cx, cy - (two ? 18 : 10), 24, soft);
@@ -1315,8 +1347,128 @@ final class PlayScreen extends Screen {
             }
             else if (u.width(name, Ui.SMALL) > z - a - 42) u.icon(Drums.picture(sound), cx, cy, 22, soft);
             else { u.icon(Drums.picture(sound), a + 20, cy, 20, soft); u.text(name, a + 36, cy, Ui.SMALL, text, Ui.LEFT, z - a - 42); }
-            u.dragArea(PAD, i, 0, a, q, z, y);
+            if (mode == MUTES) u.hit(SILENCE, i, 0, a, q, z, y);
+            else u.dragArea(mode == ERASE ? WIPE : PAD, i, 0, a, q, z, y);
         }
+    }
+
+    // ---- one drum on eight pads ----
+
+    private static final int[] TUNES = {-12, -7, -5, 0, 3, 5, 7, 12};
+
+    private static float loud(int i) { return (i + 1) / 8f; }
+
+    private int row() { return Project.range(((NotesScreen) v.pages[StudioView.NOTES]).row, 0, Params.PADS - 1); }
+
+    private void drawLevels(Ui u, float l, float t, float r, float b) {
+        Look k = u.k;
+        Project.Track track = v.track();
+        if (!track.drums()) return;
+        int sound = Drums.on(track, row()), ink = k.track(v.track);
+        // Which drum, and what changes from pad to pad.
+        String name = Drums.label(sound);
+        float w = Math.min(u.width(name, Ui.SMALL) + 58, (r - l) * 0.42f), x = l + w + 10;
+        if (u.hot(SOUND, 0, 0)) u.round(l, t + 2, l + w, t + 34, 9, k.high);
+        u.icon(Drums.picture(sound), l + 16, t + 18, 20, ink);
+        u.text(name, l + 32, t + 18, Ui.SMALL, k.on, Ui.LEFT, w - 54);
+        u.icon("down", l + w - 12, t + 18, 14, k.soft);
+        u.hit(SOUND, 0, 0, l, t, l + w, t + 36);
+        choices(u, SPREAD, x, t + 2, Math.min(r, x + 220), new String[]{"Loudness", "Pitch"}, tuned ? 1 : 0);
+        t += 40;
+        int cols = r - l > (b - t) * 1.15f ? 4 : 2, rows = 8 / cols;
+        float g = 6, pw = (r - l + g) / cols, h = (b - t + g) / rows;
+        for (int i = 0; i < 8; i++) {
+            float a = l + i % cols * pw, q = b + g - (i / cols + 1) * h, z = a + pw - g, y = q + h - g;
+            boolean held = false;
+            for (Hands.Touch o : hands.touches) held |= o.kind == Hands.PAD && o.pad == i;
+            u.round(a, q, z, y, 12, held ? ink : k.high);
+            int text = held ? k.onTrack(v.track) : k.on;
+            float f = tuned ? (TUNES[i] + 12) / 24f : loud(i);
+            u.round(a + 9, y - 10, z - 9, y - 6, 2, held ? Look.mix(ink, text, 0.3f) : k.highest);
+            u.round(a + 9, y - 10, a + 9 + Math.max(4, (z - a - 18) * f), y - 6, 2, held ? text : ink);
+            String s = tuned ? TUNES[i] == 0 ? "As it is" : (TUNES[i] > 0 ? "+" : "") + TUNES[i] : Math.round(loud(i) * 100) + "%";
+            u.text(s, (a + z) / 2, (q + y) / 2 - 3, Ui.LABEL, text, Ui.CENTRE, z - a - 8);
+            u.dragArea(LEVEL, i, 0, a, q, z, y);
+        }
+    }
+
+    private void level(int phase, int i, int finger) {
+        if (phase != DOWN) return;
+        Hands.Touch t = hands.down(finger, Hands.PAD);
+        t.pad = i;
+        t.vel = tuned ? 0.8f : loud(i);
+        t.bend = tuned ? TUNES[i] : 0;
+        hands.play(t, new int[]{row()}, -1, -1);
+    }
+
+    // ---- erasing while it plays ----
+
+    /** One bit per pad whose hits are being erased, and the finger on each. */
+    private int wiping;
+    private final int[] wipeFinger = new int[8];
+    private double wiped;
+    private int wipeTrack;
+    private boolean erased;
+    private final Runnable wipe = new Runnable() { @Override public void run() { wipe(); } };
+
+    private void erase(int phase, int pad, int finger) {
+        if (phase == MOVE) return;
+        if (phase == UP) {
+            for (int i = 0; i < 8; i++) if ((wiping >> i & 1) != 0 && wipeFinger[i] == finger) wiping &= ~(1 << i);
+            return;
+        }
+        ((NotesScreen) v.pages[StudioView.NOTES]).row = pad;
+        if (!v.playing()) { // nothing passes by: offer the whole row
+            Project.Clip c = v.clip();
+            boolean any = false;
+            if (c != null) for (Project.Note n : c.notes) any |= n.key == pad;
+            if (!any) { v.say("Nothing to erase on this pad"); return; }
+            v.s.snapshot();
+            clear(c, pad, 0, c.steps * Project.TICKS);
+            v.sayUndo("Erased " + Drums.label(Drums.on(v.track(), pad)).toLowerCase(java.util.Locale.US) + " in the whole clip");
+            return;
+        }
+        int heard = v.s.engine.sceneOf(v.track);
+        if (heard >= 0 && heard != v.scene) v.select(v.track, heard); // show what is being erased
+        if (wiping == 0) { erased = false; wiped = -1; wipeTrack = v.track; }
+        wiping |= 1 << pad;
+        wipeFinger[pad] = finger;
+        wipe();
+    }
+
+    /** Takes out what the music reaches while pads are held. A little ahead, so that it is silent at once. */
+    private void wipe() {
+        v.s.main.removeCallbacks(wipe);
+        if (wiping == 0 || !v.playing() || !v.seen() || wipeTrack != v.track || !v.track().drums()) { wiping = 0; return; }
+        int scene = v.s.engine.sceneOf(v.track);
+        Project.Clip c = scene < 0 ? null : v.track().clips[scene];
+        double now = v.s.engine.tickAt(v.s.engine.framesRendered());
+        if (c != null && now >= 0) {
+            double to = v.s.engine.clipTick(v.track, now), all = c.steps * Project.TICKS;
+            if (to >= 0) {
+                to += 14;
+                double from = wiped < 0 ? v.s.engine.clipTick(v.track, v.tick()) - 6 : wiped;
+                if (from > to) from -= all; // round the end of the clip
+                if (to - from > all) from = to - all;
+                for (int i = 0; i < 8; i++) if ((wiping >> i & 1) != 0) {
+                    if (from < 0) clear(c, i, from + all, all);
+                    clear(c, i, Math.max(0, from), to);
+                    if (to > all) clear(c, i, 0, to - all);
+                }
+                wiped = to % all;
+            }
+        }
+        v.s.main.postDelayed(wipe, 12);
+        v.invalidate();
+    }
+
+    private void clear(Project.Clip c, int key, double from, double to) {
+        List<Project.Note> l = new ArrayList<>();
+        for (Project.Note n : c.notes) if (n.key != key || n.at < from || n.at >= to) l.add(n);
+        if (l.size() == c.notes.length) return;
+        if (v.playing() && !erased) { v.s.snapshot(); erased = true; } // one step to undo for the whole hold
+        c.set(l);
+        v.s.touched();
     }
 
     /** A drum's name without the name of its kit when all eight share it. */
@@ -1333,14 +1485,17 @@ final class PlayScreen extends Screen {
         if (phase == DOWN) {
             Hands.Touch t = hands.down(finger, Hands.PAD);
             t.pad = pad;
-            t.vel = 0.4f + 0.6f * Math.max(0, Math.min(1, (y - pads[pad][1]) / Math.max(1, pads[pad][3] - pads[pad][1])));
+            t.vel = touch(pad, y);
             hands.play(t, new int[]{pad}, -1, -1);
             ((NotesScreen) v.pages[StudioView.NOTES]).row = pad; // the knobs and the grid follow
         } else {
             Hands.Touch t = hands.by(finger);
-            if (t != null) t.vel = 0.4f + 0.6f * Math.max(0, Math.min(1, (y - pads[pad][1]) / Math.max(1, pads[pad][3] - pads[pad][1])));
+            if (t != null) t.vel = touch(pad, y);
         }
     }
+
+    /** Lower on a pad is louder, unless every hit is to be at full level. */
+    private float touch(int pad, float y) { return full ? 1 : 0.4f + 0.6f * Math.max(0, Math.min(1, (y - pads[pad][1]) / Math.max(1, pads[pad][3] - pads[pad][1]))); }
 
     private void rate(int phase, int a, int finger) {
         if (latchPads) { if (phase == DOWN) hands.setRepeat(hands.repeat == REPEATS[a] ? 0 : REPEATS[a]); return; }
@@ -1444,6 +1599,8 @@ final class PlayScreen extends Screen {
         if (id == RICH) { if (phase == DOWN) setRich(a); }
         else if (id == RHYTHM) { if (phase == DOWN) { hands.rhythm = a; keep("rhythm", a); hands.retime(); } }
         else if (id == REPEAT) rate(phase, a, finger);
+        else if (id == WIPE) erase(phase, a, finger);
+        else if (id == SPREAD) { if (phase == DOWN) { letGo(); tuned = a == 1; keep("tuned", a); } }
         else if (id == FX) effect(phase, a, dx, dy, finger);
         else if (id == XY) steer(phase, x, y, finger);
         else if (phase == UP) {
@@ -1455,6 +1612,7 @@ final class PlayScreen extends Screen {
         else if (id == CHORD) chord(phase, a, x, y, dy, finger);
         else if (id == PHRASE) phrase(phase, x, y, finger);
         else if (id == PAD) pad(phase, a, y, finger);
+        else if (id == LEVEL) level(phase, a, finger);
     }
 
     @Override void tap(int id, int a, int b, float x, float y) {
@@ -1497,11 +1655,29 @@ final class PlayScreen extends Screen {
             case RANGE: v.choose("Range of the pad", new String[]{"1 octave", "2 octaves", "3 octaves", "4 octaves"}, null, null, hands.range - 1, new StudioView.Pick() {
                 @Override public void picked(int i) { hands.range = i + 1; keep("range", i + 1); }
             }); break;
+            case FULL: full = !full; keep("full", full ? 1 : 0); break;
+            case SILENCE: silence(v, a); break;
+            case SOUND: {
+                String[] names = new String[Params.PADS], icons = new String[Params.PADS];
+                for (int i = 0; i < names.length; i++) { int s = Drums.on(v.track(), i); names[i] = Drums.label(s); icons[i] = Drums.picture(s); }
+                v.choose("Drum on all pads", names, null, icons, row(), new StudioView.Pick() {
+                    @Override public void picked(int i) { ((NotesScreen) v.pages[StudioView.NOTES]).row = i; }
+                });
+                break;
+            }
             case LATCH: latchPads = !latchPads; hands.setRepeat(0); Arrays.fill(rateFinger, -1); break;
             case FX_LATCH: latchFx = !latchFx; if (!latchFx) latched = 0; effects(); break;
             case FX_OFF: latched = 0; effects(); break;
             default:
         }
+    }
+
+    /** Mutes a pad of the chosen drum track, or brings it back. */
+    static void silence(StudioView v, int pad) {
+        v.s.snapshot();
+        v.track().off ^= 1 << pad;
+        v.s.touched();
+        v.invalidate();
     }
 
     private static final int STRIP_FINGER = 99;
@@ -1527,7 +1703,7 @@ final class PlayScreen extends Screen {
         hands.dropStay();
         v.s.snapshot();
         int snap = v.recorder.snap;
-        v.recorder.snap = mode == PADS || mode == EFFECTS || hands.arp == 0 && mode != FLOW ? snap : fine(snap);
+        v.recorder.snap = drumMode(mode) || mode == EFFECTS || hands.arp == 0 && mode != FLOW ? snap : fine(snap);
         Project.Clip c = v.recorder.keepLast(v.track);
         int bt = mode == CHORDS ? bassTrack() : -1;
         Project.Clip low = bt >= 0 && p.tracks[bt].clips[sc] == null ? v.recorder.keepLast(bt) : null;

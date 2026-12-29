@@ -164,6 +164,7 @@ final class SongEdit {
         k.name = t.name;
         sound(t, k);
         k.mute = t.mute;
+        k.off = t.off;
         for (int s = 0; s < Project.SCENES; s++) if (t.clips[s] != null) k.clips[s] = t.clips[s].copy();
         k.song = t.song;
         return k;

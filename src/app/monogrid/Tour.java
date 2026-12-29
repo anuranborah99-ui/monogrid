@@ -104,12 +104,12 @@ final class Tour extends Screen {
             case TRACK:
                 l.add(new Step("strip", "One track, up close", "This page is about " + k.name + ". Tap another track in this row to go to it. The small bars show who is playing."));
                 l.add(new Step("scene", "Which clip you see", "This is the clip for " + scene + ". Tap the name to go to the same track in another scene."));
-                l.add(new Step("notes", "Its notes", k.drums() ? "Each row is a drum. Time runs from left to right, and the line shows where the music is. Tap a square to add a hit, and tap it again to remove it. Taller hits are louder."
+                l.add(new Step("notes", "Its notes", k.drums() ? "These are the sixteen steps of a bar for the drum you chose below. Tap a step to add a hit, tap it again to remove it, or slide over several. Slide up or down on a hit to make it louder or softer. All bars changes every bar at once."
                         : "Higher is a higher note, wider is a longer one. Tap an empty place to add a note, tap a note twice to remove it, and drag it to move it. Only notes that fit the song are shown."));
                 l.add(new Step("ideas", "Ideas for this clip", "Each button changes the clip while it plays, and undo brings it back. Slide the row for more, such as " + (k.drums() ? "tapping a beat" : "humming the tune yourself, or other chords") + "."));
                 l.add(new Step("sound", "Its sound", (k.patch.isEmpty() ? "" : "It is called " + k.patch + ". ") + "The arrows step through others like it, and a tap on the name shows them all. " + (k.drums() ? "The knobs change the drum you touched last." : "The knobs are the four most useful ones for this sound.")
                         + " Hold any knob to read what it does."));
-                l.add(new Step("keys", "Play it yourself", k.drums() ? "Tap the pads along with the music. If you like what you played, press Keep that and it becomes the clip." : "Every key fits the song, so play along freely. If you like it, press Keep that and it becomes the clip. Chords and Flow are even easier ways to play."));
+                l.add(new Step("keys", "Play it yourself", k.drums() ? "Tap a pad to hear a drum and to choose it for the steps. The small bars on it show what it plays. Tap along with the music too. If you like what you played, press Keep that and it becomes the clip." : "Every key fits the song, so play along freely. If you like it, press Keep that and it becomes the clip. Chords and Flow are even easier ways to play."));
                 l.add(new Step("zoom", "More room, more tools", "These arrows open a part over the whole page with everything it can do. The arrow at the top left brings you back."));
                 break;
             case MIX:
@@ -134,7 +134,7 @@ final class Tour extends Screen {
                 l.add(new Step(null, "Hold to learn more", "Hold any knob or slider to read what it does. Tap it twice to set it back."));
                 break;
             default:
-                l.add(new Step("modes", "Ways to play", k.drums() ? "Pads plays the drums with your fingers. Effects bends the whole song while you hold a button." : "Keys is a keyboard with only fitting notes. Chords plays a whole chord with one finger. Flow plays by itself while you slide. Effects bends the whole song while you hold a button."));
+                l.add(new Step("modes", "Ways to play", k.drums() ? "Pads plays the drums with your fingers. Levels puts one drum on all eight pads, by loudness or by pitch. Mute silences single drums, and Erase takes out hits while you hold a pad. Effects bends the whole song while you hold a button." : "Keys is a keyboard with only fitting notes. Chords plays a whole chord with one finger. Flow plays by itself while you slide. Effects bends the whole song while you hold a button."));
                 l.add(new Step("bar", "Keep what you play", "Press the red dot to record into the clip. If you forgot, press Keep that when it shows up, and the last notes you played are kept."));
         }
         return l;

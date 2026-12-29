@@ -10,6 +10,9 @@ final class TrackScreen extends Screen {
     /** Places of the three parts, so that a part can grow out of its place. */
     final float[][] place = new float[StudioView.PAGES][4];
 
+    /** The large steps of a drum track. */
+    final StepsPart steps = new StepsPart();
+
     private NotesScreen notes() { return (NotesScreen) v.pages[StudioView.NOTES]; }
 
     private PlayScreen play() { return (PlayScreen) v.pages[StudioView.PLAY]; }
@@ -24,6 +27,8 @@ final class TrackScreen extends Screen {
 
     @Override void draw(Ui u, float l, float t, float r, float b) {
         boolean wide = r - l >= 560 && r - l > (b - t) * 0.95f || r - l >= 420 && b - t < 300, low = !wide && b - t < 440;
+        steps.v = v;
+        if (v.track().drums() && v.clip() != null && drums(u, l, t, r, b, wide, low)) return;
         if (!wide && v.low()) { // no room for keys: they have a page of their own
             head(u, l, t, r);
             notes(u, l, t + 40, r, b - 90);
@@ -49,6 +54,51 @@ final class TrackScreen extends Screen {
         ideas(u, l, t + 40 + n, r);
         float y = sound(u, l, t + 82 + n, r, low);
         keys(u, l, y, r, b);
+    }
+
+    /** A drum track: large steps for the chosen drum next to the pads that choose it. False when there is no room for them. */
+    private boolean drums(Ui u, float l, float t, float r, float b, boolean wide, boolean low) {
+        if (wide) {
+            float mid = Math.round(l + (r - l) * 0.55f), y = t, h = b - t - 40, w = mid - l, all = steps.tall(w, 56, false);
+            if (steps.tall(w, 34, false) > h) return false;
+            head(u, l, t, mid);
+            boolean both = h - all >= 170; // room for all drums at once below
+            steps(u, l, t + 40, mid, both ? t + 40 + all : b, false);
+            if (both) notes(u, l, t + 44 + all, mid, b, false);
+            if (b - t >= 280) { ideas(u, mid, t, r); y += 40; }
+            y = sound(u, mid + 4, y, r, b - y < 300);
+            keys(u, mid + 4, y, r, b);
+            return true;
+        }
+        float w = r - l, rest = b - t - 40 - 42 - (low ? 48 : 112), least = steps.tall(w, 44, false);
+        head(u, l, t, r);
+        if (rest - least >= 150) {
+            float grid = rest - steps.tall(w, 64, false) - 230 >= 150 ? rest - steps.tall(w, 64, false) - 230 : 0; // tablets show all drums too
+            float n = grid > 0 ? steps.tall(w, 64, false) : Math.max(least, Math.min(steps.tall(w, 64, false), rest * 0.5f)), y = t + 40;
+            steps(u, l, y, r, y + n, false);
+            y += n;
+            if (grid > 0) { notes(u, l, y + 4, r, y + grid, false); y += grid; }
+            keys(u, l, y, r, y + rest - n - grid + 4);
+            y = b - 42 - (low ? 48 : 112);
+            ideas(u, l, y, r);
+            sound(u, l, y + 42, r, low);
+            return true;
+        }
+        // Too low for pads: a line of small ones chooses the drum.
+        rest = b - t - 40 - 42 - 48;
+        if (steps.tall(w, 30, true) > rest) return false;
+        steps(u, l, t + 40, r, t + 40 + rest, true);
+        ideas(u, l, b - 90, r);
+        sound(u, l, b - 48, r, true);
+        u.spot("keys", l + 8, t + 40, r - 8, t + 86);
+        return true;
+    }
+
+    private void steps(Ui u, float l, float t, float r, float b, boolean strip) {
+        set(StudioView.NOTES, l, t, r, b);
+        u.owner(steps);
+        steps.draw(u, l, t, r, b, strip);
+        u.owner(this);
     }
 
     private void ideas(Ui u, float l, float t, float r) {
@@ -91,9 +141,13 @@ final class TrackScreen extends Screen {
         if (c != null) { zoom(u, StudioView.NOTES, r, cy); u.spot("zoom", r - 46, t + 1, r - 6, t + 39); }
     }
 
-    private void notes(Ui u, float l, float t, float r, float b) {
-        set(StudioView.NOTES, l, t, r, b);
-        u.spot("notes", l + 4, t, r - 4, b);
+    private void notes(Ui u, float l, float t, float r, float b) { notes(u, l, t, r, b, true); }
+
+    private void notes(Ui u, float l, float t, float r, float b, boolean only) {
+        if (only) {
+            set(StudioView.NOTES, l, t, r, b);
+            u.spot("notes", l + 4, t, r - 4, b);
+        }
         NotesScreen n = notes();
         u.owner(n);
         n.little = true;

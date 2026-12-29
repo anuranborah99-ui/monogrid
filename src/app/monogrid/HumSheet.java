@@ -9,12 +9,20 @@ import java.util.Locale;
 /** Hum a tune or speak a beat, see what was understood, and build a song from it. */
 final class HumSheet extends Screen {
     static final int SETUP = 0, RECORD = 1, WORK = 2, TUNE = 3, BEAT = 4, SORRY = 5;
-    static final int KIND = 1, FOLLOW = 2, BPM = 3, START = 4, STOP = 5, AGAIN = 6, HEAR = 7, HALF = 8, DOUBLE = 9, KEY = 10, UP = 11, STYLE = 12, BUILD = 13, HERE = 14;
+    static final int KIND = 1, FOLLOW = 2, BPM = 3, START = 4, STOP = 5, AGAIN = 6, HEAR = 7, HALF = 8, DOUBLE = 9, KEY = 10, UP = 11, STYLE = 12, BUILD = 13, HERE = 14, VOICE = 15, TIME = 16, WHO = 17;
     private static final int SR = Synth.SR, MOST = 30, CHUNK = 960;
 
     int state = SETUP;
     boolean beat, follow;
     int bpm, style = -1, octave;
+    /** The octave it was moved to by itself. */
+    private int home;
+    /** Notes where they were sung and with their slides, or put on the beat. */
+    boolean exact = true;
+    /** The tune is shared between two instruments. */
+    boolean many = true;
+    /** The song that is heard is the one that will be built. */
+    private long seed;
     private String sorry = "", why = "";
     private Take take;
     private float[] sound;
@@ -26,9 +34,9 @@ final class HumSheet extends Screen {
     @Override String title() { return state == TUNE ? "Your tune" : state == BEAT ? "Your beat" : "Hum a song"; }
 
     @Override float height(float width) {
-        if (side(width - 40)) return 244;
+        if (side(width - 40)) return state == TUNE ? 254 : 244;
         switch (state) {
-            case TUNE: return 394;
+            case TUNE: return 440;
             case BEAT: return 366;
             default: return 356;
         }
@@ -205,12 +213,14 @@ final class HumSheet extends Screen {
     private void heardTune(Hum.Tune t) {
         if (t == null || t.notes.length == 0) { sorry("No tune was heard", "Hum or sing \"doo doo doo\" close to the phone, one clear note after another."); return; }
         tune = t;
+        seed = System.nanoTime() & 0xFFFFFFF;
         octave = 0;
         double sum = 0;
         for (Project.Note n : t.notes) sum += n.key;
         double mean = sum / t.notes.length;
         while (mean + octave * 12 < 59) octave++;
         while (mean + octave * 12 > 78) octave--;
+        home = octave;
         state = TUNE;
         suggest(t.bpm);
     }
@@ -370,19 +380,40 @@ final class HumSheet extends Screen {
         int low = 127, high = 0, used = 0;
         for (Project.Note n : notes) { low = Math.min(low, n.key); high = Math.max(high, n.key); if (n.key < 8) used |= 1 << n.key; }
         for (int bar = 0; bar < steps / 16; bar++) u.rule(x0 + w * bar * Project.BAR / len, t + 10, x0 + w * bar * Project.BAR / len, b - 10, k.highest, 1);
-        double now = playFrom == 0 ? -1 : (SystemClock.uptimeMillis() - playFrom) * tempo() * 4 * Project.TICKS / 60000.0;
+        double now = place();
         int span = drums ? Integer.bitCount(used) : Math.max(7, high - low + 1);
         float h = Math.min(drums ? 14 : 10, (b - t - 24) / span), y0 = (t + b) / 2 + h * (drums ? span : high - low + 1) / 2;
         for (Project.Note n : notes) {
             int row = drums ? Integer.bitCount(used & (1 << n.key) - 1) : n.key - low;
             float x = x0 + w * n.at / len, z = drums ? x + Math.max(4, w / steps - 1) : x + Math.max(4, w * n.len / len - 1.5f), y = y0 - row * h;
             boolean on = now >= n.at && now < n.at + Math.max(24, n.len);
-            u.round(x, y - h + 1, Math.min(z, r - 8), y - 1, 3, on ? k.on : k.primary);
+            u.round(x, y - h + 1, Math.min(z, r - 8), y - 1, 3, on ? k.on : n.curve != null ? Look.mix(k.container, k.primary, 0.55f) : k.primary);
+        }
+        // The voice itself, as a line through its notes.
+        for (Project.Note n : notes) if (n.curve != null) {
+            float x = x0 + w * n.at / len, z = Math.min(r - 8, x + w * n.len / len), y = y0 - (n.key - low + 0.5f) * h;
+            int m = Math.max(1, Math.min(n.curve.length - 1, Math.round((z - x) / 3)));
+            for (int i = 0; i < m; i++) {
+                float a = Project.Note.FINE * n.curve[i * (n.curve.length - 1) / m], b2 = Project.Note.FINE * n.curve[(i + 1) * (n.curve.length - 1) / m];
+                u.rule(x + (z - x) * i / m, Math.max(t + 5, Math.min(b - 5, y - a * h)), x + (z - x) * (i + 1) / m, Math.max(t + 5, Math.min(b - 5, y - b2 * h)), k.on, 1.5f);
+            }
         }
         if (now >= 0) { float x = x0 + w * (float) Math.min(1, now / len); u.rule(x, t + 6, x, b - 6, k.on, 1.5f); }
-        u.round(l + 10, (t + b) / 2 - 19, l + 48, (t + b) / 2 + 19, playFrom != 0 ? 10 : 19, k.second);
-        u.icon(playFrom != 0 ? "stop" : "play", l + 29, (t + b) / 2, 20, k.onSecond);
-        u.hit(HEAR, 0, 0, l, t, l + 56, b);
+        float mid = (t + b) / 2;
+        if (drums) {
+            u.round(l + 10, mid - 19, l + 48, mid + 19, playFrom != 0 ? 10 : 19, k.second);
+            u.icon(playFrom != 0 ? "stop" : "play", l + 29, mid, 20, k.onSecond);
+            u.hit(HEAR, 0, 0, l, t, l + 56, b);
+            return;
+        }
+        // The notes and the voice, one above the other, to compare them.
+        for (int i = 0; i < 2; i++) {
+            boolean on = sample != null && voice == (i == 1);
+            float y = i == 0 ? mid - 24 : mid + 24;
+            u.round(l + 11, y - 18, l + 47, y + 18, on ? 10 : 18, i == 0 ? k.second : k.high);
+            u.icon(on ? "stop" : i == 0 ? "play" : "mic", l + 29, y, 18, i == 0 ? k.onSecond : k.soft);
+            u.hit(i == 0 ? HEAR : VOICE, 0, 0, l, i == 0 ? t : mid, l + 56, i == 0 ? mid : b);
+        }
     }
 
     private float styles(Ui u, float l, float t, float r) {
@@ -408,10 +439,10 @@ final class HumSheet extends Screen {
         boolean side = side(r - l);
         float end = r, top = t;
         if (side) r = l + (r - l) * 0.56f;
-        notes(u, l, t, r, t + 104, tune.notes, tune.steps, false);
+        notes(u, l, t, r, t + 104, shownNotes(), tune.steps, false);
         StringBuilder s = new StringBuilder();
         for (int i = 0; i < tune.chords.length && i < 8; i++) s.append(i == 0 ? "" : "  ").append(Theory.name(tune.chords[i]));
-        u.text(tune.sure < 0.35f ? "Not quite sure about this one. Correct it here, or try again" : "Chords that fit: " + s, l, t + 120, Ui.NOTE, k.soft, Ui.LEFT, r - l);
+        u.text(tune.sure < 0.35f ? "Not quite sure about this one. Correct it here, or try again" : (exact && tune.match > 0 ? "Follows " + Math.round(tune.match * 100) + "% of your hum. " : "") + "Chords: " + s, l, t + 120, Ui.NOTE, k.soft, Ui.LEFT, r - l);
         // Key, octave and tempo, in case the guess was wrong.
         float y = t + 138, x = l, w = u.width(keyName(tune.key, tune.scale), Ui.SMALL);
         u.text("Wrong tempo?", l, y + 16, Ui.NOTE, k.faint, Ui.LEFT);
@@ -427,8 +458,12 @@ final class HumSheet extends Screen {
         u.text(octave == 0 ? "As hummed" : "Octave " + (octave > 0 ? "+" : "") + octave, r - 67, y + 16, Ui.SMALL, k.soft, Ui.CENTRE, 76);
         u.hit(UP, -1, 0, r - 136, y - 5, r - 67, y + 37);
         u.hit(UP, 1, 0, r - 67, y - 5, r + 4, y + 37);
-        if (side) { l = r + 20; r = end; }
-        y = styles(u, l, side ? top : y + 42, r) + 12;
+        if (side) { l = r + 20; r = end; y = top - 42; }
+        y += 42;
+        float half = (r - l - 10) / 2;
+        u.segments(TIME, l, y, l + half, new String[]{"As sung", "On beat"}, exact ? 0 : 1);
+        u.segments(WHO, r - half, y, r, new String[]{"Solo", "Band"}, many ? 1 : 0);
+        y = styles(u, l, y + 46, r) + 12;
         actions(u, l, y, r, "Build a song", side ? "Use as melody" : "Use as melody here");
     }
 
@@ -464,7 +499,103 @@ final class HumSheet extends Screen {
 
     private int tempo() { return state == BEAT ? hitBpm : tune.bpm; }
 
-    private Project.Note[] shownNotes() { return state == BEAT ? hits.notes : tune.notes; }
+    /** What sounds now, and whether it is the recorded voice. */
+    private Engine.Audition sample;
+    private boolean voice;
+    private Preview preview;
+
+    /** Ticks a minute of the tune shown. */
+    private double ticks() { return tempo() * 4.0 * Project.TICKS; }
+
+    /** Where playing is, in ticks, or -1. */
+    private double place() {
+        if (state == BEAT) return playFrom == 0 ? -1 : (SystemClock.uptimeMillis() - playFrom) * ticks() / 60000;
+        Engine.Audition a = sample;
+        if (a == null) return -1;
+        if (v.s.engine.audition != a) { sample = null; return -1; }
+        v.postInvalidateOnAnimation();
+        double at = (a.at / (double) SR - (voice ? tune.from : 0)) * ticks() / 60 - (voice ? 0 : tune.pickup);
+        return at < 0 && tune.pickup > 0 ? at + tune.steps * Project.TICKS : at;
+    }
+
+    /** Plays the tune the way it will be used, while the rest of it is still being worked out. */
+    private static final class Preview extends Thread {
+        private final Hum.Tune t;
+        private final int style;
+        private final long seed;
+        private final boolean many;
+        final Engine.Audition out;
+        volatile boolean stop;
+
+        Preview(Hum.Tune t, int style, long seed, boolean many) {
+            super("hum preview");
+            this.t = t;
+            this.style = style;
+            this.seed = seed;
+            this.many = many;
+            int frames = (int) (t.steps * 15.0 / t.bpm * SR) + SR;
+            out = new Engine.Audition(new float[frames], new float[frames]);
+        }
+
+        @Override public void run() {
+            Project p = Hum.build(t, style, seed, many);
+            for (int i = 0; i < p.tracks.length && !many; i++) if (p.tracks[i].role == Project.MELODY) { p.tracks[i].solo = true; break; }
+            int skip = 0;
+            if (t.pickup > 0) { // what was sung before the first bar is heard first here too
+                double bar = 240.0 / p.bpm, before = t.pickup * 60.0 / (t.bpm * 4 * Project.TICKS);
+                int bars = (int) Math.ceil(before / bar - 0.001);
+                Hum.earlier(p, 1, bars);
+                skip = (int) ((bars * bar - before) * SR);
+            }
+            Engine e = new Engine(p, 1);
+            e.launchScene(1);
+            e.start();
+            int n = Engine.BLOCK * 8, end = out.to - SR;
+            float[] f = new float[n * 2];
+            for (int at = -skip; at < out.to && !stop; at += n) {
+                if (at >= end && e.isPlaying()) e.stop();
+                e.render(f, n);
+                for (int i = Math.max(0, -at); i < n && at + i < out.to; i++) { out.l[at + i] = f[i * 2]; out.r[at + i] = f[i * 2 + 1]; }
+                out.have = Math.max(0, Math.min(out.to, at + n));
+            }
+        }
+    }
+
+    /** The tune with the notes that were chosen. */
+    private Hum.Tune chosen() { Hum.Tune t = copy(tune); t.notes = shownNotes(); t.up = octave - home; return t; }
+
+    private void hearTune() {
+        boolean was = sample != null && !voice;
+        quiet();
+        if (was) return;
+        preview = new Preview(chosen(), style, seed, many);
+        preview.start();
+        play(preview.out, false);
+    }
+
+    private void hearVoice() {
+        boolean was = sample != null && voice;
+        quiet();
+        if (was || sound == null) return;
+        float top = 0.01f;
+        for (int i = 0; i < soundLength; i++) if (Math.abs(sound[i]) < 8) top = Math.max(top, Math.abs(sound[i]));
+        float[] x = new float[soundLength];
+        for (int i = 0; i < x.length; i++) x[i] = Math.abs(sound[i]) < 8 ? sound[i] * 0.9f / top : 0;
+        Engine.Audition a = new Engine.Audition(x, x);
+        a.have = x.length;
+        a.at = Math.max(0, Math.min(x.length, (int) ((tune.from - tune.pickup * 60 / ticks() - 0.15) * SR)));
+        play(a, true);
+    }
+
+    private void play(Engine.Audition a, boolean own) {
+        sample = a;
+        voice = own;
+        v.s.engine.audition = a;
+        v.host.wake();
+        v.invalidate();
+    }
+
+    private Project.Note[] shownNotes() { return state == BEAT ? hits.notes : exact ? tune.notes : tune.tidy; }
 
     private final Runnable player = new Runnable() {
         @Override public void run() {
@@ -473,10 +604,9 @@ final class HumSheet extends Screen {
             Project.Note[] all = shownNotes();
             double now = (SystemClock.uptimeMillis() - playFrom) * tempo() * 4 * Project.TICKS / 60000.0;
             boolean left = false;
-            int up = state == BEAT ? 0 : octave * 12;
-            for (int i = 0; i < all.length; i++) if (begun[i] && !over[i] && now >= all[i].at + all[i].len * 0.95) { over[i] = true; v.s.engine.lift(playTrack, Project.range(all[i].key + up, 0, 127)); }
+            for (int i = 0; i < all.length; i++) if (begun[i] && !over[i] && now >= all[i].at + all[i].len * 0.95) { over[i] = true; v.s.engine.lift(playTrack, all[i].key); }
             for (int i = 0; i < all.length; i++) {
-                if (!begun[i] && now >= all[i].at) { begun[i] = true; v.s.engine.press(playTrack, Project.range(all[i].key + up, 0, 127), all[i].vel / 100f, 0); v.host.wake(); }
+                if (!begun[i] && now >= all[i].at) { begun[i] = true; v.s.engine.press(playTrack, all[i].key, all[i].vel / 100f, 0); v.host.wake(); }
                 left |= !over[i];
             }
             if (!left) { playFrom = 0; v.invalidate(); return; }
@@ -487,7 +617,7 @@ final class HumSheet extends Screen {
 
     private void hear() {
         if (playFrom != 0) { quiet(); return; }
-        playTrack = state == BEAT ? hitTrack : melodyTrack();
+        playTrack = hitTrack;
         if (playTrack < 0) { v.say("This song has no track to play it on"); return; }
         begun = new boolean[shownNotes().length];
         over = new boolean[begun.length];
@@ -497,20 +627,14 @@ final class HumSheet extends Screen {
 
     /** Stops the preview. */
     private void quiet() {
+        if (preview != null) { preview.stop = true; preview = null; }
+        if (sample != null) { sample.stop = true; sample = null; v.invalidate(); }
         if (playFrom == 0) return;
         playFrom = 0;
         v.s.main.removeCallbacks(player);
         Project.Note[] all = shownNotes();
-        for (int i = 0; i < all.length && i < begun.length; i++) if (begun[i] && !over[i]) v.s.engine.lift(playTrack, Project.range(all[i].key + (state == BEAT ? 0 : octave * 12), 0, 127));
+        for (int i = 0; i < all.length && i < begun.length; i++) if (begun[i] && !over[i]) v.s.engine.lift(playTrack, all[i].key);
         v.invalidate();
-    }
-
-    private int melodyTrack() {
-        Project.Track[] t = v.project().tracks;
-        if (v.track().role == Project.MELODY) return v.track;
-        for (int i = 0; i < t.length; i++) if (t[i].role == Project.MELODY) return i;
-        for (int i = 0; i < t.length; i++) if (!t[i].drums() && t[i].role != Project.BASS) return i;
-        return -1;
     }
 
     private int drumTrack() {
@@ -531,23 +655,31 @@ final class HumSheet extends Screen {
         Hum.Tune n = copy(t);
         n.bpm = bpm;
         n.steps = steps;
+        n.notes = count(t.notes, t.steps, steps, twice);
+        n.tidy = count(t.tidy, t.steps, steps, twice);
+        n.pickup = twice ? t.pickup * 2 : t.pickup / 2;
+        n.chords = Hum.harmony(n.tidy, n.steps, n.key, n.scale, n.steps, null);
+        return n;
+    }
+
+    private static Project.Note[] count(Project.Note[] notes, int was, int steps, boolean twice) {
         List<Project.Note> l = new ArrayList<>();
-        int whole = twice ? steps : t.steps / 2;
-        for (int from = 0; from < steps; from += whole) for (Project.Note a : t.notes) { // a tune shorter than a bar comes round again
+        int whole = twice ? steps : was / 2;
+        for (int from = 0; from < steps; from += whole) for (Project.Note a : notes) { // a tune shorter than a bar comes round again
             Project.Note m = a.copy();
             m.at = (twice ? a.at * 2 : a.at / 2) + from * Project.TICKS;
-            m.len = Math.max(6, twice ? a.len * 2 : a.len / 2);
+            m.len = Math.max(a.curve != null ? 3 : 6, twice ? a.len * 2 : a.len / 2);
             if (m.at < steps * Project.TICKS) l.add(m);
         }
-        n.notes = l.toArray(new Project.Note[0]);
-        Arrays.sort(n.notes);
-        n.chords = Hum.harmony(n.notes, n.steps, n.key, n.scale, n.steps, null);
+        Project.Note[] n = l.toArray(new Project.Note[0]);
+        Arrays.sort(n);
         return n;
     }
 
     private static Hum.Tune copy(Hum.Tune t) {
         Hum.Tune n = new Hum.Tune();
         n.notes = t.notes; n.steps = t.steps; n.bpm = t.bpm; n.key = t.key; n.scale = t.scale; n.chords = t.chords; n.sure = t.sure; n.line = t.line;
+        n.tidy = t.tidy; n.pickup = t.pickup; n.from = t.from; n.match = t.match;
         return n;
     }
 
@@ -583,7 +715,7 @@ final class HumSheet extends Screen {
                 Hum.Tune t = copy(tune);
                 t.key = all[i][0];
                 t.scale = all[i][1];
-                t.chords = Hum.harmony(t.notes, t.steps, t.key, t.scale, t.steps, null);
+                t.chords = Hum.harmony(t.tidy, t.steps, t.key, t.scale, t.steps, null);
                 tune = t;
             }
         });
@@ -597,11 +729,14 @@ final class HumSheet extends Screen {
             case START: v.host.withMicrophone(new Runnable() { @Override public void run() { if (state == SETUP || state == SORRY) begin(); } }); break;
             case STOP: if (take != null) take.stop = true; break;
             case AGAIN: quiet(); state = SETUP; tune = null; hits = null; sound = null; break;
-            case HEAR: hear(); break;
+            case HEAR: if (state == BEAT) hear(); else hearTune(); break;
+            case VOICE: hearVoice(); break;
+            case TIME: quiet(); exact = a == 0; break;
+            case WHO: quiet(); many = a == 1; break;
             case HALF: case DOUBLE: tempo(id == DOUBLE); break;
             case KEY: quiet(); pickKey(); break;
             case UP: quiet(); octave = Project.range(octave + a, -3, 3); break;
-            case STYLE: v.choose("Style", Styles.NAMES, Styles.ABOUT, Styles.PICTURES, style, new StudioView.Pick() { @Override public void picked(int i) { style = i; } }); break;
+            case STYLE: v.choose("Style", Styles.NAMES, Styles.ABOUT, Styles.PICTURES, style, new StudioView.Pick() { @Override public void picked(int i) { quiet(); style = i; } }); break;
             case BUILD: quiet(); build(); break;
             case HERE: quiet(); if (state == BEAT) onDrums(); else asMelody(); break;
             default:
@@ -629,14 +764,15 @@ final class HumSheet extends Screen {
         if (building) return;
         building = true;
         final boolean drums = state == BEAT;
-        final Hum.Tune t = tune;
+        final Hum.Tune t = drums ? null : chosen();
+        final boolean both = many;
         final float[] x = sound;
         final int n = soundLength, tempo = hitBpm, kind = style;
-        final long seed = System.nanoTime() & 0xFFFFFFF;
+        final long seed = drums ? System.nanoTime() & 0xFFFFFFF : this.seed;
         v.s.work.execute(new Runnable() {
             @Override public void run() {
                 Project p = null;
-                try { p = drums ? around(x, n, tempo, kind, seed) : Hum.build(t, kind, seed); } catch (RuntimeException e) { android.util.Log.e("Monogrid", "build", e); }
+                try { p = drums ? around(x, n, tempo, kind, seed) : Hum.build(t, kind, seed, both); } catch (RuntimeException e) { android.util.Log.e("Monogrid", "build", e); }
                 final Project made = p;
                 v.s.main.post(new Runnable() {
                     @Override public void run() {
@@ -711,11 +847,8 @@ final class HumSheet extends Screen {
         for (int i = 0; i < p.tracks.length && track < 0; i++) if (p.tracks[i].role == Project.MELODY) track = i;
         if (track < 0 && p.tracks.length >= Project.MAX_TRACKS) { v.say("There is no room for a melody track"); return; }
         v.s.snapshot();
-        if (track < 0) { Patches.load(p.addTrack(Project.MELODY), Patches.forRole(Project.MELODY)[0]); track = p.tracks.length - 1; }
-        Hum.Tune t = tune;
-        double off = Math.log(p.bpm / (double) t.bpm) / Math.log(2);
-        Hum.Tune other = off > 0.6 ? count(t, true) : off < -0.6 ? count(t, false) : null; // keep about the speed it was hummed in
-        if (other != null) t = other;
+        if (track < 0) { Patches.load(p.addTrack(Project.MELODY), Patches.find("Mini Lead")); track = p.tracks.length - 1; }
+        Hum.Tune t = chosen();
         int best = 0;
         double least = 1e9;
         for (int by = -6; by < 6; by++) {
@@ -724,16 +857,28 @@ final class HumSheet extends Screen {
             cost += Theory.mod(t.key + by - p.key, 12) == 0 ? 0 : 0.2;
             if (cost < least) { least = cost; best = by; }
         }
-        List<Project.Note> l = new ArrayList<>();
-        for (Project.Note n : t.notes) { Project.Note m = n.copy(); m.key = Project.range(n.key + best + 12 * octave, 0, 127); l.add(m); }
-        Project.Clip c = new Project.Clip(t.steps);
-        c.set(l);
-        c.follow = false; // it was sung exactly like this
-        Project.Chord[] chords = Hum.harmony(c.notes, t.steps, p.key, p.scale, t.steps, null);
+        double off = Math.log(p.bpm / (double) t.bpm) / Math.log(2); // keep about the speed it was hummed in
+        Project.Clip c = Hum.clip(t, off > 0.6 ? 2 : off < -0.6 ? -2 : 1);
+        for (Project.Note n : c.notes) n.key = Project.range(n.key + best + 12 * octave, 0, 127);
+        Project.Chord[] chords = Hum.harmony(c, p.key, p.scale, null);
+        int other = many ? Hum.partner(p, track, new java.util.Random(seed)) : -1;
         p.tracks[track].clips[v.scene] = null;
+        if (other >= 0) p.tracks[other].clips[v.scene] = null;
         if (Theory.total(chords) > 0) PlayScreen.refit(p, v.scene, chords);
         p.tracks[track].clips[v.scene] = c;
-        finish(track, "Your tune is the melody here");
+        if (other >= 0) {
+            p.tracks[other].clips[v.scene] = Hum.part(c, 1, true, 8);
+            // Bass and chords join in where this scene has none.
+            for (int role = Project.BASS; role <= Project.CHORDS; role++) {
+                int first = -1;
+                boolean plays = false;
+                for (int i = 0; i < p.tracks.length; i++) if (p.tracks[i].role == role) { if (first < 0) first = i; plays |= p.tracks[i].clips[v.scene] != null; }
+                if (first >= 0 && !plays) p.tracks[first].clips[v.scene] = Maker.make(new java.util.Random(seed + role), p, first, v.scene, p.style, new Maker.Feel(0.6f, 0.5f, 0.2f));
+            }
+            v.s.prepare(p);
+        }
+        if (!v.s.engine.song) for (int i = 0; i < p.tracks.length; i++) if (i != track && p.tracks[i].clips[v.scene] != null) v.s.engine.launch(i, v.scene);
+        finish(track, other >= 0 ? "Your tune is here, shared by two instruments" : "Your tune is the melody here");
     }
 
     private void finish(int track, String text) {

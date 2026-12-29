@@ -67,8 +67,9 @@ final class Midi {
         for (int pass = 0; start + pass * len / speed < to; pass++) {
             for (Project.Note n : c.notes) {
                 if (n.at >= len) break;
+                if (k.drums() && (k.off >> n.key & 1) != 0) continue;
                 if (n.of > 1 && pass % n.of != n.turn - 1) continue;
-                double swing = (n.at / Project.TICKS & 1) == 1 ? p.master[Params.M_SWING] * 0.5 * Project.TICKS : 0;
+                double swing = (n.at / Project.TICKS & 1) == 1 && !n.free() ? p.master[Params.M_SWING] * 0.5 * Project.TICKS : 0;
                 double at = start + (pass * len + n.at + swing) / speed, each = n.len / speed / n.roll;
                 if (at < from || at >= to) continue;
                 int note = n.key;

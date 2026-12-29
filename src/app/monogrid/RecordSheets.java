@@ -297,7 +297,7 @@ final class RecordSheet extends Screen {
 
 /** One recording: which piece of it plays, its pitch, and where it goes. */
 final class TrimSheet extends Screen {
-    static final int PLAY = 1, NAME = 2, WAVE = 3, ROOT = 4, LOOP = 5, SILENCE = 6, REVERSE = 7, DELETE = 8, ROLE = 9, PAD = 10, KEYS = 11, FIND = 12, SHARE = 13;
+    static final int PLAY = 1, NAME = 2, WAVE = 3, ROOT = 4, LOOP = 5, SILENCE = 6, REVERSE = 7, DELETE = 8, ROLE = 9, PAD = 10, KEYS = 11, FIND = 12, SHARE = 13, CHOP = 14;
     private static final String[] ROLES = {"Kick", "Snare", "Clap", "Hat", "Open hat", "Percussion", "Note or tone"};
 
     final int id;
@@ -385,9 +385,9 @@ final class TrimSheet extends Screen {
         u.text("The marked stretch goes round on the keys", l, t + 32, Ui.TINY, k.faint, Ui.LEFT, r - l - 56);
         u.toggle(LOOP, 0, r, t + 22, take.loop);
         t += 46;
-        String[] acts = {"Cut silence", "Backwards", "Acts as " + ROLES[take.role].toLowerCase(Locale.US), "Share", "Delete"};
-        String[] icons = {null, null, null, "share", "trash"};
-        int[] ids = {SILENCE, REVERSE, ROLE, SHARE, DELETE};
+        String[] acts = {"Chop onto pads", "Cut silence", "Backwards", "Acts as " + ROLES[take.role].toLowerCase(Locale.US), "Share", "Delete"};
+        String[] icons = {"pads", null, null, null, "share", "trash"};
+        int[] ids = {CHOP, SILENCE, REVERSE, ROLE, SHARE, DELETE};
         float w = 8;
         for (int i = 0; i < acts.length; i++) w += u.chipWidth(acts[i], icons[i]) + 8;
         Ui.Scroll s = u.scroll("trim acts", l - 20, t, r + 20, t + 40, w + 32, 40, -1);
@@ -464,6 +464,7 @@ final class TrimSheet extends Screen {
                 }
                 edited();
                 break;
+            case CHOP: RecordSheet.listen(v, null, 0, 0); v.open(new ChopSheet(take)); break;
             case SILENCE: Samples.trim(take); take.check(); edited(); break;
             case REVERSE: RecordSheet.listen(v, null, 0, 0); Samples.reverse(take); turned = true; edited(); RecordSheet.listen(v, take, take.start, take.end); break;
             case ROLE:

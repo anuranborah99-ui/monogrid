@@ -45,7 +45,17 @@ final class Engine implements Pool.Job {
         /** Next frame. At the end it equals {@link #to}. */
         volatile int at;
         volatile boolean stop;
-        Audition(Samples.Take t, int from, int to) { l = t.l; r = t.r == null ? t.l : t.r; at = from; this.to = Math.min(to, l.length); }
+        Audition(Samples.Take t, int from, int to) { l = t.l; r = t.r == null ? t.l : t.r; at = from; this.to = Math.min(to, l.length); have = l.length; }
+
+        /** Frames that are ready so far, for a sound that is still being made while it plays. */
+        volatile int have;
+        Audition(float[] l, float[] r) { this.l = l; this.r = r; to = l.length; }
+
+        /** Frames to play next, none while the maker is behind. */
+        int next() {
+            int n = Math.min(BLOCK, to - at);
+            return have < to && have - at < (at == 0 ? SR / 3 : n) ? 0 : n;
+        }
     }
     final Punch punch = new Punch();
     /** Renders one track alone, with its share of echo and reverb. -1 for the mix. */
@@ -151,6 +161,9 @@ final class Engine implements Pool.Job {
         final double[] when = new double[MAX];
         final int[] id = new int[MAX], key = new int[MAX], bend = new int[MAX];
         final float[] vel = new float[MAX]; // 0 marks the end of a note
+        /** Path of the pitch and the frames it takes, or null. */
+        final byte[][] curve = new byte[MAX][];
+        final float[] span = new float[MAX];
         int waiting;
 
         // Notes of this burst for other devices: frame, key, velocity.
@@ -174,12 +187,16 @@ final class Engine implements Pool.Job {
             this.id[waiting] = id;
             this.key[waiting] = key;
             this.vel[waiting] = vel;
+            curve[waiting] = null;
             this.bend[waiting++] = bend;
         }
 
+        /** Gives the note added last a path for its pitch. */
+        void path(byte[] c, double frames) { if (waiting > 0) { curve[waiting - 1] = c; span[waiting - 1] = (float) frames; } }
+
         void drop(int i) {
             int j = --waiting;
-            when[i] = when[j]; id[i] = id[j]; key[i] = key[j]; vel[i] = vel[j]; bend[i] = bend[j];
+            when[i] = when[j]; id[i] = id[j]; key[i] = key[j]; vel[i] = vel[j]; bend[i] = bend[j]; curve[i] = curve[j]; span[i] = span[j];
         }
 
         /** Forgets what has not started and ends what has. */
@@ -239,6 +256,7 @@ final class Engine implements Pool.Job {
         project = p;
     }
 
+    /** y: how far a finger has slid. On drums it is the pitch in semitones. */
     void press(int t, int key, float vel, float y) { input(PRESS, t, key, vel, y, true); }
 
     void lift(int t, int key) { input(LIFT, t, key, 0, 0, true); }
@@ -545,7 +563,7 @@ final class Engine implements Pool.Job {
             for (Project.Note n : notes) {
                 double at = n.at;
                 if (at >= len) break;
-                if ((n.at / Project.TICKS & 1) == 1) at = Math.min(len - 0.01, at + swing);
+                if ((n.at / Project.TICKS & 1) == 1 && !n.free()) at = Math.min(len - 0.01, at + swing);
                 at += base;
                 if (at < a || at >= z) continue;
                 strike(p, t, n, pass, f0 + (at / speed + start - origin) / step, step * speed);
@@ -559,6 +577,7 @@ final class Engine implements Pool.Job {
         if (n.chance < 100 && random.nextInt(100) >= n.chance) return;
         Player x = players[t];
         boolean drums = p.tracks[t].drums();
+        if (drums && (p.tracks[t].off >> n.key & 1) != 0) return;
         double len = n.len / rate / n.roll;
         for (int i = 0; i < n.roll; i++) {
             float v = n.vel / 100f;
@@ -569,6 +588,7 @@ final class Engine implements Pool.Job {
             int id = noteId = noteId + 1 & 0x3FFFFFFF;
             v = Math.max(0.02f, v);
             x.add(at + i * len, id, n.key, v, n.bend);
+            if (n.curve != null && n.roll == 1 && !drums && x.waiting < Player.MAX) x.path(n.curve, len);
             if (!drums) x.add(at + (i + (n.roll > 1 ? 0.85 : 1)) * len, id, n.key, 0, 0);
         }
     }
@@ -579,7 +599,7 @@ final class Engine implements Pool.Job {
             if (t >= p.tracks.length) continue;
             Player x = players[t];
             if (p.tracks[t].drums()) {
-                if (inKind[i] == PRESS) x.add(f0, inOwn[i] ? id : FOREIGN, key, Math.max(0.02f, inA[i]), 0);
+                if (inKind[i] == PRESS) x.add(f0, inOwn[i] ? id : FOREIGN, key, Math.max(0.02f, inA[i]), Math.round(inB[i]));
                 continue;
             }
             if (inKind[i] == PRESS) x.synth.on(0, key + p.tuning[key % 12] / 100.0, inA[i], id, false, inB[i]);
@@ -655,7 +675,7 @@ final class Engine implements Pool.Job {
             if (outbox != null && x.id[best] != FOREIGN) x.send(f0 + off, x.key[best], x.vel[best] > 0 ? velocity(x.vel[best]) : 0);
             if (x.vel[best] > 0) {
                 if (drums) x.drums.on(off, x.key[best], x.vel[best], x.bend[best]);
-                else x.synth.on(off, x.key[best] + p.tuning[x.key[best] % 12] / 100.0, x.vel[best], x.id[best], x.bend[best] == 1, 0);
+                else x.synth.on(off, x.key[best] + p.tuning[x.key[best] % 12] / 100.0, x.vel[best], x.id[best], x.bend[best] == 1, 0, x.curve[best], x.span[best]);
             } else x.synth.off(off, x.id[best]);
             x.drop(best);
         }
@@ -750,7 +770,7 @@ final class Engine implements Pool.Job {
         punch.run(sumL, sumR, BLOCK, (float) tempo(), beat, moving);
         Audition own = audition;
         if (own != null) {
-            int at = own.at, n = Math.min(BLOCK, own.to - at);
+            int at = own.at, n = own.next();
             for (int i = 0; i < n; i++) {
                 float k = 0.8f * (own.stop ? 1 - i / (float) BLOCK : Math.min(1, (own.to - at - i) / 256f));
                 sumL[i] += own.l[at + i] * k;

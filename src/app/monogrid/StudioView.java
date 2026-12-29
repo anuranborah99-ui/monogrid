@@ -221,14 +221,14 @@ final class StudioView extends View implements Session.Listener {
     void press(int t, int key, float vel, float y) {
         s.engine.press(t, key, vel, y);
         host.wake();
-        recorder.down(t, key, vel);
+        recorder.down(t, key, vel, project().tracks[t].drums() ? Math.round(y) : 0);
         invalidate();
     }
 
     /** A note another device played, which sounds already: it is only recorded and shown. Velocity 0 is its end. */
     void heard(int t, int key, float vel) {
         if (t >= project().tracks.length) return;
-        if (vel > 0) recorder.down(t, key, vel); else recorder.up(t, key);
+        if (vel > 0) recorder.down(t, key, vel, 0); else recorder.up(t, key);
         invalidate();
     }
 

@@ -33,13 +33,26 @@ public class TrackTest extends Phone {
     tap(T, TrackScreen.SCENE, 0, 0); shot("track_scenes"); tap(ChoiceSheet.class, 1, 3, 0); assertEquals(3, v.scene); assertEquals(3, s.engine.queuedOf(2)); run(3); assertEquals(3, s.engine.sceneOf(2)); v.setPlaying(false);
   }
 
+  static int on(Project.Clip c, int key) { int bits = 0; for (Project.Note n : c.notes) if (n.key == key) bits |= 1 << n.at / 24 % 16; return bits; }
+  static int count(Project.Clip c, int key) { int k = 0; for (Project.Note n : c.notes) if (n.key == key) k++; return k; }
+  /** The large steps: one tap for all bars or for one, sliding, loudness, ready patterns, and undo. */
+  @Test public void largeSteps() throws Exception {
+    open(2); v.select(0, 3); tab(StudioView.TRACK); final Class<?> P = StepsPart.class; Project.Clip c = v.clip(); c.steps = 64; c.set(new java.util.ArrayList<Project.Note>()); s.touched(); draw();
+    Ui.Hit h = need(PlayScreen.class, PlayScreen.PAD, 1, 0); tapAt(cx(h), cy(h)); h = need(P, StepsPart.STEP, 0, 0); float w = (h.r - h.l) / 8, tall = 2 * (cy(h) - h.t), y1 = h.t + tall * .25f, y2 = h.t + tall * .75f;
+    tapAt(h.l + w * .5f, y1); assertEquals(4, count(c, 1)); assertEquals(1, on(c, 1)); tapAt(h.l + w * .5f, y1); assertEquals(0, count(c, 1));
+    tap(P, StepsPart.BAR, 2, 0); tapAt(h.l + w * 2.5f, y2); assertEquals(1, count(c, 1)); assertEquals((32 + 10) * 24, c.notes[0].at); shot("steps_bar"); tap(P, StepsPart.BAR, -1, 0); shot("steps_some"); tapAt(h.l + w * 2.5f, y2); assertEquals("the others join", 4, count(c, 1));
+    drag(h.l + w * .5f, y1, w * 3, 0); assertEquals(0x40F, on(c, 1)); s.undo(); assertEquals("one undo for the whole slide", 0x400, on(v.clip(), 1)); c = v.clip();
+    int vel = c.notes[0].vel; drag(h.l + w * 2.5f, y2, 0, 40); assertTrue(c.notes[0].vel < vel); assertEquals(4, count(c, 1));
+    tap(P, StepsPart.QUICK, 0, 0); shot("steps_quick"); tap(ChoiceSheet.class, 1, 0, 0); assertEquals(0x1111, on(v.clip(), 1)); assertEquals(16, count(v.clip(), 1)); shot("steps_beat");
+    c.steps = 20; draw(); tap(P, StepsPart.BAR, 1, 0); int n = c.notes.length; tapAt(h.l + w * 6.5f, y1); assertEquals("nothing beyond the end", n, c.notes.length);
+  }
   @Test public void together() throws Exception {
     open(2); v.select(0, 1); tab(StudioView.TRACK);
     // A pad sounds, and the knobs and the grid turn to it.
     Ui.Hit h = need(PlayScreen.class, PlayScreen.PAD, 2, 0); tapAt(cx(h), cy(h)); assertEquals(2, ((NotesScreen) v.pages[StudioView.NOTES]).row);
     float was = v.track().p[Params.pad(2, Params.P_TUNE)]; turn(0, Params.pad(2, Params.P_TUNE), 0, -40); assertTrue(v.track().p[Params.pad(2, Params.P_TUNE)] > was);
     // Edit in the small grid.
-    int n = v.clip().notes.length; Ui.Hit g = need(NotesScreen.class, NotesScreen.GRID, 0, 0); tapAt(g.l + 5, g.t + 5); assertNotEquals(n, v.clip().notes.length);
+    int n = v.clip().notes.length; Ui.Hit g = need(StepsPart.class, StepsPart.STEP, 0, 0); tapAt(g.l + 10, g.t + 20); assertNotEquals(n, v.clip().notes.length);
     // Another sound and back.
     String kit = v.track().patch; tap(T, TrackScreen.STEP, 1, 0); assertNotEquals(kit, v.track().patch); s.undo(); assertEquals(kit, v.track().patch); wait(5000);
     // Play, then keep it.

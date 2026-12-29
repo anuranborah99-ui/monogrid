@@ -298,7 +298,7 @@ final class NotesScreen extends Screen {
     }
 
     /** Place in this clip that is heard now, in ticks, or -1. */
-    private double playhead() { return v.playing() && v.s.engine.sceneOf(v.track) == v.scene ? v.s.engine.clipTick(v.track, v.tick()) : -1; }
+    double playhead() { return v.playing() && v.s.engine.sceneOf(v.track) == v.scene ? v.s.engine.clipTick(v.track, v.tick()) : -1; }
 
     private float x(double tick) { return gl + (float) (tick / T - sx) * stepW; }
 
@@ -363,7 +363,7 @@ final class NotesScreen extends Screen {
         for (int p = 0; p < Params.PADS; p++) {
             float t = y(p), cy = t + rowH / 2;
             int s = Drums.on(k, p);
-            boolean off = k.p[Params.pad(p, Params.P_LEVEL)] <= 0.001f;
+            boolean off = (k.off >> p & 1) != 0 || k.p[Params.pad(p, Params.P_LEVEL)] <= 0.001f;
             if (p == row) u.round(l + 4, t + 1, gl - 4, t + rowH - 1, 8, q.high);
             if (peaks[p] > 0.05f) u.round(l + 4, t + 1, gl - 4, t + rowH - 1, 8, Look.fade(q.track(v.track), Math.min(0.3f, peaks[p] * 0.4f)));
             int ink = off ? q.faint : p == row ? q.on : q.soft;
@@ -409,7 +409,7 @@ final class NotesScreen extends Screen {
     }
 
     /** One drum hit: filled from the bottom as far as it is loud, cut where it repeats. */
-    private void hit(Ui u, Project.Note n, float a, float t, float z, float b, float round, int color, int box) {
+    void hit(Ui u, Project.Note n, float a, float t, float z, float b, float round, int color, int box) {
         float level = 0.16f + 0.84f * n.vel / 100f;
         u.round(a, t, z, b, round, box);
         int ink = n.chance < 100 ? Look.mix(box, color, 0.25f + 0.6f * n.chance / 100f) : color;
@@ -428,7 +428,7 @@ final class NotesScreen extends Screen {
     private void marks(Ui u, Project.Note n, float a, float t, float z, float b, int ink, int top) {
         float w = z - a, cx = (a + z) / 2;
         if (b - t < 14 || w < 8) return;
-        if (drums && n.bend != 0 && b - t > 22) {
+        if (v.track().drums() && n.bend != 0 && b - t > 22) {
             float y = b - 7, d = n.bend > 0 ? -2.5f : 2.5f;
             u.rule(cx - 3, y - d / 2, cx, y + d / 2, ink, 1.4f);
             u.rule(cx, y + d / 2, cx + 3, y - d / 2, ink, 1.4f);

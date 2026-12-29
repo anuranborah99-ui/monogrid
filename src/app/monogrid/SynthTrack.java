@@ -182,6 +182,9 @@ final class SynthTrack {
         boolean on, gate, first, stereo;
         int id, age;
         double pitch, now, glide;
+        /** The way the pitch goes around the key, how far along it is in points, and points per sample. Null stays on the key. */
+        byte[] curve;
+        float along, pace;
         float vel, y, yNow, accent, random;
         float fade, fadeStep, duck, gain, loud;
         final Env[] env = {new Env(), new Env(), new Env()};
@@ -231,7 +234,8 @@ final class SynthTrack {
     // Notes waiting for the next block.
     private final int[] evKind = new int[EVENTS], evAt = new int[EVENTS], evId = new int[EVENTS];
     private final double[] evPitch = new double[EVENTS];
-    private final float[] evVel = new float[EVENTS], evY = new float[EVENTS];
+    private final float[] evVel = new float[EVENTS], evY = new float[EVENTS], evSpan = new float[EVENTS];
+    private final byte[][] evCurve = new byte[EVENTS][];
     private int events;
 
     // Keys held in one-voice modes, newest last.
@@ -266,22 +270,27 @@ final class SynthTrack {
 
     // ---- notes ----
 
-    private void queue(int kind, int at, double pitch, float vel, int id, float y) {
+    private void queue(int kind, int at, double pitch, float vel, int id, float y, byte[] curve, float span) {
         if (events >= EVENTS) { if (kind == 1) return; events--; }
         at = Math.max(0, Math.min(BLOCK - 1, at));
         int i = events++;
         for (; i > 0 && evAt[i - 1] > at; i--) {
             evKind[i] = evKind[i - 1]; evAt[i] = evAt[i - 1]; evId[i] = evId[i - 1]; evPitch[i] = evPitch[i - 1]; evVel[i] = evVel[i - 1]; evY[i] = evY[i - 1];
+            evCurve[i] = evCurve[i - 1]; evSpan[i] = evSpan[i - 1];
         }
         evKind[i] = kind; evAt[i] = at; evId[i] = id; evPitch[i] = pitch; evVel[i] = vel; evY[i] = y;
+        evCurve[i] = curve; evSpan[i] = span;
     }
 
-    void on(int offset, double pitch, float vel, int id, boolean slide, float y) {
+    void on(int offset, double pitch, float vel, int id, boolean slide, float y) { on(offset, pitch, vel, id, slide, y, null, 0); }
+
+    /** curve: the way the pitch goes around the key within so many samples, or null. */
+    void on(int offset, double pitch, float vel, int id, boolean slide, float y, byte[] curve, float span) {
         if (!(pitch > -200 && pitch < 300)) return;
-        queue(slide ? 2 : 1, offset, pitch, Math.max(0, Math.min(1, vel)), id, y);
+        queue(slide ? 2 : 1, offset, pitch, Math.max(0, Math.min(1, vel)), id, y, curve != null && curve.length > 1 && span >= 1 ? curve : null, span);
     }
 
-    void off(int offset, int id) { queue(0, offset, 0, 0, id, 0); }
+    void off(int offset, int id) { queue(0, offset, 0, 0, id, 0, null, 0); }
 
     void slide(int id, float y) {
         y = Math.max(0, Math.min(1, y));
@@ -325,6 +334,7 @@ final class SynthTrack {
                 mono.id = heldId[t];
                 mono.y = heldY[t];
                 mono.pitch = lastPitch = heldPitch[t];
+                mono.curve = null;
                 mono.glide = Params.glide(p[Params.V_GLIDE]);
                 return;
             }
@@ -376,6 +386,13 @@ final class SynthTrack {
                 v.gate = true;
                 newest = v;
             }
+        }
+        newest.curve = evCurve[e];
+        if (newest.curve != null) { // the path holds the slide from the note before
+            newest.along = 0;
+            newest.pace = (newest.curve.length - 1) / evSpan[e];
+            newest.now = pitch;
+            newest.glide = 0;
         }
         lastPitch = pitch;
         played = true;
@@ -692,7 +709,13 @@ final class SynthTrack {
         float drift = vp[Params.V_DRIFT];
         if ((next() & 255) == 0) v.aim = dice();
         v.wander += (v.aim - v.wander) * 0.008f;
-        double note = v.now + bend + bendNow + Math.round(vp[Params.V_PITCH]);
+        double path = 0;
+        if (v.curve != null) {
+            v.along = Math.min(v.curve.length - 1, v.along + v.pace * n);
+            int k = Math.min(v.curve.length - 2, (int) v.along);
+            path = Project.Note.FINE * (v.curve[k] + (v.curve[k + 1] - v.curve[k]) * (v.along - k));
+        }
+        double note = v.now + path + bend + bendNow + Math.round(vp[Params.V_PITCH]);
 
         int rate = v.over > 0 ? 2 : 1, m = n * rate;
         double fs = SR * rate;

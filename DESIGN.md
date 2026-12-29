@@ -21,6 +21,8 @@ Somebody with no music knowledge must get great music out of it; a professional 
 - `FxRack`: the eight effects of one track
 - `Drums`: library of synthesised drum sounds and kits
 - `DrumTrack`: plays the eight pads of one drum track
+- `StepsPart`: large steps for one drum on the Track page
+- `ChopSheet`: cuts a recording into slices for the pads. `Take.set` marks slices that silence each other
 - `MasterBus`: shared echo and reverb, tone, glue, width, loudness
 - `Punch`: live performance effects on the finished mix
 - `Theory`: scales, chords, chord naming, voice leading, refit
@@ -69,6 +71,7 @@ Styles, in this order: Techno, Dubstep, Industrial, Synthwave, Trap, Acid, House
 - `v.track`, `v.scene` are the shared selection; `v.track()`, `v.clip()`, `v.project()`, `v.s` (Session), `v.s.engine`.
 - Before a change: `v.s.snapshot()` once per gesture. After it: `v.s.touched()`. Big or surprising changes end with `v.sayUndo("...")`.
 - Track controls are drawn with `v.knob`, `v.slider`, `v.fader`, `v.field`, `v.toggle`: dragging, fine drag, double-tap reset, long-press explanation, automation recording and modulation rings come for free.
+- A hummed note may carry `Note.curve`, the way its pitch moves around the key, spread evenly over its length. `Engine` hands it to the voice; swing leaves such notes alone. `HumTest` covers it.
 - Slow work (Patches.surprise, Hum.listen, Styles.make is fast enough) goes to `v.s.work.execute`, result back with `v.post`.
 - Sheets: `v.open(new XxxSheet())`; lists: `v.choose(...)`; text input: `v.host.ask(...)`.
 

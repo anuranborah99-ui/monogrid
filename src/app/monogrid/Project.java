@@ -33,14 +33,21 @@ final class Project {
         int turn = 1, of = 1;
         /** Drums: pitch offset in semitones. Synths: 1 slides from the note before. */
         int bend;
+        /** Synths: how the pitch moves away from the key, spread evenly over the note, in {@link #FINE} semitones. Null stays on the key. Never changed, only replaced. */
+        byte[] curve;
+        static final float FINE = 0.03f;
+        static final int CURVE = 240;
 
         Note() {}
 
         Note(int at, int len, int key, int vel) { this.at = at; this.len = len; this.key = key; this.vel = vel; }
 
+        /** Placed by hand or voice, not by a grid: swing leaves it alone. */
+        boolean free() { return curve != null; }
+
         Note copy() {
             Note n = new Note(at, len, key, vel);
-            n.chance = chance; n.roll = roll; n.ramp = ramp; n.turn = turn; n.of = of; n.bend = bend;
+            n.chance = chance; n.roll = roll; n.ramp = ramp; n.turn = turn; n.of = of; n.bend = bend; n.curve = curve;
             return n;
         }
 
@@ -198,6 +205,8 @@ final class Project {
         /** Order in which the effects run. */
         volatile int[] order = {0, 1, 2, 3, 4, 5, 6, 7};
         volatile boolean mute, solo;
+        /** Drums: one bit for every pad that is muted. */
+        volatile int off;
         /** One clip per scene, or null. */
         final Clip[] clips = new Clip[SCENES];
         /** Timeline, sorted, never overlapping. Replace to change. */
@@ -350,9 +359,10 @@ final class Project {
         for (Note n : c.notes) {
             int[] v = {n.at, n.len, n.key, n.vel, n.chance, n.roll, n.ramp, n.turn, n.of, n.bend};
             int last = 4;
-            for (int i = 4; i < v.length; i++) if (v[i] != NOTE_REST[i]) last = i + 1;
+            for (int i = 4; i < v.length; i++) if (v[i] != NOTE_REST[i] || n.curve != null) last = i + 1;
             JSONArray a = new JSONArray();
             for (int i = 0; i < last; i++) a.put(v[i]);
+            if (n.curve != null) for (byte b : n.curve) a.put(b);
             ns.put(a);
         }
         JSONArray ls = new JSONArray();
@@ -376,6 +386,9 @@ final class Project {
             n.of = range(a.optInt(8, 1), 1, 8);
             n.turn = range(a.optInt(7, 1), 1, n.of);
             n.bend = range(a.optInt(9, 0), -24, 24);
+            if (a.length() < 12) continue;
+            n.curve = new byte[Math.min(Note.CURVE, a.length() - 10)];
+            for (int k = 0; k < n.curve.length; k++) n.curve[k] = (byte) range(a.optInt(10 + k), -100, 100);
         }
         Arrays.sort(notes);
         c.notes = notes;
@@ -458,6 +471,7 @@ final class Project {
             for (Track t : tracks) {
                 JSONObject j = new JSONObject().put("role", t.role).put("name", t.name).put("sound", sound(t))
                         .put("mix", floats(t.p, Params.PATCH_END, Params.PAD)).put("m", t.mute).put("s", t.solo);
+                if (t.off != 0) j.put("off", t.off);
                 JSONObject cs = new JSONObject();
                 for (int s = 0; s < SCENES; s++) if (t.clips[s] != null) cs.put("" + s, clip(t.clips[s]));
                 JSONArray song = new JSONArray();
@@ -501,6 +515,7 @@ final class Project {
             t.name = shorter(j.optString("name", t.name), 40);
             t.mute = j.optBoolean("m");
             t.solo = j.optBoolean("s");
+            t.off = j.optInt("off") & (1 << Params.PADS) - 1;
             sound(j.getJSONObject("sound"), t);
             a = j.getJSONArray("mix");
             for (int k = 0; k < Math.min(a.length(), Params.PAD - Params.PATCH_END); k++) {

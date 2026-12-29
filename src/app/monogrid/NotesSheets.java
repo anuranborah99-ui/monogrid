@@ -237,8 +237,6 @@ final class NoteSheet extends NotesForm {
 final class NotesPadSheet extends NotesForm {
     private static final int CHANGE = 1, HEAR = 2, MUTE = 3, CLEAR = 4, HITS = 0, OVER = 1, SHIFT = 2;
     private static final int[] SLOTS = {Params.P_LEVEL, Params.P_TUNE, Params.P_DECAY, Params.P_PAN, Params.P_FILTER, Params.P_DRIVE, Params.P_SEND};
-    /** Levels of silenced pads, to bring them back. */
-    private static final java.util.Map<String, Float> SILENT = new java.util.HashMap<>();
     private final int pad;
     private int hits, over = 16, shift;
     private boolean spread;
@@ -260,8 +258,7 @@ final class NotesPadSheet extends NotesForm {
         Project.Track k = v.track();
         if (!k.drums()) return t + 300;
         int s = Drums.on(k, pad);
-        float level = k.p[Params.pad(pad, Params.P_LEVEL)];
-        boolean off = level <= 0.001f;
+        boolean off = (k.off >> pad & 1) != 0;
         float mid = r - 96;
         u.round(l, t, mid, t + 48, 12, u.hot(CHANGE, 0, 0) ? u.k.highest : u.k.high);
         u.icon(Drums.picture(s), l + 24, t + 24, 22, u.k.track(v.track));
@@ -308,15 +305,10 @@ final class NotesPadSheet extends NotesForm {
     }
 
     @Override void tap(int id, int a, int b, float x, float y) {
-        final int level = Params.pad(pad, Params.P_LEVEL);
         if (id == CHANGE) v.open(new PadSheet(pad));
         else if (id == HEAR) v.preview(v.track, pad, 0.8f);
         else if (id == MUTE) {
-            String key = v.s.file + v.track + "/" + pad;
-            float now = v.track().p[level];
-            v.s.snapshot();
-            if (now > 0.001f) { SILENT.put(key, now); v.setParam(v.track, level, 0); }
-            else v.setParam(v.track, level, SILENT.containsKey(key) ? SILENT.get(key) : Params.START[level]);
+            PlayScreen.silence(v, pad);
         } else if (id == CLEAR && v.clip() != null) {
             v.s.snapshot();
             List<Project.Note> l = new ArrayList<>();

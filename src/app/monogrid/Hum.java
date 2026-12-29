@@ -14,8 +14,18 @@ import java.util.Random;
  */
 final class Hum {
     static final class Tune {
-        /** Ticks, MIDI keys, quantised and cleaned. */
+        /** Ticks and MIDI keys, with the timing and the slides of the voice. */
         Project.Note[] notes = new Project.Note[0];
+        /** The same notes put on the beat, without slides. */
+        Project.Note[] tidy = new Project.Note[0];
+        /** Ticks sung before the first bar line. Those notes stand at the end of the loop. */
+        int pickup;
+        /** Moment of the first bar line in the recording, in seconds. */
+        double from;
+        /** Octaves the person moved it by. */
+        int up;
+        /** 0 to 1, how much of the voice the notes follow, within half a semitone and at the same moment. */
+        float match;
         /** Loop length, whole bars, 16 to 128. */
         int steps = 16;
         int bpm = 120, key, scale = 4;
@@ -242,6 +252,16 @@ final class Hum {
             for (int i = -2; i <= 2; i++) near = Math.max(near, high[Project.range(f + i, 0, n - 1)]);
             t.rise[f] = all[f] == 0 ? 0 : (float) (.4 * all[f] + .6 * near);
         }
+        // A trembling voice dips five or six times a second. Only what goes deeper than that is a new start.
+        float[] was = t.rise.clone(), near = new float[128];
+        for (int f = 0; f < n; f++) {
+            if (was[f] == 0) continue;
+            int m = 0;
+            for (int i = Math.max(0, f - 50); i <= Math.min(n - 1, f + 50) && m < near.length; i++) if (was[i] > .5f && Math.abs(i - f) > 7 && (i == 0 || was[i] >= was[i - 1]) && (i == n - 1 || was[i] > was[i + 1])) near[m++] = was[i];
+            if (m < 4) continue;
+            Arrays.sort(near, 0, m);
+            t.rise[f] = (float) Math.max(0, was[f] - .5 * Math.min(6, near[m / 2]));
+        }
         return t;
     }
 
@@ -299,11 +319,15 @@ final class Hum {
     /** A sung note before it is put on a grid: seconds, exact pitch, loudness, and the key it stands for. */
     private static final class Sung {
         double from, to, pitch, db, clear;
+        /** Pitch after the singer's own tuning is taken out. */
+        double tuned;
         int key, kind;
     }
 
     /** Dips in dB: what still counts as the singer's own trembling, how many dB more make a new start certain, and what a note costs. */
-    private static final double SOFT = 2.5, HARD = 5, COST = 7;
+    private static final double SOFT = 2.5, HARD = 3.5, COST = 7;
+    /** The longest note, in seconds, that may be nothing but a slide between two others, and the seconds over which a singer's tempo wanders. */
+    private static final double PASS = .15, WANDER = 3;
 
     /** Cuts the pitch line into notes: every note costs something, and so does every moment away from its pitch. */
     private static List<Sung> cut(Track t) {
@@ -331,15 +355,35 @@ final class Hum {
         return kept;
     }
 
+    /** A voice that slides from one note to the next passes the keys between them. Those are not sung notes. */
+    private static void pass(Track t, List<Sung> l) {
+        for (int i = 1; i + 1 < l.size(); i++) {
+            Sung a = l.get(i - 1), b = l.get(i), c = l.get(i + 1);
+            double len = b.to - b.from;
+            if (len > PASS || b.from - a.to > .03 || c.from - b.to > .03) continue;
+            boolean between = (b.pitch - a.pitch) * (c.pitch - b.pitch) > 0, same = Math.abs(a.pitch - c.pitch) < .5 && Math.abs(b.pitch - a.pitch) < 1.6;
+            if (!between && !(same && len < .6 * PASS) || hit(t, b.from) > SOFT + 1 || hit(t, c.from) > SOFT + 1 && !between) continue;
+            double mid = between ? (b.from + b.to) / 2 : b.to;
+            a.to = c.from = mid;
+            l.remove(i--);
+        }
+    }
+
+    /** The deepest dip in loudness around a moment. */
+    private static float hit(Track t, double at) {
+        float hit = 0;
+        for (int f = (int) (at / FRAME + .5) - 3, k = 0; k < 7; k++, f++) if (f >= 0 && f < t.n) hit = Math.max(hit, t.rise[f]);
+        return hit;
+    }
+
     /** Pieces of one held note, split by a wobble rather than by a new start, become one again. */
     private static void join(Track t, List<Sung> l) {
         for (int i = 1; i < l.size(); i++) {
             Sung a = l.get(i - 1), b = l.get(i);
             if (a.key != b.key || b.from - a.to > .045) continue;
-            float hit = 0;
-            for (int f = (int) (b.from / FRAME + .5) - 3, k = 0; k < 7; k++, f++) if (f >= 0 && f < t.n) hit = Math.max(hit, t.rise[f]);
+            float hit = hit(t, b.from);
             boolean brief = Math.min(a.to - a.from, b.to - b.from) < .2;
-            if (hit > (brief ? 9 : 4)) continue;
+            if (hit > (brief ? 6 : 3)) continue;
             a.to = b.to;
             a.db = Math.max(a.db, b.db);
             l.remove(i--);
@@ -466,7 +510,8 @@ final class Hum {
             if (fit > closest + 9) continue;
             closest = Math.min(closest, fit);
             int[] keys = new int[n];
-            for (int i = n - 1; i >= 0; i--) { keys[i] = key[i][g]; g = from[i][g]; }
+            double[] off = new double[n];
+            for (int i = n - 1; i >= 0; i--) { keys[i] = key[i][g]; off[i] = (g - 90) * unit; g = from[i][g]; }
             // Which note of the scale is home?
             double[] w = new double[12];
             double total = 0;
@@ -490,7 +535,7 @@ final class Hum {
                     least = c;
                     tune.key = home;
                     tune.scale = scale;
-                    for (int i = 0; i < n; i++) l.get(i).key = keys[i];
+                    for (int i = 0; i < n; i++) { l.get(i).key = keys[i]; l.get(i).tuned = l.get(i).pitch - off[i]; }
                 }
             }
         }
@@ -615,6 +660,7 @@ final class Hum {
             for (Sung s : l) s.key = 60;
             tune.key = 0;
         } else {
+            pass(t, l);
             key(l, tune);
             join(t, l);
         }
@@ -622,6 +668,11 @@ final class Hum {
         double[] at = new double[n], len = new double[n];
         for (int i = 0; i < n; i++) { at[i] = l.get(i).from; len[i] = (i + 1 < n ? Math.min(l.get(i + 1).from, l.get(i).to + .1) : l.get(i).to) - at[i]; }
         Grid g = rhythm(at, len, null, bpm);
+        // What does not fit into the longest loop at this speed is written half as fast, so that nothing sung is lost.
+        if (g.at[n - 1] >= Project.MAX_STEPS * T && g.bpm >= 2 * Project.MIN_BPM && bpm == 0) {
+            g.bpm /= 2;
+            for (int i = 0; i < n; i++) g.at[i] = Math.floorDiv(g.at[i], 2);
+        }
         tune.bpm = Project.range((int) Math.round(g.bpm), Project.MIN_BPM, Project.MAX_BPM);
         double tick = 60 / g.bpm / (4 * T), loud = -200;
         for (Sung s : l) loud = Math.max(loud, s.db);
@@ -633,8 +684,13 @@ final class Hum {
             if (taps) d = Math.min(d, 2 * T);
             notes.add(new Project.Note(g.at[i], d, Project.range(s.key, 0, 127), Project.range((int) Math.round(92 + (s.db - loud) * 1.7), 50, 95)));
         }
-        frame(notes, tune);
-        tune.chords = harmony(tune.notes, tune.steps, tune.key, tune.scale, tune.steps, null);
+        List<Project.Note> sung = exact(t, l, g, notes, taps);
+        tune.match = taps ? 0 : match(t, l, sung);
+        int first = sung.get(0).at;
+        frame(notes, sung, tune);
+        // A whole bar may have been put in front.
+        tune.from = l.get(0).from - (first + (g.at[0] < 0 && tune.pickup == 0 ? Project.BAR : 0)) * tick;
+        tune.chords = harmony(tune.tidy, tune.steps, tune.key, tune.scale, tune.steps, null);
         double clear = 0, mean = 0;
         for (Sung s : l) { clear += s.clear / n; mean += s.db / n; }
         double quiet = Math.min(1, Math.max(0, (mean - t.floor - 3) / 14));
@@ -642,28 +698,112 @@ final class Hum {
         if (taps) sure = .45 * Math.max(.1, Math.min(1, 1.6 - odd / 3));
         else sure = Math.max(0, Math.min(1, (clear - .55) / .33)) * (.35 + .65 * Math.min(1, n / 6.0)) * (.15 + .85 * quiet) * Math.max(.4, Math.min(1, 1.6 - odd / 5));
         tune.sure = (float) sure;
-        if (sure < .1) { tune.notes = new Project.Note[0]; tune.chords = new Project.Chord[0]; }
+        if (sure < .1) { tune.notes = tune.tidy = new Project.Note[0]; tune.chords = new Project.Chord[0]; }
         return tune;
     }
 
-    /** Loop length in whole bars, with a pickup moved to the end of the loop, where it leads back into the start. */
-    private static void frame(List<Project.Note> notes, Tune tune) {
+    /** The notes with the voice's own timing, loudness and slides, in the order of the tidy ones. */
+    private static List<Project.Note> exact(Track t, List<Sung> l, Grid g, List<Project.Note> tidy, boolean taps) {
+        int n = l.size();
+        double tick = 60 / g.bpm / (4 * T);
+        double[] off = new double[n];
+        for (int i = 0; i < n; i++) off[i] = l.get(i).from / tick - g.at[i];
+        // Slowly getting faster or slower goes with the beat. Everything quicker than that is how the tune was sung.
+        double[] at = new double[n], slow = new double[n];
+        for (int i = 0; i < n; i++) {
+            double sum = 0, w = 0;
+            for (int k = 0; k < n; k++) { double d = (l.get(k).from - l.get(i).from) / WANDER, x = Math.exp(-d * d / 2); sum += x * off[k]; w += x; }
+            slow[i] = sum / w;
+            at[i] = l.get(i).from / tick - slow[i];
+        }
+        List<Project.Note> out = new ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            Sung s = l.get(i);
+            Project.Note m = tidy.get(i).copy();
+            m.at = (int) Math.round(at[i]);
+            double end = s.to / tick - slow[i];
+            if (i + 1 < n) end = l.get(i + 1).from - s.to < .04 ? at[i + 1] : Math.min(end, at[i + 1]);
+            m.len = Math.max(6, (int) Math.round(end) - m.at);
+            if (taps) m.len = Math.min(m.len, 2 * T);
+            else {
+                if (Math.abs(s.tuned - s.key) > .65) m.key = Project.range((int) Math.round(s.tuned), 0, 127);
+                m.curve = curve(t, s);
+            }
+            out.add(m);
+        }
+        return out;
+    }
+
+    /** How much of the voice the notes give back, slides included. */
+    private static float match(Track t, List<Sung> l, List<Project.Note> notes) {
+        int all = 0, good = 0, i = 0;
+        for (int f = 0; f < t.n; f++) {
+            if (Float.isNaN(t.pitch[f])) continue;
+            all++;
+            double x = (f + .5) * FRAME;
+            while (i + 1 < l.size() && l.get(i + 1).from <= x) i++;
+            Sung s = l.get(i);
+            Project.Note m = notes.get(i);
+            if (x < s.from || x > s.to + .04) continue;
+            double at = Math.min(1, (x - s.from) / (s.to - s.from)) * (m.curve.length - 1);
+            int k = Math.min(m.curve.length - 2, (int) at);
+            double p = m.key + Project.Note.FINE * (m.curve[k] + (m.curve[k + 1] - m.curve[k]) * (at - k));
+            if (Math.abs(t.pitch[f] - (s.pitch - s.tuned) - p) < .5) good++;
+        }
+        return all == 0 ? 0 : good / (float) all;
+    }
+
+    /** Slides, scoops and trembling of a note, around the pitch it settles on. */
+    private static byte[] curve(Track t, Sung s) {
+        int a = (int) Math.round(s.from / FRAME), n = Math.max(2, (int) Math.round((s.to - s.from) / FRAME));
+        float[] v = new float[n];
+        float last = Float.NaN;
+        for (int i = 0; i < n; i++) {
+            float p = a + i < t.n ? t.pitch[a + i] : Float.NaN, d = (float) (p - s.pitch);
+            if (d == d && Math.abs(d) < 5) last = d;
+            v[i] = last;
+        }
+        for (int i = n - 1; i >= 0; i--) if (v[i] == v[i]) last = v[i]; else v[i] = last == last ? last : 0;
+        byte[] out = new byte[Project.range(n / 2, 2, Project.Note.CURVE)];
+        for (int i = 0; i < out.length; i++) {
+            int at = Math.round(i * (n - 1f) / (out.length - 1));
+            float sum = 0;
+            for (int k = -1; k <= 1; k++) sum += v[Project.range(at + k, 0, n - 1)] / 3;
+            out[i] = (byte) Project.range(Math.round(sum / Project.Note.FINE), -100, 100);
+        }
+        return out;
+    }
+
+    /** Loop length in whole bars, with a pickup moved to the end of the loop, where it leads back into the start. sung: the same notes as they were sung. */
+    private static void frame(List<Project.Note> notes, List<Project.Note> sung, Tune tune) {
         int bar = Project.BAR, pickup = 0, end = 0;
         for (Project.Note n : notes) { if (n.at < 0) pickup = Math.max(pickup, -n.at); else end = Math.max(end, n.at + Math.min(n.len, T)); }
         // A note that only just reaches over the bar line is cut there; a new bar needs a new note.
         int bars = Math.max(1, (end + bar - 1) / bar);
         if (pickup > 0 && (bars * bar - end < pickup || bars > 8)) {
             boolean full = bars == 1 || bars == 2 || bars == 4 || bars >= 8;
-            if (full && pickup > bar / 2 || bars >= 8) { for (Project.Note n : notes) n.at += bar; pickup = 0; }
+            if (full && pickup > bar / 2 || bars >= 8) { for (Project.Note n : notes) n.at += bar; for (Project.Note n : sung) n.at += bar; pickup = 0; }
             bars++;
         }
         bars = bars == 3 ? 4 : bars == 5 ? 6 : bars == 7 ? 8 : Math.min(8, bars);
         tune.steps = bars * 16;
+        tune.pickup = pickup;
+        for (int i = 0; i < sung.size(); i++) {
+            Project.Note n = sung.get(i);
+            if (notes.get(i).at < 0) n.at = Math.min(n.at, -1) + bars * bar; else n.at = Math.max(0, n.at);
+        }
+        for (Project.Note n : notes) if (n.at < 0) n.at += bars * bar;
+        tune.tidy = loop(notes, bars * bar);
+        tune.notes = sung == notes ? tune.tidy : loop(sung, bars * bar);
+    }
+
+    /** One note after the other, none beyond the end. */
+    private static Project.Note[] loop(List<Project.Note> notes, int end) {
         List<Project.Note> l = new ArrayList<>();
-        for (Project.Note n : notes) { if (n.at < 0) n.at += bars * bar; if (n.at < bars * bar) l.add(n); }
+        for (Project.Note n : notes) if (n.at < end) l.add(n);
         Collections.sort(l);
-        for (int i = 0; i < l.size(); i++) l.get(i).len = Math.max(6, Math.min(l.get(i).len, (i + 1 < l.size() ? l.get(i + 1).at : bars * bar) - l.get(i).at));
-        tune.notes = l.toArray(new Project.Note[0]);
+        for (int i = 0; i < l.size(); i++) l.get(i).len = Math.max(1, Math.min(l.get(i).len, (i + 1 < l.size() ? l.get(i + 1).at : end) - l.get(i).at));
+        return l.toArray(new Project.Note[0]);
     }
 
     // ---- harmony ----
@@ -821,6 +961,14 @@ final class Hum {
         return out;
     }
 
+    /** Where sounds begin in a recording: {seconds, loudness, kind} of each. */
+    static double[][] strikes(float[] mono) {
+        List<Sung> l = hits(mono, mono.length);
+        double[][] a = new double[l.size()][];
+        for (int i = 0; i < a.length; i++) a[i] = new double[]{l.get(i).from, l.get(i).db, l.get(i).kind};
+        return a;
+    }
+
     private static int kind(double[] e, double len) {
         double all = 1e-12;
         for (double x : e) all += x;
@@ -860,59 +1008,114 @@ final class Hum {
             notes.add(new Project.Note(g.at[i], T / 2, key, Project.range((int) Math.round(96 + (s.db - loud) * 1.6), 40, 98)));
         }
         Tune t = new Tune();
-        frame(notes, t);
+        frame(notes, new ArrayList<Project.Note>(), t);
         c.steps = t.steps;
-        c.set(Arrays.asList(t.notes));
+        c.set(Arrays.asList(t.tidy));
         for (Project.Note n : c.notes) n.len = T / 2;
         return Maker.tidy(c, true);
     }
 
     // ---- the song ----
 
-    /** A whole song around the tune in one of the styles. */
-    static Project build(Tune t, int style, long seed) {
+    /** The tune as a clip. by 2 writes it twice as fast, for a song that counts twice as fast, by -2 half as fast. */
+    static Project.Clip clip(Tune t, int by) {
+        int steps = t.steps;
+        boolean slow = by == 2 && steps * 2 > Project.MAX_STEPS; // too long to write out: the clip runs at half speed instead
+        if (!slow) steps = by == 2 ? steps * 2 : by == -2 ? steps / 2 : steps;
+        List<Project.Note> l = new ArrayList<>();
+        for (Project.Note n : t.notes) {
+            Project.Note m = n.copy();
+            if (!slow && by == 2) { m.at *= 2; m.len *= 2; }
+            if (by == -2) { m.at /= 2; m.len = Math.max(3, m.len / 2); }
+            l.add(m);
+        }
+        Project.Clip c = new Project.Clip(steps);
+        if (slow) c.speed = 1;
+        c.follow = false; // the person sang exactly this
+        c.set(l);
+        if (steps < 16) c.resize(16);
+        return c;
+    }
+
+    /** Chords that fit a clip of {@link #clip}, for as long as it lasts. */
+    static Project.Chord[] harmony(Project.Clip c, int key, int scale, Project.Chord[] avoid) {
+        boolean slow = c.speed == 1;
+        Project.Chord[] h = harmony(c.notes, c.steps, key, scale, slow ? c.steps / 2 : c.steps, avoid);
+        return slow ? twice(h) : h;
+    }
+
+    /** Sounds that can slide and hold a note like a voice, and sounds that stand out next to them. */
+    private static final String[] SINGS = {"Mini Lead", "Flute", "Vocal Lead", "Violin", "Pulse Lead", "Saxophone", "Sine Whistle"},
+            RINGS = {"Violin", "FM Bell", "Flute", "Glass Pluck", "Wave Pluck", "Music Box", "Saxophone"};
+
+    /** A second instrument for the tune: another melody track of the song, or a new one. -1 when there is no room. */
+    static int partner(Project p, int lead, Random r) {
+        for (int i = 0; i < p.tracks.length; i++) if (i != lead && p.tracks[i].role == Project.MELODY) return i;
+        Project.Track a = p.tracks[lead], b = p.addTrack(Project.MELODY);
+        if (b == null) return -1;
+        int k = r.nextInt(RINGS.length);
+        if (RINGS[k].equals(a.patch)) k = (k + 1) % RINGS.length;
+        Patches.load(b, Patches.find(RINGS[k]));
+        b.name = "Second voice";
+        System.arraycopy(a.p, Params.PATCH_END, b.p, Params.PATCH_END, Params.PAD - Params.PATCH_END);
+        a.p[Params.PAN] = .42f;
+        b.p[Params.PAN] = .6f;
+        b.p[Params.VOLUME] = a.p[Params.VOLUME] * .9f;
+        return p.tracks.length - 1;
+    }
+
+    /** Part of the tune for another instrument, an octave away. half: 0 the first, third and so on of its phrases, 1 the others, -1 all of it. */
+    static Project.Clip part(Project.Clip tune, int half, boolean octave, int softer) {
+        Project.Clip c = tune.copy();
+        int up = !octave ? 0 : middle(tune) < 70 ? 12 : -12, turn = 0, since = 0, bar = Math.round(Project.BAR * Project.SPEEDS[tune.speed]), end = 0;
+        boolean two = tune.steps * T >= 4 * bar;
+        List<Project.Note> l = new ArrayList<>();
+        for (Project.Note n : c.notes) {
+            // A phrase ends where the voice rests, or after two bars.
+            boolean rest = n.at - end >= bar / 8 && n.at - since >= (two ? bar : bar / 2), full = n.at - since >= (two ? 2 * bar : bar);
+            if (n.at > 0 && (rest || full)) { turn++; since = full ? n.at / bar * bar : n.at; }
+            end = n.at + n.len;
+            if (half >= 0 && turn % 2 != half) continue;
+            n.key = Project.range(n.key + up, 0, 127);
+            n.vel = Math.max(1, n.vel - softer);
+            l.add(n);
+        }
+        c.set(l);
+        return c;
+    }
+
+    /** A whole song around the tune in one of the styles. many: the tune goes from one instrument to another and both play it together. */
+    static Project build(Tune t, int style, long seed, boolean many) {
         Project p = Styles.make(style, seed);
         Random r = new Random(seed * 7919L + 13);
         p.title = "Hummed tune";
         if (t.notes.length == 0) return p;
         // Half and double time feel the same to a singer but not to a style.
         double off = Math.log(p.bpm / (double) t.bpm) / Math.log(2);
-        int twice = Math.abs(off - 1) < .3 && Math.abs(off) > .6 ? 2 : 1, half = Math.abs(off + 1) < .3 && Math.abs(off) > .6 ? 2 : 1;
-        p.bpm = Project.range(t.bpm * twice / half, Project.MIN_BPM, Project.MAX_BPM);
+        int by = Math.abs(off - 1) < .3 && off > .6 ? 2 : Math.abs(off + 1) < .3 && off < -.6 ? -2 : 1;
+        p.bpm = Project.range(by == 2 ? t.bpm * 2 : by == -2 ? t.bpm / 2 : t.bpm, Project.MIN_BPM, Project.MAX_BPM);
         p.key = t.key;
         p.scale = t.scale;
-        List<Project.Note> l = new ArrayList<>();
-        int steps = t.steps, speed = 2;
-        boolean slow = twice == 2 && steps * 2 > Project.MAX_STEPS; // too long to write out: the clip runs at half speed instead
-        if (slow) speed = 1; else steps = steps * twice / half;
-        for (Project.Note n : t.notes) {
-            Project.Note m = n.copy();
-            if (!slow) { m.at = n.at * twice / half; m.len = Math.max(6, n.len * twice / half); }
-            l.add(m);
-        }
-        Project.Clip tune = new Project.Clip(steps);
-        tune.speed = speed;
-        tune.follow = false; // the person sang exactly this
-        tune.set(l);
-        if (steps < 16) tune.resize(16);
-        steps = tune.steps;
-        // The chords come round within what one clip can hold.
-        int round = slow ? steps / 2 : steps;
-        Project.Chord[] home = harmony(tune.notes, steps, t.key, t.scale, round, null), away = harmony(tune.notes, steps, t.key, t.scale, round, home);
-        if (slow) { home = twice(home); away = twice(away); }
+        Project.Clip tune = clip(t, by);
+        boolean slow = tune.speed == 1;
+        Project.Chord[] home = harmony(tune, t.key, t.scale, null), away = harmony(tune, t.key, t.scale, home);
         home = rich(home, tune, p, slow);
         away = rich(away, tune, p, slow);
-        Project.Chord[][] was = new Project.Chord[4][];
-        for (int s = 0; s < 4; s++) { was[s] = Maker.chords(p, s); p.scenes[s].chords = (s == 2 ? away : home).clone(); }
+        for (int s = 0; s < 4; s++) p.scenes[s].chords = (s == 2 ? away : home).clone();
 
-        Project.Track[] ts = p.tracks;
         int lead = -1;
-        for (int i = 0; i < ts.length; i++) if (ts[i].role == Project.MELODY && lead < 0) lead = i;
+        for (int i = 0; i < p.tracks.length; i++) if (p.tracks[i].role == Project.MELODY && lead < 0) lead = i;
         if (lead < 0) return p;
+        Project.Track first = p.tracks[lead];
+        Project.Clip[] had = first.clips.clone();
         // The sound's own register comes from what the style played on it.
-        double centre = middle(ts[lead].clips[3] != null ? ts[lead].clips[3] : ts[lead].clips[2]), mean = middle(tune);
-        int up = (int) Math.round((Math.max(62, Math.min(77, centre)) - mean) / 12) * 12;
+        double centre = middle(had[3] != null ? had[3] : had[2]), mean = middle(tune);
+        int up = (int) Math.round((Math.max(62, Math.min(77, centre)) - mean) / 12) * 12 + 12 * t.up;
         for (Project.Note n : tune.notes) n.key = Project.range(n.key + up, 0, 127);
+        // A plucked sound cannot hold or slide a note, so a voice needs one that can.
+        if (!Arrays.asList(SINGS).contains(first.patch)) Patches.load(first, Patches.find(SINGS[r.nextInt(SINGS.length)]));
+        int other = many ? partner(p, lead, r) : -1;
+        Project.Track[] ts = p.tracks;
 
         float[] energy = {.42f, .62f, .7f, .88f};
         long[] own = new long[ts.length];
@@ -920,9 +1123,9 @@ final class Hum {
         for (int s = 0; s < 4; s++) for (int i = 0; i < ts.length; i++) {
             Project.Track track = ts[i];
             Project.Clip old = track.clips[s];
-            if (i == lead || old == null) continue;
+            if (i == lead || i == other || old == null) continue;
             if (track.drums()) { retune(track, old, p.scenes[s].chords); continue; }
-            if (track.role == Project.MELODY) { track.clips[s] = s < 2 ? null : second(tune, s); continue; }
+            if (track.role == Project.MELODY) { track.clips[s] = null; continue; }
             Project.Clip c;
             if (track.role == Project.BASS && i > 0 && track.name.equals("Sub") && ts[i - 1].role == Project.BASS && ts[i - 1].clips[s] != null) {
                 c = ts[i - 1].clips[s].copy();
@@ -935,22 +1138,36 @@ final class Hum {
             }
             track.clips[s] = c;
         }
-        Project.Track track = ts[lead];
-        Project.Clip[] had = track.clips.clone();
-        track.clips[0] = simple(tune);
-        track.clips[1] = tune.copy();
-        track.clips[2] = answer(tune, away, t);
-        track.clips[3] = tune.copy();
-        for (Project.Note n : track.clips[1].notes) n.vel = Math.max(1, n.vel - 6);
-        for (Project.Note n : track.clips[3].notes) n.vel = Math.min(100, n.vel + 4);
-        for (int s = 0; s < 4; s++) if (had[s] != null && !track.patch.startsWith("Acid")) keep(had[s], track.clips[s]);
-        int cut = Params.FILTER + Params.F_CUTOFF;
-        float open = track.p[cut];
-        Arranger.open(track.clips[0], track, cut, Math.max(.15f, open - .26f), Math.max(.2f, open - .1f));
+        // Every scene has the whole tune, note for note. Only who plays it changes.
+        first.clips[0] = other < 0 ? part(tune, -1, false, 14) : null;
+        first.clips[1] = part(tune, -1, false, 6);
+        first.clips[2] = other < 0 ? tune.copy() : part(tune, 1, false, 4);
+        first.clips[3] = tune.copy();
+        if (other >= 0) {
+            Project.Track b = ts[other];
+            b.clips[0] = part(tune, -1, false, 10);
+            b.clips[1] = part(tune, 1, true, 12);
+            b.clips[2] = part(tune, -1, false, 2);
+            b.clips[3] = part(tune, -1, true, 14);
+        }
         int form = p.songBars() <= 60 ? Arranger.SHORT : p.songBars() <= 80 ? Arranger.SONG : Arranger.CLUB;
         Arranger.song(r, p, form);
         whole(p, lead);
+        if (other >= 0) whole(p, other);
         return p;
+    }
+
+    /** Moves the start of a scene so many whole bars forward, so that what stands at the end of the loop is heard first. */
+    static void earlier(Project p, int scene, int bars) {
+        for (Project.Track t : p.tracks) {
+            if (t.clips[scene] == null) continue;
+            Project.Clip c = t.clips[scene].copy();
+            int len = c.steps * T, by = Math.round(bars * Project.BAR * Project.SPEEDS[c.speed]);
+            for (Project.Note n : c.notes) n.at = (n.at + by) % len;
+            Arrays.sort(c.notes);
+            for (Project.Lane l : c.lanes) { float[] v = l.v.clone(); for (int s = 0; s < c.steps; s++) l.v[(s + by / T) % c.steps] = v[s]; }
+            t.clips[scene] = c;
+        }
     }
 
     /** The same chords, each held twice as long, in pieces of at most four bars. */
@@ -1005,61 +1222,6 @@ final class Hum {
             int pad = Drums.note(Math.round(t.p[Params.pad(n.key, Params.P_SOUND)]));
             if (pad >= 0 && !t.patch.equals("Break slices")) n.bend = Theory.mod(Theory.at(chords, n.at / T).root - pad + 5, 12) - 5;
         }
-    }
-
-    /** The bones of the tune: what falls on the beat, held until the next one. */
-    private static Project.Clip simple(Project.Clip tune) {
-        Project.Clip c = tune.copy();
-        List<Project.Note> l = new ArrayList<>();
-        for (Project.Note n : c.notes) if (l.isEmpty() || n.at % (4 * T) == 0 || n.len >= 4 * T) l.add(n);
-        for (int i = 0; i < l.size(); i++) {
-            Project.Note n = l.get(i);
-            n.len = Math.min((i + 1 < l.size() ? l.get(i + 1).at : c.steps * T) - n.at, Math.max(n.len, 6 * T));
-            n.vel = Math.max(1, n.vel - 14);
-        }
-        c.set(l);
-        return c;
-    }
-
-    /** First half as sung, second half answered: the last notes of every other bar turn towards the new chords. */
-    private static Project.Clip answer(Project.Clip tune, Project.Chord[] chords, Tune t) {
-        Project.Clip c = tune.copy();
-        int half = c.steps * T / 2, times = c.speed == 1 ? 2 : 1;
-        List<Project.Note> l = new ArrayList<>();
-        for (int i = 0; i < c.notes.length; i++) {
-            Project.Note n = c.notes[i];
-            l.add(n);
-            if (n.at < half) continue;
-            Project.Chord h = Theory.at(chords, n.at / T * times);
-            boolean strong = n.at % (4 * T) == 0 || n.len >= 4 * T;
-            if (strong && !Theory.in(h, n.key)) {
-                for (int d = 1; d < 5; d++) {
-                    if (Theory.in(h, n.key + d)) { n.key += d; break; }
-                    if (Theory.in(h, n.key - d)) { n.key -= d; break; }
-                }
-            } else if (n.at >= half + half / 2 && n.len >= 4 * T) { // a long note says something on its way out
-                Project.Note m = n.copy();
-                m.at += n.len / 2;
-                m.len = n.len - n.len / 2;
-                n.len /= 2;
-                m.vel = Math.max(1, n.vel - 10);
-                int to = n.key + 1;
-                while (!Theory.fits(to, t.key, t.scale)) to++;
-                m.key = Theory.in(h, to + 1) && !Theory.in(h, to) ? to + 1 : to;
-                l.add(m);
-            }
-        }
-        c.set(l);
-        return c;
-    }
-
-    /** Second voice: the long notes of the tune, an octave away, quietly. */
-    private static Project.Clip second(Project.Clip tune, int scene) {
-        Project.Clip c = tune.copy();
-        List<Project.Note> l = new ArrayList<>();
-        for (Project.Note n : c.notes) if (n.len >= 3 * T || n.at % (8 * T) == 0) { n.key += n.key < 74 ? 12 : -12; n.vel = Math.max(1, n.vel - (scene == 2 ? 26 : 18)); l.add(n); }
-        c.set(l);
-        return c;
     }
 
     /** A long tune never comes in half-way: where the timeline let the lead wait, it starts with the section instead. */
