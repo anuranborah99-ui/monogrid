@@ -5,7 +5,7 @@ import java.util.Locale;
 /** The mixer: a strip for every track, the settings of the finished mix, and a map to place sounds on. */
 final class MixScreen extends Screen {
     private static final int TRACKS = 0, MASTER = 1, BALANCE = 2;
-    private static final int H_MODE = 1, H_PAIR = 2, H_NAME = 3, H_MUTE = 4, H_SOLO = 5, H_DOT = 6, H_EVEN = 7, H_SPACE = 8;
+    private static final int H_MODE = 1, H_PAIR = 2, H_NAME = 3, H_MUTE = 4, H_SOLO = 5, H_DOT = 6, H_EVEN = 7, H_SPACE = 8, H_DESK = 9;
 
     /** Two controls that share the switchable row of a strip. */
     private static final int[][] PAIRS = {{Params.SEND_DELAY, Params.SEND_REVERB}, {Params.DUCK, Params.SWEEP}, {Params.WIDTH, Params.SWEEP}};
@@ -17,10 +17,19 @@ final class MixScreen extends Screen {
     @Override void draw(Ui u, float l, float t, float r, float b) {
         float chips = 24;
         for (String s : PAIR_NAMES) chips += u.chipWidth(s, null) + 8;
+        // Tablets show the strips and the master side by side.
+        boolean desk = r - l >= 860 && b - t >= 430;
+        if (desk && mode == MASTER) mode = TRACKS;
         boolean wide = r - l > 560, short1 = v.low() && mode == TRACKS;
         float bar = r - l - 32 - 8 - chips, end = short1 ? r - 24 - u.chipWidth(PAIR_NAMES[pair], "down") : wide ? l + 16 + Math.max(190, Math.min(300, bar)) : r - 16;
         u.spot("modes", l + 12, t + 2, end + 4, t + 46);
-        u.segments(H_MODE, l + 16, t + 6, end, new String[]{"Tracks", "Master", "Balance"}, mode);
+        if (desk) u.segments(H_DESK, l + 16, t + 6, end, new String[]{"Mixer", "Balance"}, mode == BALANCE ? 1 : 0);
+        else u.segments(H_MODE, l + 16, t + 6, end, new String[]{"Tracks", "Master", "Balance"}, mode);
+        if (desk && mode == TRACKS) {
+            float x = r - 352;
+            master(u, x, t + 50, r, b);
+            r = x + 8;
+        }
         if (short1) { // one button that goes through the pairs
             u.chip(H_PAIR, (pair + 1) % PAIRS.length, end + 8, t + 8, PAIR_NAMES[pair], "down", false);
             u.spot("pairs", end + 4, t + 4, r - 12, t + 44);
@@ -347,6 +356,7 @@ final class MixScreen extends Screen {
         switch (id) {
             case H_MODE: mode = a; break;
             case H_PAIR: pair = a; break;
+            case H_DESK: mode = a == 1 ? BALANCE : TRACKS; break;
             case H_NAME: if (a == v.track) v.go(StudioView.TRACK); else v.select(a, -1); break; // again: open it
             case H_DOT: v.select(a, -1); break;
             case H_MUTE: v.s.snapshot(); ts[a].mute = !ts[a].mute; v.s.touched(); break;

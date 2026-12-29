@@ -1,11 +1,11 @@
 package app.monogrid;
 
 /**
- * One track at work: its notes, its sound and something to play it with, all on one page. The three parts are the pages for notes,
- * sound and playing in small. The arrow on a part gives it the whole page.
+ * One track at work, starting with the notes of its clip. Pads or keys and the sound are the views next to it; where there is room
+ * for a desk, all three are here in small.
  */
 final class TrackScreen extends Screen {
-    static final int SCENE = 1, ZOOM = 2, KEEP = 3, HEAR = 4, NAME = 5, STEP = 6, PAD = 7, MODE = 8, DICE = 9;
+    static final int SCENE = 1, ZOOM = 2, KEEP = 3, HEAR = 4, NAME = 5, STEP = 6, PAD = 7, IDEAS = 8, DICE = 9, IDEA = 10;
 
     /** Places of the three parts, so that a part can grow out of its place. */
     final float[][] place = new float[StudioView.PAGES][4];
@@ -25,73 +25,69 @@ final class TrackScreen extends Screen {
 
     @Override String help() { return "track"; }
 
+    /** Is there room for the whole desk: the clip on top, something to play and the sound below it? Tablets and large folds. */
+    static boolean desk(float w, float h) { return w >= 560 && h >= 430; }
+
+    /**
+     * Phones show the clip and what belongs to it; playing and sound are views of their own. On its side a phone has the steps left
+     * and the pads right. Tablets have a desk with all three.
+     */
     @Override void draw(Ui u, float l, float t, float r, float b) {
-        boolean wide = r - l >= 560 && r - l > (b - t) * 0.95f || r - l >= 420 && b - t < 300, low = !wide && b - t < 440;
+        boolean drums = v.track().drums(), has = v.clip() != null;
         steps.v = v;
-        if (v.track().drums() && v.clip() != null && drums(u, l, t, r, b, wide, low)) return;
-        if (!wide && v.low()) { // no room for keys: they have a page of their own
-            head(u, l, t, r);
-            notes(u, l, t + 40, r, b - 90);
-            ideas(u, l, b - 90, r);
-            sound(u, l, b - 48, r, true);
-            u.spot("keys", r - 90, b - 48, r - 52, b - 4);
-            return;
-        }
-        if (wide) {
-            float mid = Math.round(l + (r - l) * 0.52f);
-            head(u, l, t, mid);
-            notes(u, l, t + 40, mid, b);
-            float y = t;
-            if (b - t >= 280) { ideas(u, mid, t, r); y += 40; }
-            y = sound(u, mid + 4, y, r, b - y < 300);
-            keys(u, mid + 4, y, r, b);
-            return;
-        }
-        float fixed = 80 + (low ? 48 : 112) + 44, room = b - t - fixed - 8;
-        float n = Math.round(room * (v.track().drums() ? 0.60f : 0.52f));
         head(u, l, t, r);
-        notes(u, l, t + 40, r, t + 40 + n);
-        ideas(u, l, t + 40 + n, r);
-        float y = sound(u, l, t + 82 + n, r, low);
-        keys(u, l, y, r, b);
+        t += 40;
+        if (has && v.ideas() && b - t > 230) { ideas(u, l, t - 2, r); t += 40; }
+        if (desk(r - l, b - t + 40)) { desk(u, l, t, r, b, drums, has); return; }
+        boolean wide = r - l >= 420 && r - l > (b - t) * 1.2f;
+        if (!drums || !has) {
+            boolean slim = b - t >= 210;
+            notes(u, l, t, r, slim ? b - 50 : b, true);
+            if (slim) sound(u, l, b - 48, r, 0);
+            return;
+        }
+        float w = r - l, h = b - t;
+        if (wide) {
+            float mid = Math.round(l + w * 0.58f);
+            if (steps.tall(mid - l, 34, false) <= h) {
+                steps(u, l, t, mid, b, false);
+                pads(u, mid - 4, t - 4, r, b);
+                return;
+            }
+        } else if (h - steps.tall(w, 44, false) >= 150) {
+            float n = Math.max(steps.tall(w, 44, false), Math.min(steps.tall(w, 72, false), h * 0.56f));
+            steps(u, l, t, r, t + n, false);
+            pads(u, l, t + n, r, b);
+            return;
+        }
+        if (steps.tall(w, 30, true) <= h) { // too low for pads: a line of small ones chooses the drum
+            steps(u, l, t, r, b, true);
+            u.spot("keys", l + 8, t, r - 8, t + 46);
+        } else notes(u, l, t, r, b, true);
     }
 
-    /** A drum track: large steps for the chosen drum next to the pads that choose it. False when there is no room for them. */
-    private boolean drums(Ui u, float l, float t, float r, float b, boolean wide, boolean low) {
-        if (wide) {
-            float mid = Math.round(l + (r - l) * 0.55f), y = t, h = b - t - 40, w = mid - l, all = steps.tall(w, 56, false);
-            if (steps.tall(w, 34, false) > h) return false;
-            head(u, l, t, mid);
-            boolean both = h - all >= 170; // room for all drums at once below
-            steps(u, l, t + 40, mid, both ? t + 40 + all : b, false);
-            if (both) notes(u, l, t + 44 + all, mid, b, false);
-            if (b - t >= 280) { ideas(u, mid, t, r); y += 40; }
-            y = sound(u, mid + 4, y, r, b - y < 300);
-            keys(u, mid + 4, y, r, b);
-            return true;
-        }
-        float w = r - l, rest = b - t - 40 - 42 - (low ? 48 : 112), least = steps.tall(w, 44, false);
-        head(u, l, t, r);
-        if (rest - least >= 150) {
-            float grid = rest - steps.tall(w, 64, false) - 230 >= 150 ? rest - steps.tall(w, 64, false) - 230 : 0; // tablets show all drums too
-            float n = grid > 0 ? steps.tall(w, 64, false) : Math.max(least, Math.min(steps.tall(w, 64, false), rest * 0.5f)), y = t + 40;
-            steps(u, l, y, r, y + n, false);
-            y += n;
-            if (grid > 0) { notes(u, l, y + 4, r, y + grid, false); y += grid; }
-            keys(u, l, y, r, y + rest - n - grid + 4);
-            y = b - 42 - (low ? 48 : 112);
-            ideas(u, l, y, r);
-            sound(u, l, y + 42, r, low);
-            return true;
-        }
-        // Too low for pads: a line of small ones chooses the drum.
-        rest = b - t - 40 - 42 - 48;
-        if (steps.tall(w, 30, true) > rest) return false;
-        steps(u, l, t + 40, r, t + 40 + rest, true);
-        ideas(u, l, b - 90, r);
-        sound(u, l, b - 48, r, true);
-        u.spot("keys", l + 8, t + 40, r - 8, t + 86);
-        return true;
+    private void desk(Ui u, float l, float t, float r, float b, boolean drums, boolean has) {
+        float low = Math.round(Math.max(200, Math.min(330, (b - t) * 0.44f))), y = b - low, mid = r - Math.round(Math.max(256, Math.min(380, (r - l) * 0.36f)));
+        if (drums && has && (r - l - 112) / 16 < 38) { // too narrow for every step of every drum: one drum in large steps, all of them below if they fit
+            float n = Math.min(y - t, steps.tall(r - l, 64, false));
+            boolean all = y - t - n >= 170;
+            steps(u, l, t, r, all ? t + n : y, false);
+            if (all) notes(u, l, t + n + 4, r, y, false);
+        } else notes(u, l, t, r, y, true);
+        keys(u, l, y + 2, mid, b);
+        sound(u, mid + 2, y + 6, r, low - 14 >= 178 ? 2 : 1);
+    }
+
+    /** Pads that choose the drum for the steps, and play it. */
+    private void pads(Ui u, float l, float t, float r, float b) {
+        PlayScreen p = play();
+        set(StudioView.PLAY, l, t, r, b);
+        u.spot("keys", l + 4, t, r - 4, b);
+        u.owner(p);
+        p.little = p.bare = true;
+        p.draw(u, l, t, r, b);
+        p.little = p.bare = false;
+        u.owner(this);
     }
 
     private void steps(Ui u, float l, float t, float r, float b, boolean strip) {
@@ -103,7 +99,6 @@ final class TrackScreen extends Screen {
 
     private void ideas(Ui u, float l, float t, float r) {
         SongScreen s = (SongScreen) v.pages[StudioView.SONG];
-        u.spot("ideas", l + 4, t, r - 4, t + 40);
         u.owner(s);
         s.ideas(u, l, t, r);
         u.owner(this);
@@ -117,8 +112,14 @@ final class TrackScreen extends Screen {
     private void head(Ui u, float l, float t, float r) {
         Project p = v.project();
         String s = NotesScreen.scene(p, v.scene);
-        float cy = t + 20, x = l + 12, end = r - 50;
+        float cy = t + 20, x = l + 12, end = r - 8;
         Engine e = v.s.engine;
+        Project.Clip c = v.clip();
+        if (c != null) {
+            u.iconButton(ZOOM, StudioView.NOTES, r - 26, cy, "expand", false, true);
+            u.spot("zoom", r - 46, t + 1, r - 6, t + 39);
+            end -= 40;
+        }
         boolean kept = !v.recorder.on && v.recorder.hasLast(v.track), other = v.clip() != null && v.playing() && !e.song && e.sceneOf(v.track) != v.scene;
         if (kept) { end -= u.chipWidth("Keep that", "loop"); u.chip(KEEP, 0, end, t + 4, "Keep that", "loop", true); end -= 8; }
         else if (other) {
@@ -128,20 +129,24 @@ final class TrackScreen extends Screen {
             u.chip(HEAR, 0, end, t + 4, w, "play", soon);
             end -= 8;
         }
+        if (c != null) { // one tap for a new idea; the arrow shows the others
+            boolean open = v.ideas(), words = end - x > 262;
+            u.iconButton(IDEAS, 0, end - 18, cy, open ? "up" : "down", open, true);
+            float iw = words ? u.chipWidth("New idea", "dice") : 38, from = end - 42 - iw;
+            if (words) u.chip(IDEA, 0, from, t + 4, "New idea", "dice", false); else u.iconButton(IDEA, 0, from + 20, cy, "dice", false, true);
+            u.spot("ideas", from - 2, t + 2, end + 2, t + 38);
+            end = from - 8;
+        }
         float w = Math.min(end - x - 24, u.width(s, Ui.SUBHEAD));
         if (u.hot(SCENE, 0, 0)) u.round(x - 4, t + 3, x + w + 28, t + 37, 10, u.k.high);
         u.text(s, x + 4, cy, Ui.SUBHEAD, u.k.on, Ui.LEFT, w);
         u.icon("down", x + w + 15, cy, 14, u.k.soft);
         u.hit(SCENE, 0, 0, l, t, x + w + 30, t + 40);
-        Project.Clip c = v.clip();
         x += w + 34;
         String more = c == null ? "No clip here yet" : c.steps % 16 == 0 ? c.steps == 16 ? "1 bar" : c.steps / 16 + " bars" : c.steps + " steps";
-        if (end - x > 34) u.text(more, x, cy, Ui.NOTE, u.k.faint, Ui.LEFT, end - x);
+        if (end - x > 40) u.text(more, x, cy, Ui.NOTE, u.k.faint, Ui.LEFT, end - x);
         u.spot("scene", l + 6, t + 2, x - 4, t + 38);
-        if (c != null) { zoom(u, StudioView.NOTES, r, cy); u.spot("zoom", r - 46, t + 1, r - 6, t + 39); }
     }
-
-    private void notes(Ui u, float l, float t, float r, float b) { notes(u, l, t, r, b, true); }
 
     private void notes(Ui u, float l, float t, float r, float b, boolean only) {
         if (only) {
@@ -156,17 +161,16 @@ final class TrackScreen extends Screen {
         u.owner(this);
     }
 
-    /** The sound and its four most useful knobs. Drums: the pad touched last. Returns the y below. */
-    private float sound(Ui u, float l, float t, float r, boolean low) {
+    /** The sound, with none, one or two rows of its most useful knobs. Drums: the pad touched last. */
+    private void sound(Ui u, float l, float t, float r, int rows) {
         Project.Track k = v.track();
         Look q = u.k;
-        float a = l + 12, z = r - 12, b = t + (low ? 44 : 108), cy = t + 22;
+        float a = l + 12, z = r - 12, b = t + 44 + rows * 66, cy = t + 22;
         set(StudioView.SOUND, a, t, z, b);
         u.spot("sound", a, t, z, b);
         u.round(a, t, z, b, 14, q.tint(q.surface, v.track, 0.2f));
         zoom(u, StudioView.SOUND, r - 2, cy);
         float end = z - 42;
-        if (low && v.low()) { u.iconButton(ZOOM, StudioView.PLAY, end - 18, cy, "piano", false, true); end -= 38; }
         int pad = Project.range(notes().row, 0, Params.PADS - 1);
         if (k.drums()) { // which drum the knobs turn
             int s = Drums.on(k, pad);
@@ -188,11 +192,13 @@ final class TrackScreen extends Screen {
         if (u.hot(NAME, 0, 0)) u.round(a + 34, cy - 17, end - 30, cy + 17, 10, q.high);
         u.text(name, (a + end) / 2 + 2, cy, Ui.LABEL, q.on, Ui.CENTRE, end - a - 72);
         u.hit(NAME, 0, 0, a + 34, t, end - 30, t + 44);
-        if (low) return b + 4;
         float w = (z - a - 8) / 4;
-        int[] drum = {Params.P_LEVEL, Params.P_TUNE, Params.P_DECAY, Params.P_FILTER};
-        for (int i = 0; i < 4; i++) v.knob(v.track, k.drums() ? Params.pad(pad, drum[i]) : Params.MACRO + i, a + 4 + w * (i + 0.5f), t + 64, 17);
-        return b + 4;
+        int[] drum = {Params.P_LEVEL, Params.P_TUNE, Params.P_DECAY, Params.P_FILTER, Params.P_PAN, Params.P_DRIVE, Params.P_SEND};
+        int[] synth = {Params.FILTER + Params.F_CUTOFF, Params.FILTER + Params.F_RESONANCE, Params.ENV + Params.E_ATTACK, Params.ENV + Params.E_RELEASE};
+        for (int i = 0; i < rows * 4; i++) {
+            if (k.drums() && i >= drum.length) break;
+            v.knob(v.track, k.drums() ? Params.pad(pad, drum[i]) : i < 4 ? Params.MACRO + i : synth[i - 4], a + 4 + w * (i % 4 + 0.5f), t + 64 + i / 4 * 66, 17);
+        }
     }
 
     private void keys(Ui u, float l, float t, float r, float b) {
@@ -201,10 +207,9 @@ final class TrackScreen extends Screen {
         u.spot("keys", l + 4, t, r - 4, b);
         u.owner(p);
         p.little = true;
-        p.draw(u, l, t, r - 38, b);
+        p.draw(u, l, t, r, b);
         p.little = false;
         u.owner(this);
-        zoom(u, StudioView.PLAY, r, t + 21);
     }
 
     @Override void doubleTap(int id, int a, int b, float x, float y) { tap(id, a, b, x, y); }
@@ -218,6 +223,8 @@ final class TrackScreen extends Screen {
             case NAME: v.open(new SoundSheet()); break;
             case STEP: sound().step(a); break;
             case DICE: sound().dice(); break;
+            case IDEAS: v.flipIdeas(); break;
+            case IDEA: ((SongScreen) v.pages[StudioView.SONG]).act(SongScreen.IDEA); break;
             case PAD: v.open(new NotesPadSheet(a)); break;
             default:
         }

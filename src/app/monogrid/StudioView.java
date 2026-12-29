@@ -158,6 +158,70 @@ final class StudioView extends View implements Session.Listener {
     /** Is a part of a track open at full size? */
     private boolean inside() { return part(tab) && !synth(); }
 
+    // ---- the views of a track ----
+
+    private static final String[] BEAT_VIEWS = {"Steps", "Pads", "Sound"}, NOTE_VIEWS = {"Notes", "Keys"}, BEAT_ICONS = {"roll", "pads", "tune"}, NOTE_ICONS = {"roll", "piano"};
+    private static final int[] VIEW_PAGE = {TRACK, PLAY, SOUND};
+
+    /** Is the page one of a track, which has more than one view? */
+    private boolean views() { return tab == TRACK || inside(); }
+
+    /** Steps, pads and sound of a drum track, notes and keys of any other: one thing at a time. 34 high. */
+    private void views(float l, float t, float r) {
+        boolean drums = track().drums();
+        String[] names = drums ? BEAT_VIEWS : NOTE_VIEWS, icons = drums ? BEAT_ICONS : NOTE_ICONS;
+        int n = names.length, here = tab == PLAY ? 1 : tab == SOUND ? 2 : 0;
+        float w = (r - l + 2) / n;
+        u.owner(shell);
+        u.spot("views", l - 3, t - 3, r + 3, t + 37);
+        float most = 0;
+        for (String s : names) most = Math.max(most, u.width(s, Ui.SMALL));
+        for (int i = 0; i < n; i++) {
+            float x = l + i * w, z = x + w - 2, cx = (x + z) / 2;
+            boolean on = i == here;
+            u.piece(x, t, z, t + 34, i == 0 || on ? 17 : 6, i == n - 1 || on ? 17 : 6, on ? look.second : u.hot(S_VIEW, VIEW_PAGE[i], 0) ? look.highest : look.container);
+            int ink = on ? look.onSecond : look.soft;
+            float tw = u.width(names[i], Ui.SMALL);
+            if (w >= most + 40) { u.icon(icons[i], cx - tw / 2 - 5, t + 17, 17, ink); u.text(names[i], cx - tw / 2 + 8, t + 17, Ui.SMALL, ink, Ui.LEFT); }
+            else if (w >= most + 14) u.text(names[i], cx, t + 17, Ui.SMALL, ink, Ui.CENTRE);
+            else u.icon(icons[i], cx, t + 17, 18, ink);
+            u.hit(S_VIEW, VIEW_PAGE[i], 0, x, t - 5, z + 2, t + 39);
+        }
+    }
+
+    /** Is the row with all ideas for a clip open? */
+    boolean ideas() { return s.flag("ideas", false); }
+
+    void flipIdeas() { s.setFlag("ideas", !ideas()); invalidate(); }
+
+    // ---- tutorials ----
+
+    private float guideX, guideY;
+
+    /** Are hints shown on the pages? The question mark turns them on and off, together with the tour. */
+    boolean tips() { return s.flag("tips", !s.flag("toured", false)); }
+
+    void setTips(boolean on) {
+        if (!on && tour != null) endTour();
+        s.setFlag("tips", on);
+        invalidate();
+    }
+
+    private void flipTips() {
+        if (tour != null || tips()) {
+            setTips(false);
+            say("Tutorials are off");
+        } else startTour();
+    }
+
+    /** The question mark: lit while tutorials are on. */
+    private void guide(float cx, float cy) {
+        guideX = cx;
+        guideY = cy;
+        u.iconButton(S_GUIDE, 0, cx, cy, "help", tour != null || tips(), true);
+        u.spot("guide", cx - 20, cy - 20, cx + 20, cy + 20);
+    }
+
     /** Which button of the navigation is lit. */
     private boolean here(int i) { return TAB_PAGE[i] == TRACK ? tab == TRACK || inside() : TAB_PAGE[i] == SOUND ? synth() : TAB_PAGE[i] == tab; }
 
@@ -253,6 +317,8 @@ final class StudioView extends View implements Session.Listener {
     private String bpmLabel() { return midi != null && midi.following() > 0 ? "follows" : "tempo"; }
 
     void setPlaying(boolean on) {
+        double at = s.engine.song && playing() ? s.engine.tickAt(host.heardFrame()) : -1;
+        if (!on && at >= 0) s.engine.startBar = Project.range((int) (at / Project.BAR), 0, Math.max(0, project().songBars() - 1)); // the song goes on from here
         if (on && s.engine.song && project().songBars() == 0) s.engine.song = false; // the timeline was emptied
         if (on && !s.engine.song) { // nothing chosen yet: play the selected scene
             boolean any = false;
@@ -497,7 +563,7 @@ final class StudioView extends View implements Session.Listener {
     @Override protected void onConfigurationChanged(android.content.res.Configuration c) { super.onConfigurationChanged(c); colours(); fit(); }
 
     private static final int S_PLAY = 1, S_RECORD = 2, S_TEMPO = 3, S_TAB = 5, S_TITLE = 6, S_UNDO = 7, S_REDO = 8, S_MORE = 9, S_MODE = 10,
-            S_CLOSE = 11, S_SCRIM = 12, S_HELP = 13, S_SAID = 14, S_GRIP = 15, S_NOTHING = 16, S_GUIDE = 17, S_TRACK = 18, S_ADD = 19, S_BACK = 20, S_TAPE = 21;
+            S_CLOSE = 11, S_SCRIM = 12, S_HELP = 13, S_SAID = 14, S_GRIP = 15, S_NOTHING = 16, S_GUIDE = 17, S_TRACK = 18, S_ADD = 19, S_BACK = 20, S_TAPE = 21, S_VIEW = 22;
 
     @Override protected void onDraw(Canvas canvas) {
         check();
@@ -515,13 +581,13 @@ final class StudioView extends View implements Session.Listener {
             u.owner(full);
             full.draw(u, insetL, insetT, width - insetR, height - insetB);
         } else if (wide()) drawWide(); else drawTall();
-        if (tour != null && full == null && sheets.isEmpty()) { u.owner(tour); tour.draw(u, insetL, insetT, width - insetR, height - insetB); }
+        if (tour != null && full == null && sheets.isEmpty()) { u.owner(tour); tour.draw(u, insetL, insetT, width - insetR, height - insetB); overTour(); }
         while (topSheet() != null && topSheet().stale()) closeSheet();
         drawSheets(now);
         drawSaid(now);
         canvas.restore();
         drawing = false;
-        if (s.engine.ended && !s.engine.isPlaying()) { s.engine.ended = false; host.setPlaying(false); }
+        if (s.engine.ended && !s.engine.isPlaying()) { s.engine.ended = false; if (s.engine.song) s.engine.startBar = 0; host.setPlaying(false); }
         boolean busy = s.engine.isPlaying() || s.engine.hasWork() || s.exportProgress >= 0 || now - sheetAt < 260 || now - turnAt < 260 || sheetDrop > 0 || rolling || now - lastTouch < 1500;
         if (busy) postInvalidateOnAnimation();
         else if (said != null) postInvalidateDelayed(300);
@@ -534,7 +600,7 @@ final class StudioView extends View implements Session.Listener {
         boolean one = tab == TRACK || part(tab);
         if (low()) {
             bar = b - 52;
-            if (one && !saying()) { strip(l, insetT + 2, r - 44); u.iconButton(S_MORE, 0, r - 24, insetT + 25, "more", false, true); u.spot("more", r - 44, insetT + 5, r - 4, insetT + 45); } else top(l, insetT, r);
+            if (one && !saying()) { float w = !views() ? 0 : track().drums() ? 118 : 80; strip(l, insetT + 2, r - 44 - w); if (w > 0) views(r - 40 - w, insetT + 8, r - 46); u.iconButton(S_MORE, 0, r - 24, insetT + 25, "more", false, true); u.spot("more", r - 44, insetT + 5, r - 4, insetT + 45); } else top(l, insetT, r);
             page(l, t, r, bar);
             u.owner(shell);
             u.fill.setColor(look.container);
@@ -543,7 +609,16 @@ final class StudioView extends View implements Session.Listener {
             return;
         }
         top(l, insetT, r);
-        if (one) { strip(l, t, r); t += 46; }
+        if (one && views() && r - l >= 520) { // wide enough for both in one row
+            float w = track().drums() ? 270 : 180;
+            strip(l, t, r - w - 24);
+            views(r - w - 12, t + 6, r - 12);
+            t += 46;
+        } else if (one) {
+            strip(l, t, r);
+            t += 46;
+            if (views()) { views(l + 12, t + 1, r - 12); t += 40; }
+        }
         page(l, t, r, bar);
         u.owner(shell);
         u.fill.setColor(look.container);
@@ -563,7 +638,7 @@ final class StudioView extends View implements Session.Listener {
         if (recorder.on) u.round(x, cy - 18, x + 36, cy + 18, 18, look.error);
         u.dot(x + 18, cy, 6.5f, recorder.on ? look.onError : look.error);
         u.hit(S_RECORD, 0, 0, x - 2, t, x + 38, t + 52);
-        u.iconButton(S_GUIDE, 0, r - 16, cy, "help", tour != null, true);
+        guide(r - 16, cy);
         u.text(bpm(), r - 54, cy - 7, Ui.HEAD, look.on, Ui.CENTRE);
         u.text(bpmLabel(), r - 54, cy + 11, Ui.TINY, look.faint, Ui.CENTRE);
         u.hit(S_TEMPO, 0, 0, r - 74, t, r - 36, t + 52);
@@ -600,7 +675,7 @@ final class StudioView extends View implements Session.Listener {
         u.c.drawRect(0, 0, rail, height, u.fill);
         float h = Math.min(100, (b - insetT) / TABS.length), y = (insetT + b - h * TABS.length) / 2;
         for (int i = 0; i < TABS.length; i++) tabItem(i, l + 32, y + h * i + (h - 52) / 2, 64);
-        float mid = r - Math.max(268, Math.min(430, (r - rail) * 0.5f));
+        float mid = r - Math.max(268, Math.min(350, (r - rail) * 0.5f));
         top(rail, insetT, mid);
         transport(mid + 4, insetT, r - 12);
         if (tab == TRACK || part(tab)) { column(rail, insetT + 52, b); rail += 56; }
@@ -629,7 +704,7 @@ final class StudioView extends View implements Session.Listener {
     private void strip(float l, float t, float r) {
         u.owner(shell);
         u.spot("strip", l + 4, t + 2, r - 4, t + 44);
-        if (inside()) { u.iconButton(S_BACK, 0, l + 26, t + 22, "left", false, true); l += 44; }
+        if (tab == NOTES) { u.iconButton(S_BACK, 0, l + 26, t + 22, "left", false, true); l += 44; }
         Ui.Scroll q = u.scroll("tracks", l, t, r, t + 46, stripWide, 46, -1);
         Project.Track[] ks = project().tracks;
         float x = l + 12 - q.x, from = x;
@@ -654,7 +729,7 @@ final class StudioView extends View implements Session.Listener {
     private void column(float l, float t, float b) {
         u.owner(shell);
         u.spot("strip", l + 4, t, l + 56, b - 4);
-        if (inside()) { u.iconButton(S_BACK, 0, l + 30, t + 20, "left", false, true); t += 42; }
+        if (tab == NOTES) { u.iconButton(S_BACK, 0, l + 30, t + 20, "left", false, true); t += 42; }
         Project.Track[] ks = project().tracks;
         Ui.Scroll q = u.scroll("track column", l, t, l + 56, b, 56, ks.length * 42 + 50, -1);
         float y = t + 2 - q.y;
@@ -685,6 +760,14 @@ final class StudioView extends View implements Session.Listener {
         u.iconButton(S_REDO, 0, x - gap, cy, "redo", false, s.canRedo());
         u.iconButton(S_UNDO, 0, x - gap * 2, cy, "undo", false, s.canUndo());
         float room = x - gap * 2 - 20 - l - 16 - 22;
+        if (wide() && views()) { // the views of the track, instead of the name of the song when there is no room for both
+            int n = track().drums() ? 3 : 2;
+            float w = Math.min(room + 24, n * 84);
+            boolean both = room - 252 >= 130; // the same for every track
+            views(both ? l + 16 + room + 22 - w : l + 12, t + 8, both ? l + 16 + room + 22 : l + 12 + w);
+            if (!both) return;
+            room -= w + 16;
+        }
         String title = project().title;
         if (u.hot(S_TITLE, 0, 0)) u.round(l + 6, cy - 19, l + 16 + Math.min(room, u.width(title, Ui.HEAD)) + 28, cy + 19, 12, look.high);
         u.text(title, l + 16, cy, Ui.HEAD, look.on, Ui.LEFT, room);
@@ -717,7 +800,7 @@ final class StudioView extends View implements Session.Listener {
         String line = (song ? "Song, bar " : "Scene, bar ") + where;
         u.text(u.width(line, Ui.TINY) > room ? u.width("Bar " + where, Ui.TINY) > room ? where : "Bar " + where : line, x, cy + 11, Ui.TINY, look.faint, Ui.LEFT, room);
         u.hit(S_MODE, 0, 0, x - 8, t, x + room + 12, t + 52);
-        u.iconButton(S_GUIDE, 0, r - 18, cy, "help", tour != null, true);
+        guide(r - 18, cy);
         u.spot("bar", l - 4, t + 2, r, t + 50);
         x = r - (tight ? 34 : 44);
         u.text(bpm(), x - 10, cy - 7, Ui.HEAD, look.on, Ui.RIGHT);
@@ -817,10 +900,20 @@ final class StudioView extends View implements Session.Listener {
 
     void startTour() {
         closeSheets();
+        s.setFlag("tips", true);
+        said = null;
         tour = new Tour();
         tour.v = this;
         covered();
         invalidate();
+    }
+
+    /** The question mark stays in reach during the tour, to turn it off. */
+    private void overTour() {
+        float[] c = u.spots.get("card");
+        if (tour == null || c != null && guideX + 20 > c[0] && guideX - 20 < c[2] && guideY + 20 > c[1] && guideY - 20 < c[3]) return;
+        u.owner(shell);
+        u.iconButton(S_GUIDE, 0, guideX, guideY, "help", true, true);
     }
 
     void endTour() { tour = null; s.setFlag("toured", true); covered(); invalidate(); }
@@ -892,7 +985,8 @@ final class StudioView extends View implements Session.Listener {
                 case S_PLAY: if (!playing() && tab == SONG) ((SongScreen) pages[SONG]).heed(); setPlaying(!playing()); if (!playing()) recorder.on = false; break;
                 case S_RECORD: setRecording(!recorder.on); break;
                 case S_TEMPO: StudioView.this.open(new TempoSheet()); break;
-                case S_GUIDE: startTour(); break;
+                case S_GUIDE: flipTips(); break;
+                case S_VIEW: go(a); break;
                 case S_TRACK: if (a == track) StudioView.this.open(new TrackSheet(a)); else select(a, -1); break;
                 case S_ADD: ((SongScreen) pages[SONG]).addTrack(); break;
                 case S_BACK: go(TRACK); break;
@@ -917,6 +1011,7 @@ final class StudioView extends View implements Session.Listener {
         }
 
         @Override boolean hold(int id, int a, int b, float x, float y) {
+            if (id == S_GUIDE) { StudioView.this.open(new HelpTopics()); return true; }
             if (id != S_TRACK) return false;
             select(a, -1);
             StudioView.this.open(new TrackSheet(a));

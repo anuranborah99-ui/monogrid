@@ -583,7 +583,7 @@ final class PlayScreen extends Screen {
     static final String[] MODES = {"Keys", "Chords", "Flow", "Pads", "Effects", "Levels", "Mute", "Erase"};
     static final int MODE = 2, KEEP = 5, KEY = 10, LAYOUT = 11, OCTAVE = 12, EVEN = 13, ARP = 14, RATE = 15, SPAN = 16,
             HOLD = 17, CHORD = 20, RICH = 21, STRUM = 22, BASS = 23, VOICING = 24, STRIP = 25, WRITE = 26, USE = 27, CANCEL = 28, PHRASE = 30, RHYTHM = 31,
-            RANGE = 32, PAD = 40, REPEAT = 41, LATCH = 42, FULL = 43, SPREAD = 44, LEVEL = 45, SOUND = 46, SILENCE = 47, WIPE = 48, FX = 50, XY = 51, FX_LATCH = 52, FX_OFF = 53;
+            RANGE = 32, PAD = 40, REPEAT = 41, LATCH = 42, FULL = 43, SPREAD = 44, LEVEL = 45, SOUND = 46, SILENCE = 47, WIPE = 48, RATES = 38, FINER = 39, FX = 50, XY = 51, FX_LATCH = 52, FX_OFF = 53;
 
     static final int ROWS = 0, FOURTHS = 1, ALL = 2, PIANO = 3;
     private static final String[] LAYOUTS = {"In key", "In key, fourths", "All notes", "Piano"};
@@ -604,6 +604,10 @@ final class PlayScreen extends Screen {
     Hands hands;
     /** Drawn as a part of the track page: only the kinds of playing and the keys. */
     boolean little;
+    /** Pads and nothing else, next to the steps. */
+    boolean bare;
+    /** Rows that stay away until they are asked for: speeds to repeat at, and the finer settings of the keys. */
+    private boolean rates, more;
     private int seenTrack = -1;
     private Project seenSong;
     int mode = -1, layout, voicing, rich = 2, lastFx = Punch.DOWN;
@@ -634,6 +638,8 @@ final class PlayScreen extends Screen {
         mode = pref("mode", KEYS, 4);
         layout = pref("layout", ROWS, 3);
         voicing = pref("voicing", 0, 4);
+        rates = pref("rates", 0, 1) == 1;
+        more = pref("more", 0, 1) == 1;
         even = pref("even", 0, 1) == 1;
         bass = pref("bass", 0, 1) == 1;
         full = pref("full", 0, 1) == 1;
@@ -723,41 +729,61 @@ final class PlayScreen extends Screen {
     @Override void draw(Ui u, float l, float t, float r, float b) {
         ready();
         match();
+        if (bare && mode != PADS && v.track().drums()) change(PADS);
         hands.check();
         float m = Ui.MARGIN;
         boolean wide = r - l > (b - t) * 1.25f && r - l > 560;
         l += m;
         r -= m;
+        if (bare) { // only the pads, to choose a drum
+            surface(u, l - 4, t + 4, r + 4, b - 8, r, wide);
+            return;
+        }
         if (little) {
             l -= 4;
             r += 4;
-            modes(u, l, t + 4, r - 14);
-            r += 34;
+            modes(u, l, t + 4, r);
             b -= 8;
             surface(u, l, t + 40, r, b, r, wide);
             return;
         }
         boolean kept = !v.recorder.on && mode != EFFECTS && v.recorder.hasLast(v.track);
+        float end = r;
         if (wide) {
-            modes(u, l, t + 4, Math.min(r, l + 460));
+            float z = Math.min(r, l + (mode == KEYS ? 306 : 340));
+            modes(u, l, t + 4, z);
+            if (kept) { end -= u.chipWidth("Keep that", "loop"); u.chip(KEEP, 0, end, t + 4, "Keep that", "loop", true); end -= 10; }
+            extras(u, z + 12, t + 4, end);
             t += 46;
             b -= 8;
         } else {
-            modes(u, l, t + 4, r);
+            boolean below = mode == PADS && !v.low(); // the keys must not move when the offer to keep something appears
+            float z = r;
+            if (kept && !below) {
+                boolean words = !v.track().drums();
+                z -= words ? u.chipWidth("Keep that", "loop") + 10 : 44;
+                if (words) u.chip(KEEP, 0, z + 10, t + 5, "Keep that", "loop", true); else u.iconButton(KEEP, 0, r - 18, t + 21, "loop", true, true);
+            }
+            modes(u, l, t + 4, z);
             t += 44;
-            b -= v.low() && !kept ? 8 : 38;
-            float end = r;
-            if (kept) { end -= u.chipWidth("Keep that", "loop"); u.chip(KEEP, 0, end, b + 3, "Keep that", "loop", true); end -= 10; }
-            String h = hint(kept);
-            if (!v.low() && mode == PADS && r - l < 460) { // no room beside the speeds
-                float w = u.chipWidth("Full level", null);
-                u.chip(FULL, 0, l, b + 3, "Full level", null, full);
-                u.text(full ? "Every hit is loud" : "Lower is louder", l + w + 10, b + 19, Ui.NOTE, u.k.faint, Ui.LEFT, end - l - w - 10);
-            } else if (!v.low()) u.text(h, l, b + 19, Ui.NOTE, u.k.faint, Ui.LEFT, end - l);
+            boolean row = !v.low() && (mode == PADS || v.tips());
+            b -= row ? 42 : 8;
+            if (row) {
+                if (kept && below) { end -= u.chipWidth("Keep that", "loop"); u.chip(KEEP, 0, end, b + 6, "Keep that", "loop", true); end -= 10; }
+                float x = extras(u, l, b + 6, end);
+                if (v.tips()) u.text(hint(kept && below || x > l), x, b + 22, Ui.NOTE, u.k.faint, Ui.LEFT, end - x);
+            }
         }
-        float end = r;
-        if (wide && kept) { end -= u.chipWidth("Keep that", "loop"); u.chip(KEEP, 0, end, t + 4, "Keep that", "loop", true); end -= 10; }
-        surface(u, l, t, r, b, end, wide);
+        surface(u, l, t, r, b, r, wide);
+    }
+
+    /** What the pads can do besides: repeat while held, and always hit at full level. Returns the x behind them. */
+    private float extras(Ui u, float x, float t, float r) {
+        if (mode != PADS) return x;
+        if (x + u.chipWidth("Repeat", "loop") > r) return x;
+        x = u.chip(RATES, 0, x, t, "Repeat", "loop", rates || hands.repeat > 0);
+        if (x + u.chipWidth("Full level", null) <= r) x = u.chip(FULL, 0, x, t, "Full level", null, full);
+        return x + 4;
     }
 
     /** The ways to play that suit this track. */
@@ -779,7 +805,7 @@ final class PlayScreen extends Screen {
             case KEYS: drawKeys(u, l, t, r, b, end, wide); break;
             case CHORDS: drawChords(u, l, t, r, b, end, wide); break;
             case FLOW: drawFlow(u, l, t, r, b, end, wide); break;
-            case PADS: case MUTES: case ERASE: drawPads(u, l, t, r, b, end); break;
+            case PADS: case MUTES: case ERASE: drawPads(u, l, t, r, b); break;
             case LEVELS: drawLevels(u, l, t, r, b); break;
             default: drawEffects(u, l, t, r, b, wide);
         }
@@ -925,24 +951,26 @@ final class PlayScreen extends Screen {
     private void drawKeys(Ui u, float l, float t, float r, float b, float end, boolean wide) {
         Look k = u.k;
         if (!little) {
-            float x = beginRow(u, 0, l, t + 4, end);
-            float x0 = x;
+            float y0 = t, x0 = l;
+            if (wide) { t -= 46; x0 = l + 316; } // beside the ways to play
+            float x = x0 = beginRow(u, 0, x0, t + 4, end);
             x = drop(u, LAYOUT, x, t + 4, LAYOUTS[shape()], false);
             x = stepper(u, OCTAVE, x, t + 4, "Octave " + bottom);
-            x = drop(u, EVEN, x, t + 4, even ? "Even loudness" : "Loud by touch", false);
-            if (!wide) {
+            boolean set = more || hands.arp > 0 || hands.hold;
+            x = u.chip(FINER, 0, x, t + 4, "More", set ? "up" : "down", set);
+            if (set) {
                 endRow(u, 0, x0, x);
                 rowWidth[0] = x - 8 - x0;
-                t += 40;
+                t = wide ? y0 : t + 40;
                 x = x0 = beginRow(u, 1, l, t + 4, r);
-                x = arpChips(u, x, t + 4);
-                endRow(u, 1, x0, x);
-                rowWidth[1] = x - 8 - x0;
-            } else {
-                x = arpChips(u, x, t + 4);
-                endRow(u, 0, x0, x);
-                rowWidth[0] = x - 8 - x0;
             }
+            if (set) {
+                x = drop(u, EVEN, x, t + 4, even ? "Even loudness" : "Loud by touch", false);
+                x = arpChips(u, x, t + 4);
+            }
+            int row = set ? 1 : 0;
+            endRow(u, row, x0, x);
+            rowWidth[row] = x - 8 - x0;
             t += 46;
         }
         layKeys(l, t, r, b);
@@ -1295,20 +1323,17 @@ final class PlayScreen extends Screen {
 
     // ---- pads ----
 
-    private void drawPads(Ui u, float l, float t, float r, float b, float end) {
+    private void drawPads(Ui u, float l, float t, float r, float b) {
         Look k = u.k;
-        if (mode == PADS && (!little || b - t >= 260)) {
-            if (little) end = r;
-            boolean room = end - l >= 460;
-            float fw = u.chipWidth("Full level", null), lw = u.chipWidth("Latch", null);
-            if (room) { u.chip(FULL, 0, end - fw, t + 4, "Full level", null, full); end -= fw + 8; }
+        if (mode == PADS && !little && (rates || hands.repeat > 0)) {
+            float lw = u.chipWidth("Latch", null), end = r;
             u.chip(LATCH, 0, end - lw, t + 4, "Latch", null, latchPads);
             int on = -1;
             for (int i = 0; i < REPEATS.length; i++) if (hands.repeat == REPEATS[i]) on = i;
             choices(u, REPEAT, l, t + 4, end - lw - 8, REPEAT_NAMES, on);
             t += 46;
         }
-        int cols = r - l > (b - t) * 1.15f ? 4 : 2, rows = 8 / cols;
+        int cols = r - l > (b - t) * 1.15f || bare && b - t < 270 ? 4 : 2, rows = 8 / cols;
         float g = 6, w = (r - l + g) / cols, h = (b - t + g) / rows;
         Project.Track track = v.track();
         if (!track.drums()) return;
@@ -1655,6 +1680,17 @@ final class PlayScreen extends Screen {
             case RANGE: v.choose("Range of the pad", new String[]{"1 octave", "2 octaves", "3 octaves", "4 octaves"}, null, null, hands.range - 1, new StudioView.Pick() {
                 @Override public void picked(int i) { hands.range = i + 1; keep("range", i + 1); }
             }); break;
+            case RATES:
+                rates = !(rates || hands.repeat > 0);
+                keep("rates", rates ? 1 : 0);
+                if (!rates) { latchPads = false; hands.setRepeat(0); Arrays.fill(rateFinger, -1); }
+                break;
+            case FINER:
+                more = !(more || hands.arp > 0 || hands.hold);
+                keep("more", more ? 1 : 0);
+                if (!more && hands.hold) hands.setHold(false);
+                if (!more) { hands.setArp(0); keep("arp", 0); }
+                break;
             case FULL: full = !full; keep("full", full ? 1 : 0); break;
             case SILENCE: silence(v, a); break;
             case SOUND: {

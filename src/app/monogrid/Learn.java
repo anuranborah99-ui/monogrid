@@ -87,12 +87,12 @@ final class Learn {
             new Page("Pick a shape", "Each of these arranges the same clips in another way. The bar shows the parts and where you are.").acts("Short", "Club", "Song", "Slow burn").form(),
             new Page("Call it done", "Finished is better than perfect. Export the song, listen to it tomorrow on other speakers, and start the next one.").acts("Export").form()},
         {new Page("Take it out, bring it back", "Taking a drum away makes people wait for it. Listen to the beat with and without its kick. On the Track page, choose Mute above the pads and tap a pad to do this live.").pair("Without kick", "All drums"),
-            new Page("A roll", "Quick repeats lead the ear into the next bar. Open the pads with the arrow beside them, hold a speed such as 1/32 and then a pad. Let go on the first beat.").pair("Plain", "With a roll"),
+            new Page("A roll", "Quick repeats lead the ear into the next bar. Tap Pads above and then Repeat, hold a speed such as 1/32 and then a pad. Let go on the first beat.").pair("Plain", "With a roll"),
             new Page("Louder and softer", "One drum on eight pads, from quiet to loud, makes a part that sounds played. Choose Levels above the pads to do it with your fingers.").pair("One level", "Many levels"),
             new Page("Chop a loop", "Cut a recorded loop into slices, put them on the pads and play them in another order. Every tap here shuffles the same break. Your own recordings have a button for it, called Chop onto pads.").acts("Another order")},
         {new Page("Between the notes", "A voice slides into notes and trembles on long ones. A grid leaves that out. This is the same tune in both ways.").pair("On the beat", "As sung"),
             new Page("Two voices", "A tune stays fresh when instruments take turns, like a question and its answer.").pair("One instrument", "Taking turns"),
-            new Page("Your turn", "Choose a melody track and tap Hum it, in the row of ideas on the Song and Track pages. Sing doo or dah with small gaps, then compare the notes with your voice.")}};
+            new Page("Your turn", "Choose a melody track and tap the arrow beside New idea, then Hum it, on the Song or Track page. Sing doo or dah with small gaps, then compare the notes with your voice.")}};
 
     static boolean done(StudioView v, int n) { return v.s.flag("lesson" + n, false); }
 }

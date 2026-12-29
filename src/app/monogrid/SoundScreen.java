@@ -297,7 +297,7 @@ final class SoundScreen extends Screen {
         y = u.paragraph(about.replace("..", "."), l + 4, y, r - l - 8, Ui.BODY, u.k.soft) + 8;
         card(l, y, r, y + 88);
         knobs(l + 8, y + 10, r - 8, new int[]{Params.MACRO, Params.MACRO + 1, Params.MACRO + 2, Params.MACRO + 3}, null, 4, 22);
-        u.text("Start with these four", (l + r) / 2, y + 101, Ui.TINY, u.k.faint, Ui.CENTRE, r - l);
+        if (v.tips()) u.text("Start with these four", (l + r) / 2, y + 101, Ui.TINY, u.k.faint, Ui.CENTRE, r - l);
         y += 118;
         if (!split) {
             u.text("What this sound is made of", l + 4, y + 8, Ui.SUBHEAD, u.k.soft, Ui.LEFT);
@@ -470,7 +470,7 @@ final class SoundScreen extends Screen {
         u.icon("down", l + 30 + w, top + 20, 14, u.k.soft);
         u.hit(T_WAVES, o, 0, l, top, l + 50 + w, top + 40);
         int warp = Math.round(p[at(o, Params.O_WARP)]);
-        u.text(on ? warp > 0 ? Params.WARPS[warp] + " " + Math.round(p[at(o, Params.O_AMOUNT)] * 100) + "%" : hint ? "Drag sideways" : "" : "Off", r - 12, top + 20, Ui.TINY, u.k.faint, Ui.RIGHT);
+        u.text(on ? warp > 0 ? Params.WARPS[warp] + " " + Math.round(p[at(o, Params.O_AMOUNT)] * 100) + "%" : hint && v.tips() ? "Drag sideways" : "" : "Off", r - 12, top + 20, Ui.TINY, u.k.faint, Ui.RIGHT);
     }
 
     private void letters(float l, float y, float r) {
@@ -659,7 +659,7 @@ final class SoundScreen extends Screen {
         v.field(t, a, l + 10, y + 10, r - 10);
         y = knobs(l + 8, y + 68, r - 8, new int[]{a + 1, a + 2, a + 3, a + 4, a + 5, a + 6}, new String[]{"Cutoff", "Resonance", "Drive", "Envelope", "Key follow", "Mix"}, 3, 20) + 16;
         v.field(t, Params.F_ROUTE, l, y, r);
-        u.text("Drag the dot: sideways for cutoff, up for resonance", l + 4, y + 62, Ui.TINY, u.k.faint, Ui.LEFT, r - l - 8);
+        if (v.tips()) u.text("Drag the dot: sideways for cutoff, up for resonance", l + 4, y + 62, Ui.TINY, u.k.faint, Ui.LEFT, r - l - 8);
         return y + 72;
     }
 
@@ -682,7 +682,7 @@ final class SoundScreen extends Screen {
         String[] n = {"Attack", "Hold", "Decay", "Sustain", "Release"};
         float w = (r - l - 16) / 5;
         for (int i = 0; i < 5; i++) u.text(v.text(t, a + i, p[a + i]), l + 8 + w * (i + 0.5f), b - 11, Ui.TINY, grab >= 0 && (i == grab || i == 3 && grab == 2 || i == 4 && grab == 3) && !(i == 3 && grab == 3) ? u.k.on : u.k.faint, Ui.CENTRE);
-        u.text(grab >= 0 ? n[grab == 3 ? 4 : grab] + (grab == 2 ? " and sustain" : "") : "Drag the points", r - 12, top + 10, Ui.TINY, u.k.faint, Ui.RIGHT);
+        u.text(grab >= 0 ? n[grab == 3 ? 4 : grab] + (grab == 2 ? " and sustain" : "") : v.tips() ? "Drag the points" : "", r - 12, top + 10, Ui.TINY, u.k.faint, Ui.RIGHT);
     }
 
     private float envelopes(float l, float y, float r) {
@@ -1113,7 +1113,7 @@ final class SoundScreen extends Screen {
             double hz = f > 0 ? 22 * Math.pow(400, 2 * f) : 19000 * Math.pow(1 / 260.0, -2 * f);
             u.text((f > 0 ? "Cut below " : "Cut above ") + (hz < 1000 ? Math.round(hz) + " Hz" : String.format(java.util.Locale.US, "%.1f kHz", hz / 1000)), x0 + 10, t0 + 11, Ui.TINY, u.k.soft, Ui.LEFT);
         }
-        u.text(v.moving(t, a + Params.P_DECAY) ? "Length " + Math.round(p[a + Params.P_DECAY] * 100) + "%" : "Drag for length", x1 - 10, t0 + 11, Ui.TINY, u.k.faint, Ui.RIGHT);
+        u.text(v.moving(t, a + Params.P_DECAY) ? "Length " + Math.round(p[a + Params.P_DECAY] * 100) + "%" : v.tips() ? "Drag for length" : "", x1 - 10, t0 + 11, Ui.TINY, u.k.faint, Ui.RIGHT);
         Ui.Hit h = u.dragArea(-2, a + Params.P_DECAY, t, x0, t0, x1, t1);
         h.param = a + Params.P_DECAY;
         h.track = t;

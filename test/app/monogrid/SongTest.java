@@ -59,7 +59,7 @@ public class SongTest extends Phone {
     // Select, duplicate, split, resize, move, delete.
     for (Project.Track t : p().tracks) t.song = new Project.Block[0]; p().tracks[1].put(2, 4, 1); p().tracks[1].put(8, 4, 2); draw();
     tapAt(h.l + bw * 3.5f, y); shot("song_block"); assertEquals(1, v.scene); act(31); assertEquals(12, p().tracks[1].at(13).bar); s.undo();
-    tapAt(h.l + bw * 3.5f, y); if (find(S, ACT, 32, 0) == null) tapAt(h.l + bw * 3.5f, y); act(32); assertEquals(4, p().tracks[1].at(4).bar); assertEquals(2, p().tracks[1].at(4).shift); s.undo(); assertEquals(2, p().tracks[1].at(4).bar);
+    tapAt(h.l + bw * 3.5f, y); if (find(S, ACT, 32, 0) == null) tapAt(h.l + bw * 3.5f, y); act(32); assertEquals("cut where it was tapped", 3, p().tracks[1].at(4).bar); assertEquals(1, p().tracks[1].at(4).shift); s.undo(); assertEquals(2, p().tracks[1].at(4).bar);
     tapAt(h.l + bw * 30, y); tapAt(h.l + bw * 3.5f, y); drag(h.l + bw * 6 - 4, y, bw * 1, 0); assertEquals(5, p().tracks[1].at(3).bars); s.undo();
     ev(0, h.l + bw * 3.5f, y); wait(600); for (int i = 1; i <= 10; i++) { ev(2, h.l + bw * (3.5f + 0.6f * i), y); wait(10); } shot("song_lift"); ev(1, h.l + bw * 9.5f, y); wait(300); assertEquals(8, p().tracks[1].at(9).bar); assertNull(p().tracks[1].at(3)); s.undo(); assertNotNull(p().tracks[1].at(3));
     // Zoom, scroll, ruler.
@@ -92,4 +92,13 @@ public class SongTest extends Phone {
   @Test @Config(qualifiers = "w780dp-h360dp-land-xxhdpi") public void land() throws Exception { around("songland", 2); }
   @Test @Config(qualifiers = "w320dp-h568dp-port-xhdpi") public void small() throws Exception { around("songsmall", 2); }
   @Test @Config(qualifiers = "w800dp-h1100dp-port-xhdpi") public void tablet() throws Exception { around("songtab", 1); }
+  void shell(int id, int a) { Ui.Hit h = null; draw(); for (Ui.Hit x : v.u.hits) if (x.id == id && x.a == a && x.screen.getClass().getName().contains("StudioView$")) h = x; assertNotNull("shell " + id + "/" + a, h); tapAt(cx(h), cy(h)); }
+  /** The song starts wherever it was touched, and goes on where it stopped. */
+  @Test public void startAnywhere() throws Exception {
+    launch(); theme(2); s.create(Styles.make(3, 5)); draw(); wait(5000); tap(S, VIEW, 1, 0); assertTrue(p().songBars() > 12); java.lang.reflect.Field f = SongScreen.class.getDeclaredField("barW"); f.setAccessible(true); float bw = f.getFloat(page()); Ui.Hit r = need(S, RULER, 0, 0);
+    tapAt(r.l + bw * 5.5f, r.bottom - 10); assertEquals(5, s.engine.startBar); shot("start_marker"); shell(1, 0); run(.2); draw(); double at = s.engine.tickAt(Long.MAX_VALUE); assertTrue("" + at, at >= 5 * Project.BAR && at < 6 * Project.BAR); run(5); draw(); int bar = (int) (v.tick() / Project.BAR); assertTrue(bar > 5);
+    shell(1, 0); assertFalse(v.playing()); assertEquals("goes on here", bar, s.engine.startBar, 1); tap(S, TOOL, 7, 0); assertEquals(0, s.engine.startBar); assertNull(find(S, TOOL, 7, 0));
+    drag(r.l + 3, r.bottom - 10, bw * 4.2f, 0); assertEquals("the marker follows the finger", 4, s.engine.startBar); assertEquals(0, s.engine.loopTo);
+    Ui.Hit h = need(S, 10, 0, 0); tapAt(h.l + bw * 9.5f, h.t + 20); assertEquals(9, s.engine.startBar); act(34); assertTrue(v.playing()); run(.2); draw(); Project.Block b = p().tracks[0].at(9); assertEquals(b.bar, s.engine.startBar); shot("start_block"); v.setPlaying(false);
+  }
 }

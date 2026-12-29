@@ -87,7 +87,7 @@ public class PlayTest extends Phone {
   boolean fitsAny(int key) { if (Theory.fits(key, s.project.key, Theory.parent(s.project.scale))) return true; for (Project.Chord c : s.project.scenes[v.scene].chords) if (Theory.in(c, key)) return true; return false; }
 
   @Test public void pads() throws Exception {
-    begin(2); mode(3); assertTrue(v.track().drums()); s.project.bpm = 120; forget(); for (int i = 0; i < 8; i++) { put(i, need(P, PlayScreen.PAD, i, 0)); } live(60); shot("play_pads_hit"); for (int i = 0; i < 8; i++) lift(i); assertEquals(8, log().size()); forget();
+    begin(2); mode(3); assertTrue(v.track().drums()); s.project.bpm = 120; forget(); for (int i = 0; i < 8; i++) { put(i, need(P, PlayScreen.PAD, i, 0)); } live(60); shot("play_pads_hit"); for (int i = 0; i < 8; i++) lift(i); assertEquals(8, log().size()); assertNull(find(P, PlayScreen.REPEAT, 1, 0)); tap(P, PlayScreen.RATES, 0, 0); forget();
     put(0, need(P, PlayScreen.PAD, 3, 0)); wait(100); put(1, need(P, PlayScreen.REPEAT, 1, 0)); live(1000); lift(1); int n = log().size(); assertEquals(9, n, 1.1); live(300); assertEquals("stops with the second finger", n, log().size()); lift(0); assertEquals(0, held());
     tap(P, PlayScreen.LATCH, 0, 0); put(0, need(P, PlayScreen.REPEAT, 5, 0)); lift(0); assertEquals(Hands.RUSH, play.hands.repeat); forget(); put(0, need(P, PlayScreen.PAD, 1, 0)); live(2000); lift(0); assertEquals("rush gets faster", 8 + 8 + 16, log().size(), 3); live(100); assertEquals(0, held()); shot("play_pads_latch");
     // Keep what was played.

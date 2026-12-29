@@ -31,7 +31,7 @@ public class MpcTest extends Phone {
   void forget() throws Exception { java.lang.reflect.Field f = Recorder.class.getDeclaredField("log"); f.setAccessible(true); ((List<?>) f.get(v.recorder)).clear(); }
   void mode(int m) { if (find(P, PlayScreen.MODE, m, 0) != null) tap(P, PlayScreen.MODE, m, 0); else { play.setMode(m); draw(); } assertEquals(m, play.mode); }
   static int count(Project.Clip c, int key) { int k = 0; for (Project.Note n : c.notes) if (n.key == key) k++; return k; }
-  void pads(int m) throws Exception { begin(2); v.select(0, 3); tab(StudioView.TRACK); assertTrue(v.track().drums()); tap(P, PlayScreen.MODE, m, 0); assertEquals(m, play.mode); }
+  void pads(int m) throws Exception { begin(2); v.select(0, 3); tab(StudioView.PLAY); assertTrue(v.track().drums()); tap(P, PlayScreen.MODE, m, 0); assertEquals(m, play.mode); }
 
   @Test public void levels() throws Exception {
     pads(PlayScreen.LEVELS); play.hands.release(); ((NotesScreen) v.pages[StudioView.NOTES]).row = 2; forget(); shot("mpc_levels");
