@@ -38,7 +38,7 @@ final class StudioView extends View implements Session.Listener {
         void allowNotice();
     }
 
-    static final int PICK_SOUND = 1, PICK_SONG = 2;
+    static final int PICK_SOUND = 1, PICK_SONG = 2, PICK_FILES = 3;
 
     interface Answer { void text(String s); }
 

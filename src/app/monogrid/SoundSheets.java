@@ -13,7 +13,7 @@ import org.json.JSONObject;
 
 /** Every sound for a synth track, or every kit for a drum track. A tap loads and plays it; the visit is one step to undo. */
 final class SoundSheet extends Screen {
-    static final int CHIP = 1, ROW = 2, STAR = 3, BIN = 4;
+    static final int CHIP = 1, ROW = 2, STAR = 3, BIN = 4, FILES = 5;
     static final int FIT = 0, LOVED = 1, MINE = 2, FIRST = 3;
 
     private static final class Row {
@@ -108,10 +108,14 @@ final class SoundSheet extends Screen {
     @Override void draw(Ui u, float l, float t, float r, float b) {
         String[] c = chips();
         float w = 24;
+        w += u.chipWidth("Import", "folder") + 8;
         for (String s : c) w += u.chipWidth(s, null) + 8;
         Ui.Scroll s = u.scroll("sound chips", l, t, r, t + 44, w, 44, -1);
         float x = l + 16 - s.x;
-        for (int i = 0; i < c.length; i++) x = u.chip(CHIP, i, x, t + 4, c[i], null, i == chip);
+        for (int i = 0; i < c.length; i++) {
+            if (i == 1) x = u.chip(FILES, 0, x, t + 4, "Import", "folder", false);
+            x = u.chip(CHIP, i, x, t + 4, c[i], null, i == chip);
+        }
         u.endScroll();
         t += 48;
         if (rows.isEmpty()) {
@@ -142,6 +146,7 @@ final class SoundSheet extends Screen {
 
     @Override void tap(int id, int a, int b, float x, float y) {
         if (id == CHIP) { chip = a; fill(); if (a == FIT) reveal(); else v.u.scroll("sounds").to(0, 0); v.invalidate(); return; }
+        if (id == FILES) { v.host.pick(StudioView.PICK_FILES); return; }
         if (a >= rows.size()) return;
         final Row q = rows.get(a);
         if (q.name == null) return;
@@ -178,7 +183,7 @@ final class SoundSheet extends Screen {
 
 /** Every wavetable as a small picture, in groups. */
 final class WaveSheet extends Screen {
-    static final int CHIP = 1, WAVE = 2;
+    static final int CHIP = 1, WAVE = 2, FILES = 3, BIN = 4;
     private final int osc;
     private boolean changed;
     private final List<String> groups = new ArrayList<>();
@@ -186,6 +191,15 @@ final class WaveSheet extends Screen {
 
     WaveSheet(int osc) {
         this.osc = osc;
+    }
+
+    /** The imported tables come first. */
+    private void fill() {
+        groups.clear();
+        tables.clear();
+        List<Integer> own = new ArrayList<>();
+        for (Library.Item i : v.s.library.waves()) own.add(i.id);
+        if (!own.isEmpty()) { groups.add("Yours"); tables.add(own); }
         for (int i = 0; i < Wavetables.NAMES.length; i++) {
             int g = groups.indexOf(Wavetables.GROUPS[i]);
             if (g < 0) { g = groups.size(); groups.add(Wavetables.GROUPS[i]); tables.add(new ArrayList<Integer>()); }
@@ -210,22 +224,44 @@ final class WaveSheet extends Screen {
     }
 
     @Override void shown() {
+        fill();
+        pictures();
         Ui.Scroll s = v.u.scroll("waves");
         s.maxY = 1e6f;
         int now = Math.round(v.track().p[param()]);
         for (int g = 0; g < groups.size(); g++) if (tables.get(g).contains(now)) s.to(0, top(g, 360) + tables.get(g).indexOf(now) / 3 * 76 - 60);
     }
 
-    @Override void hidden() { if (changed) v.sayUndo("Wave: " + Wavetables.NAMES[Math.round(v.track().p[param()])]); }
+    /** Imported tables are not in memory unless a sound uses them: read each once for its picture. */
+    private void pictures() {
+        final List<Library.Item> own = v.s.library.waves();
+        v.s.work.execute(new Runnable() {
+            @Override public void run() {
+                for (final Library.Item i : own) {
+                    if (v.topSheet() != WaveSheet.this) return;
+                    Samples.needWave(i.id);
+                    SynthViews.stack(i.id);
+                    v.postInvalidate();
+                }
+                Samples.keep(v.project());
+            }
+        });
+    }
+
+    @Override void hidden() { if (changed) v.sayUndo("Wave: " + Wavetables.name(Math.round(v.track().p[param()]))); }
 
     private float width;
 
     @Override void draw(Ui u, float l, float t, float r, float b) {
         width = r - l;
         float w = 24;
+        final int using = Math.round(v.track().p[param()]);
+        w += u.chipWidth("Import", "folder") + 8 + (Samples.is(using) ? u.chipWidth("Delete this wave", "trash") + 8 : 0);
         for (String g : groups) w += u.chipWidth(g, null) + 8;
         Ui.Scroll s = u.scroll("wave chips", l, t, r, t + 44, w, 44, -1);
         float x = l + 16 - s.x, at = v.u.scroll("waves").y + 4;
+        x = u.chip(FILES, 0, x, t + 4, "Import", "folder", false);
+        if (Samples.is(using)) x = u.chip(BIN, using, x, t + 4, "Delete this wave", "trash", false);
         for (int g = 0; g < groups.size(); g++) x = u.chip(CHIP, g, x, t + 4, groups.get(g), null, at >= top(g, width) && (g == groups.size() - 1 || at < top(g + 1, width)));
         u.endScroll();
         t += 48;
@@ -248,7 +284,7 @@ final class WaveSheet extends Screen {
                     float e = f * 5;
                     SynthViews.small(u, a[f * (SynthViews.FRAMES - 1) / 2], q + 12 + e, z + 19 - e, q + cell - 22 + e, z + 41 - e, Look.fade(color, f == 0 ? 1 : f == 1 ? 0.5f : 0.3f), f == 0 ? 1.8f : 1.2f);
                 }
-                u.text(Wavetables.NAMES[k], q + cell / 2, z + 56, Ui.TINY, on ? u.k.onSecond : u.k.soft, Ui.CENTRE, cell - 10);
+                u.text(Wavetables.name(k), q + cell / 2, z + 56, Ui.TINY, on ? u.k.onSecond : u.k.soft, Ui.CENTRE, cell - 10);
                 u.hit(WAVE, k, 0, q, z, q + cell, z + 72);
             }
         }
@@ -257,10 +293,23 @@ final class WaveSheet extends Screen {
 
     @Override void tap(int id, int a, int b, float x, float y) {
         if (id == CHIP) { v.u.scroll("waves").to(0, top(a, width)); v.invalidate(); return; }
+        if (id == FILES) { ((SoundScreen) v.pages[StudioView.SOUND]).osc = osc; v.host.pick(StudioView.PICK_FILES); return; }
         if (!changed) v.s.snapshot();
         changed = true;
+        if (id == BIN) {
+            v.setParam(v.track, param(), 0);
+            v.s.library.remove(a);
+            final int gone = a;
+            fill();
+            changed = false;
+            v.say("Deleted. Sounds that use it play a plain wave", "Undo", new Runnable() { @Override public void run() { v.s.library.restore(gone); v.s.undo(); fill(); v.invalidate(); } });
+            v.invalidate();
+            return;
+        }
         v.setParam(v.track, param(), a);
-        SoundScreen.hear(v);
+        if (!Samples.is(a)) { SoundScreen.hear(v); return; }
+        final int id2 = a;
+        v.s.work.execute(new Runnable() { @Override public void run() { Samples.needWave(id2); v.post(new Runnable() { @Override public void run() { SoundScreen.hear(v); v.invalidate(); } }); } });
     }
 }
 
@@ -366,9 +415,9 @@ final class TargetSheet extends Screen {
 
 /** Sound of one drum pad: every drum there is, by kit, narrowed down by kind, and the person's recordings. */
 final class PadSheet extends Screen {
-    static final int CHIP = 1, ROW = 2, RECORD = 3;
+    static final int CHIP = 1, ROW = 2, RECORD = 3, FILES = 4;
     private static final int OWN = 8, HEAD = 34, LINE = 48;
-    private static final String[] KINDS = {"All", "Kicks", "Snares", "Claps", "Hats", "Open hats", "Percussion", "Notes and tones", "Your recordings"};
+    private static final String[] KINDS = {"All", "Kicks", "Snares", "Claps", "Hats", "Open hats", "Percussion", "Notes and tones", "Yours"};
     private final int pad;
     private int kind, seen = -1;
     private boolean changed;
@@ -386,7 +435,7 @@ final class PadSheet extends Screen {
 
     /** Sounds, with -1 - kit where a heading goes. */
     private void fill() {
-        List<Library.Item> own = v.s.library.list();
+        List<Library.Item> own = v.s.library.sounds();
         int[] a = new int[Drums.NAMES.length + 40 + own.size()];
         int n = 0, was = -1;
         if (kind == OWN || !own.isEmpty()) a[n++] = MINE;
@@ -421,11 +470,12 @@ final class PadSheet extends Screen {
     @Override void hidden() { if (changed) v.sayUndo("Pad " + (pad + 1) + ": " + Drums.name(Math.round(v.track().p[param()]))); }
 
     @Override void draw(Ui u, float l, float t, float r, float b) {
-        float w = 32 + u.chipWidth("Record a sound", "mic");
+        float w = 40 + u.chipWidth("Record", "mic") + u.chipWidth("Import", "folder");
         for (String s : KINDS) w += u.chipWidth(s, null) + 8;
         Ui.Scroll s = u.scroll("drum chips", l, t, r, t + 44, w, 44, -1);
         float x = l + 16 - s.x;
-        x = u.chip(RECORD, 0, x, t + 4, "Record a sound", "mic", false);
+        x = u.chip(RECORD, 0, x, t + 4, "Record", "mic", false);
+        x = u.chip(FILES, 0, x, t + 4, "Import", "folder", false);
         for (int n = 0; n < KINDS.length; n++) { // the recordings come right after everything
             int i = n == 0 ? 0 : n == 1 ? OWN : n - 1;
             x = u.chip(CHIP, i, x, t + 4, KINDS[i], null, i == kind);
@@ -459,6 +509,7 @@ final class PadSheet extends Screen {
 
     @Override void tap(int id, final int a, int b, float x, float y) {
         if (id == CHIP) { kind = a; fill(); reveal(); v.invalidate(); return; }
+        if (id == FILES) { v.host.pick(StudioView.PICK_FILES); return; }
         if (id == RECORD) { v.open(new RecordSheet(pad)); return; }
         if (!changed) v.s.snapshot();
         changed = true;

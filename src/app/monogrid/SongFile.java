@@ -33,7 +33,10 @@ final class SongFile {
     static void write(Project p, Library lib, OutputStream out) throws IOException {
         TreeSet<Integer> used = new TreeSet<>();
         for (Project.Track t : p.tracks) {
-            if (t.drums()) for (int d = 0; d < Params.PADS; d++) used.add(Drums.on(t, d)); else used.add(Samples.of(t));
+            if (t.drums()) for (int d = 0; d < Params.PADS; d++) used.add(Drums.on(t, d)); else {
+                used.add(Samples.of(t));
+                for (int o = 0; o < Params.OSCS; o++) used.add(Samples.table(t, o));
+            }
         }
         ZipOutputStream z = new ZipOutputStream(out);
         z.putNextEntry(new ZipEntry(SONG));
@@ -92,8 +95,9 @@ final class SongFile {
 
     /** Gives the recordings the numbers they have on this phone. Those that did not come along fall silent. */
     private static void renumber(Project p, Map<Integer, Integer> now) {
-        for (Project.Track t : p.tracks) for (int d = 0; d < (t.drums() ? Params.PADS : 1); d++) {
-            int at = t.drums() ? Params.pad(d, Params.P_SOUND) : Params.REC + Params.R_SOUND, id = Math.round(t.p[at]);
+        for (Project.Track t : p.tracks) for (int d = 0; d < (t.drums() ? Params.PADS : 1 + Params.OSCS); d++) {
+            int at = t.drums() ? Params.pad(d, Params.P_SOUND) : d == 0 ? Params.REC + Params.R_SOUND : Params.OSC + (d - 1) * Params.OSC_SIZE + Params.O_TABLE;
+            int id = Math.round(t.p[at]);
             if (!Samples.is(id)) continue;
             Integer to = now.get(id);
             t.p[at] = to == null || to == 0 ? t.drums() ? d : 0 : to;

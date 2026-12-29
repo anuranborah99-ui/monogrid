@@ -1,15 +1,15 @@
 <p><img src="docs/images/hero.png" width="100%" alt="Monogrid: a groovebox, wavetable synth and song studio for Android"></p>
 
 <p align="center">
-  <img src="docs/badges/version.svg" alt="Version 4.4">
+  <img src="docs/badges/version.svg" alt="Version 4.5">
   <img src="docs/badges/android.svg" alt="Android 10 or later">
-  <img src="docs/badges/size.svg" alt="APK 617 kB">
+  <img src="docs/badges/size.svg" alt="APK 657 kB">
   <img src="docs/badges/libraries.svg" alt="No libraries">
   <img src="docs/badges/internet.svg" alt="No internet permission">
 </p>
 
 <p align="center">
-  <b><a href="https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.4.apk">Download the APK</a></b>
+  <b><a href="https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.5.apk">Download the APK</a></b>
   &nbsp;·&nbsp; <a href="#first-song">First song</a>
   &nbsp;·&nbsp; <a href="#releases">Releases</a>
   &nbsp;·&nbsp; <a href="#help-and-feedback">Help</a>
@@ -20,7 +20,7 @@ Monogrid makes whole songs on a phone. Pick a style and it writes drums, bass, c
 
 Somebody who has never read a note can finish a song with it. Somebody who has can open the same track and find a three-oscillator wavetable synth with a modulation matrix.
 
-No samples come with the app. Every drum, string and bass is calculated on the phone. Your own recordings can join them.
+No samples come with the app. Every drum, string and bass is calculated on the phone. Your own recordings, packs and presets can join them.
 
 ## In numbers
 
@@ -30,7 +30,7 @@ No samples come with the app. Every drum, string and bass is calculated on the p
 - **68** wavetables, **13** warps, **15** filter types
 - **8** effects per track, **16** live effects for performing
 - **21** scales and **30** chord types
-- **12** lessons and **23** help pages
+- **13** lessons and **24** help pages
 
 ## Song
 
@@ -41,6 +41,7 @@ Rows are tracks, each in its own colour. Columns are scenes, boxes are clips. Ta
 - **Next scene** writes a build, drop, break, lift or fill from the scene you have.
 - **Arrange for me** lays your scenes out as a whole song in one of four forms.
 - **Timeline** holds the finished song. Add scenes one by one, paint single clips, or move and split blocks.
+- **Play from any bar.** Tap the ruler to put the start there.
 - **Curves** move any control over the song, such as a filter that opens before the drop.
 
 ## Track
@@ -84,6 +85,14 @@ A place of its own in the bottom bar, for every track that is not a drum kit. Fo
 - **From outside:** the microphone, or a WAV, MP3, M4A, FLAC or OGG file.
 - **Then** trim, reverse or loop it, and play it on the keys or from a drum pad.
 
+## Your own sounds
+
+- **Vital presets and wavetables** open in the app's own synth. Most come close to the original, few are exactly the same.
+- **WAV wavetables** and single waves work on any oscillator.
+- **ZIP packs** open as a list. Tap to hear, keep what you like, or let **Make a kit** fill the pads.
+
+Presets of Serum and other paid synths are locked to those programs and do not open.
+
 ## Connections
 
 Monogrid can sit in the middle of a bigger setup.
@@ -107,7 +116,7 @@ Monogrid can sit in the middle of a bigger setup.
 
 <p><img src="docs/images/learn.png" width="100%" alt="Guided tour, a lesson about chords, and a help page"></p>
 
-The question mark on any page explains it, using the names in your own song. Hold any knob to read what it does. Twelve one-minute lessons go from a steady kick to a finished arrangement.
+The question mark switches the tour and all small hints on and off. They explain each page with the names in your own song. Hold any knob to read what it does. Thirteen one-minute lessons go from a steady kick to a finished arrangement.
 
 ## Visuals
 
@@ -119,7 +128,7 @@ Five full-screen visuals, drawn from the notes and the sound being played.
 
 <p><img src="docs/images/screens.png" width="100%" alt="The Track page on a tablet and on an open fold"></p>
 
-Checked in 16 window sizes, from the cover screen of a flip phone to a desktop window, and with large system text.
+Phones held sideways and tablets have arrangements of their own. Checked in 16 window sizes, from the cover screen of a flip phone to a desktop window, and with large system text.
 
 ## Themes
 
@@ -135,7 +144,7 @@ Graphite, Midnight, Forest, Plum, Clay and Black, each with a dark and a light s
 
 ## Install
 
-1. [Download Monogrid 4.4](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.4.apk) on the phone.
+1. [Download Monogrid 4.5](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.5.apk) on the phone.
 2. Open the file and allow the install.
 3. If a Samsung phone blocks it, open Settings, Security and privacy, Auto Blocker, and turn it off for the install.
 
@@ -173,7 +182,8 @@ The same is in the app under the three dots, Feedback. There the version and pho
 
 ## Releases
 
-- **[Monogrid 4.4](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.4.apk)** (latest)<br>Truer humming, large drum steps and pad tools. [Notes](CHANGELOG.md#44)
+- **[Monogrid 4.5](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.5.apk)** (latest)<br>Your own sounds and packs, tidier pages, tablet and landscape formats. [Notes](CHANGELOG.md#45)
+- **[Monogrid 4.4](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.4.apk)**<br>Truer humming, large drum steps and pad tools. [Notes](CHANGELOG.md#44)
 - **[Monogrid 4.3](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.3.apk)**<br>Six themes. [Notes](CHANGELOG.md#43)
 - **[Monogrid 4.2](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.2.apk)**<br>Reviews, problem reports and troubleshooting. [Notes](CHANGELOG.md#42)
 - **[Monogrid 4.1](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.1.apk)**<br>Synth section and track colours. [Notes](CHANGELOG.md#41)
@@ -193,7 +203,7 @@ Every APK is signed with the same key. Checksums are in [`SHA256SUMS`](releases/
 
 <p><img src="docs/images/architecture.png" width="100%" alt="From an idea to sound: writers, project, engine, tracks, master and output"></p>
 
-About 30,000 lines of plain Java in 65 files, with no libraries.
+About 34,000 lines of plain Java in 70 files, with no libraries.
 
 - **Sound.** The engine renders blocks of 64 frames at 48 kHz. The audio thread never allocates, locks or waits for a file.
 - **Music.** Styles, scenes and variations are written from rules about rhythm, harmony and voice leading. No network and no AI model.

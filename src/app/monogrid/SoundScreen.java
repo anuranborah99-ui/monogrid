@@ -463,7 +463,7 @@ final class SoundScreen extends Screen {
         float pos = live(at(o, Params.O_FRAME));
         SynthViews.table(u, l + 12, top + 30, r - 12, b - 8, Math.round(p[at(o, Params.O_TABLE)]), pos, warped(o, pos), color, on);
         u.dragArea(G_TABLE, o, 0, l, top, r, b);
-        String name = Wavetables.NAMES[Math.round(p[at(o, Params.O_TABLE)])];
+        String name = Wavetables.name(Math.round(p[at(o, Params.O_TABLE)]));
         float w = Math.min(u.width(name, Ui.SMALL), r - l - 150);
         u.round(l + 8, top + 7, l + 44 + w, top + 33, 8, u.hot(T_WAVES, o, 0) ? u.k.highest : u.k.high);
         u.text(name, l + 18, top + 20, Ui.SMALL, u.k.on, Ui.LEFT, w + 1);
@@ -585,7 +585,7 @@ final class SoundScreen extends Screen {
 
     /** Puts one of the recordings beside the oscillators. */
     private void choose() {
-        final List<Library.Item> own = v.s.library.list();
+        final List<Library.Item> own = v.s.library.sounds();
         if (own.isEmpty()) { v.open(new RecordSheet(-1)); return; }
         String[] names = new String[own.size()], more = new String[names.length];
         for (int i = 0; i < names.length; i++) { names[i] = own.get(i).name; more[i] = RecordSheet.time(own.get(i).seconds); }

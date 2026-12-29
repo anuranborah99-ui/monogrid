@@ -135,6 +135,43 @@ final class Wav {
         }
     }
 
+    /** First channel of a WAV file at its own rate, for wavetables. */
+    static float[] raw(byte[] b) throws IOException {
+        int f = chunk(b, "fmt "), d = chunk(b, "data");
+        if (f < 0 || d < 0 || f + 24 > b.length) throw new IOException("not a WAV file");
+        int kind = half(b, f + 8), channels = half(b, f + 10), bits = half(b, f + 22), wide = bits / 8;
+        if (kind == 0xFFFE && f + 34 <= b.length) kind = half(b, f + 32);
+        boolean fine = kind == 1 && (bits == 8 || bits == 16 || bits == 24 || bits == 32) || kind == 3 && (bits == 32 || bits == 64);
+        if (!fine || channels < 1 || channels > 32) throw new IOException("this kind of WAV is not supported");
+        long size = Math.min(b.length - d - 8L, (half(b, d + 4) | (long) half(b, d + 6) << 16));
+        int n = (int) Math.min(1 << 22, size / (wide * channels));
+        if (n < 16) throw new IOException("no sound inside");
+        float[] x = new float[n];
+        for (int i = 0; i < n; i++) x[i] = sample(b, d + 8 + i * wide * channels, kind, wide);
+        return x;
+    }
+
+    /** Length of one cycle as written by wavetable editors, or 0 when the file says nothing about it. */
+    static int cycle(byte[] b) {
+        int c = chunk(b, "clm ");
+        if (c < 0 || c + 15 > b.length) return 0;
+        int n = 0;
+        for (int i = c + 11; i < Math.min(b.length, c + 16) && b[i] >= '0' && b[i] <= '9'; i++) n = n * 10 + b[i] - '0';
+        return n >= 64 && n <= 8192 ? n : 0;
+    }
+
+    /** Where a part of the file begins, or -1. */
+    private static int chunk(byte[] b, String name) {
+        if (b.length < 20 || b[0] != 'R' || b[1] != 'I' || b[2] != 'F' || b[8] != 'W') return -1;
+        for (long at = 12; at + 8 <= b.length; ) {
+            int i = (int) at;
+            if (b[i] == name.charAt(0) && b[i + 1] == name.charAt(1) && b[i + 2] == name.charAt(2) && b[i + 3] == name.charAt(3)) return i;
+            long n = half(b, i + 4) | (long) half(b, i + 6) << 16;
+            at += 8 + n + (n & 1);
+        }
+        return -1;
+    }
+
     private static float sample(byte[] b, int at, int kind, int wide) {
         if (kind == 3) {
             float x = wide == 4 ? Float.intBitsToFloat(half(b, at) | half(b, at + 2) << 16)

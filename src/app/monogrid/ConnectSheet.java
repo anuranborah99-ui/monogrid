@@ -42,7 +42,7 @@ final class ConnectSheet extends Screen {
         t = head(u, "Together with other apps", x, t + 64);
         t = line(u, BACKGROUND, l, t, r, "Keep sounding in the background", "Music and MIDI go on when you leave the app", Background.FLAG);
         t = head(u, "Files", x, t + 6);
-        t = u.row(OPEN, 0, l + 4, t, r - 4, "folder", "Open a file", "Songs, MIDI, WAV, MP3, FLAC and more", null, false);
+        t = u.row(OPEN, 0, l + 4, t, r - 4, "folder", "Open a file", "Songs, MIDI, sounds, wavetables, ZIP packs", null, false);
         t = u.row(SAVE, 0, l + 4, t, r - 4, "share", "Export", "Sound, single tracks, MIDI or the song itself", null, false);
         u.row(LIMITS, 0, l + 4, t, r - 4, "help", "What works with what", "And what a phone cannot do", null, false);
     }
@@ -90,7 +90,7 @@ final class ConnectSheet extends Screen {
                     }
                 });
                 break;
-            case OPEN: v.host.pick(StudioView.PICK_SONG); break;
+            case OPEN: v.host.pick(StudioView.PICK_FILES); break;
             case SAVE: v.closeSheet(); v.open(new ExportSheet()); break;
             case LIMITS: v.open(new HelpSheet("connect")); break;
             default:

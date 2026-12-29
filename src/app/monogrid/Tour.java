@@ -126,7 +126,7 @@ final class Tour extends Screen {
                 break;
             case SOUND:
                 if (!k.drums()) l.add(new Step("strip", "The synth", "A place of its own, where sounds are built. This row shows every track that has a synth. Tap one to work on it."));
-                l.add(new Step("name", "The sound of " + k.name, "Tap the name for the whole library, or step through it with the arrows. The dice makes a new sound, and the disk saves yours."));
+                l.add(new Step("name", "The sound of " + k.name, "Tap the name for the whole library, or step through it with the arrows. Import, in that library, opens " + (k.drums() ? "your own drum samples and ZIP packs" : "presets and wavetables you downloaded") + ". The dice makes a new sound, and the disk saves yours."));
                 l.add(new Step("tabs", k.drums() ? "Parts of the kit" : "Parts of the synth", k.drums() ? "Pads sets the sound, tuning and length of each drum. The others add effects to the whole kit."
                         : "Start with the first one, it has the most useful knobs. The others go deeper: oscillators make the raw tone, filters darken it, envelopes shape it over time, LFOs keep it moving and effects finish it."));
                 l.add(k.drums() ? new Step(null, "Your own sounds", "Hold a pad below to put a recording on it: a note of a synth, a clip, the microphone or a sound file.")

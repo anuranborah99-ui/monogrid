@@ -36,14 +36,21 @@ final class AudioFile {
             in.reset();
             if (n == 12 && h[0] == 'R' && h[1] == 'I' && h[2] == 'F' && h[3] == 'F' && h[8] == 'W') try { return Wav.read(in); } catch (IOException e) { /* A rare kind of WAV: the phone may know it. */ }
         }
-        return decode(c, uri);
+        MediaExtractor x = new MediaExtractor();
+        try { x.setDataSource(c, uri, null); } catch (IOException | RuntimeException e) { x.release(); throw new IOException("cannot decode", e); }
+        return decode(x);
     }
 
-    private static Samples.Take decode(Context c, Uri uri) throws IOException {
+    /** Reads a file of our own with the phone's decoders. */
+    static Samples.Take decode(File f) throws IOException {
         MediaExtractor x = new MediaExtractor();
+        try { x.setDataSource(f.getPath()); } catch (IOException | RuntimeException e) { x.release(); throw new IOException("cannot decode", e); }
+        return decode(x);
+    }
+
+    private static Samples.Take decode(MediaExtractor x) throws IOException {
         MediaCodec codec = null;
         try {
-            x.setDataSource(c, uri, null);
             MediaFormat f = null;
             for (int i = 0; i < x.getTrackCount() && f == null; i++) {
                 String mime = x.getTrackFormat(i).getString(MediaFormat.KEY_MIME);

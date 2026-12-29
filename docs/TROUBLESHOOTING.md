@@ -30,7 +30,7 @@ The same answers are in the app: three dots, Feedback, Something does not work.
 
 ## Files
 
-**A file does not open.** Use Open a file in the list of songs. Monogrid reads its own songs, MIDI files, WAV, MP3, M4A, FLAC and OGG. It takes the first minute of long sounds.
+**A file does not open.** Use Open a file in the list of songs. Monogrid reads its own songs, MIDI files, WAV, MP3, M4A, FLAC and OGG, sounds of Vital and ZIP packs. It takes the first minute of long sounds.
 
 **Where are my exports?** Sound and MIDI files are in `Music/Monogrid`, songs in `Download/Monogrid`.
 

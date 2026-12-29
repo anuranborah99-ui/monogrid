@@ -18,7 +18,7 @@ public class MonkeyTest extends Phone {
     for (int i = -2; i <= 8; i++) { float w = Math.max(0, Math.min(6, i)) / 6f; MotionEvent.PointerCoords[] c = {new MotionEvent.PointerCoords(), new MotionEvent.PointerCoords()}; c[0].x = (x + dx * w) * d; c[0].y = (y + dy * w) * d; c[1].x = (x2 - dx * w) * d; c[1].y = (y2 - dy * w) * d;
       int n = i == -2 || i == 8 ? 1 : 2, a = i == -2 ? 0 : i == -1 ? 5 | 1 << 8 : i == 7 ? 6 | 1 << 8 : i == 8 ? 1 : 2; MotionEvent e = MotionEvent.obtain(t, SystemClock.uptimeMillis(), a, n, pp, c, 0, 0, 1, 1, 0, 0, 0, 0); v.dispatchTouchEvent(e); e.recycle(); wait(r.nextInt(3) == 0 ? 60 : 12); if (r.nextInt(4) == 0) draw(); } }
   void press(int code, int meta) { long t = SystemClock.uptimeMillis(); v.dispatchKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_DOWN, code, 0, meta)); }
-  void sound(double sec) { float[] b = new float[512]; for (int i = 0; i < sec * 48000 / 256; i++) { float top = s.engine.render(b, 256); for (float x : b) if (!(Math.abs(x) < 8)) { note("sound not finite or huge " + x, where()); return; } } }
+  void sound(double sec) { if (racing) return; float[] b = new float[512]; for (int i = 0; i < sec * 48000 / 256; i++) { float top = s.engine.render(b, 256); for (float x : b) if (!(Math.abs(x) < 8)) { note("sound not finite or huge " + x, where()); return; } } }
   boolean keys = true;
 
   void one() throws Exception {

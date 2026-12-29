@@ -108,3 +108,12 @@ Colours come from `Look.theme` (six themes, Graphite first) or `Look.set` (grown
 
 ## 4.2: feedback
 `Feedback` writes the text of a report, builds links to the forms in `.github/ISSUE_TEMPLATE`, and keeps the last crash in `noBackupFilesDir`: kinds of errors and places in the code, never messages, because those can hold names. The field names in the links are the ids in the forms; `FeedbackTest` checks that they match. Troubleshooting is the help topic "trouble" and `docs/TROUBLESHOOTING.md`; change both together.
+
+## 4.5: one thing at a time, and sounds from outside
+**Views.** Track, notes, play and sound are views of one place; the switch at the top of `StudioView` (`S_VIEW`) moves between them. Tools that are not needed all the time fold away (`ideas()`, the finer rows of `PlayScreen`). `TrackScreen.desk` decides when a window has room for several views at once; `MixScreen` and `SongScreen` ask for more room in the same way. Low windows have their own arrangement.
+
+**Tutorials.** `StudioView.tips()` is the one switch for the tour and all hints.
+
+**Start anywhere.** `Engine.startBar` is where the timeline starts. The marker in the ruler moves it, and a pause leaves it where the song stopped.
+
+**Import.** `Pack` copies what was chosen into the cache and lists it, `PackSheet` lets a person hear and keep things. `Vital` reads the JSON of a preset and translates it into a `SynthTrack` patch: tables, warps, filters, envelopes, LFOs, effects and wires. Constants in `Vital.K` were tuned by comparing renders. What cannot be translated is named in `Sound.left`. An imported table is a recording with `Take.wave` cycles of 2048 samples, so saving, sharing and cleaning up work as for any recording. Names inside a pack are never used as paths, and every size and count has a limit. `ImportTest` includes broken and hostile files.

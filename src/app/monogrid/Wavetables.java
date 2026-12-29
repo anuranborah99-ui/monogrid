@@ -120,7 +120,8 @@ final class Wavetables {
     private static final double[] COS = new double[DRAW / 2], SIN = new double[DRAW / 2];
     static { for (int i = 0; i < DRAW / 2; i++) { COS[i] = Math.cos(TAU * i / DRAW); SIN[i] = Math.sin(TAU * i / DRAW); } }
 
-    private static void fft(double[] re, double[] im, int n) {
+    /** Turns n points into harmonics, in place. n is a power of two, at most DRAW. */
+    static void fft(double[] re, double[] im, int n) {
         for (int i = 1, j = 0; i < n; i++) {
             int b = n >> 1;
             for (; (j & b) != 0; b >>= 1) j ^= b;
@@ -600,7 +601,7 @@ final class Wavetables {
     static boolean ready() { return ready; }
 
     /** Null while it is still being built. */
-    static Table get(int i) { return ready && i >= 0 && i < TABLES.length ? TABLES[i] : i == 0 ? BASIC : null; }
+    static Table get(int i) { return Samples.is(i) ? Samples.wave(i) : ready && i >= 0 && i < TABLES.length ? TABLES[i] : i == 0 ? BASIC : null; }
 
     static synchronized void prepare() {
         if (ready) return;
@@ -621,18 +622,53 @@ final class Wavetables {
         if (stopped) Thread.currentThread().interrupt();
     }
 
+    /** Samples in one cycle of an imported table, and the most cycles one may have. */
+    static final int CYCLE = 2048, MOST = 64;
+
+    /** Name of a built-in or imported table. */
+    static String name(int i) {
+        if (i >= 0 && i < NAMES.length) return NAMES[i];
+        Samples.Info n = Samples.info(i);
+        return n == null ? "Missing wave" : n.name;
+    }
+
+    /** Table from the cycles of an imported wave. The loudest one gets the usual level and the others keep their distance to it. */
+    static Table build(float[] x, int cycles) {
+        int n = Math.max(2, cycles);
+        double loud = 1e-12, peak = 1e-6;
+        for (int f = 0; f < cycles; f++) {
+            double e = 0, dc = 0;
+            for (int i = 0; i < CYCLE; i++) dc += x[f * CYCLE + i];
+            for (int i = 0; i < CYCLE; i++) { double v = x[f * CYCLE + i] - dc / CYCLE; e += v * v; peak = Math.max(peak, Math.abs(v)); }
+            loud = Math.max(loud, e);
+        }
+        double g = Math.min(0.5 / Math.sqrt(loud / CYCLE), 1.6 / peak);
+        Table t = new Table(n);
+        Spec s = new Spec();
+        for (int f = 0; f < n; f++) {
+            int from = Math.min(f, cycles - 1) * CYCLE;
+            for (int i = 0; i < CYCLE; i++) { s.re[i] = x[from + i]; s.im[i] = 0; }
+            fft(s.re, s.im, CYCLE);
+            for (int h = 1; h <= TOP; h++) { s.c[h] = 2 * s.re[h] / CYCLE; s.s[h] = -2 * s.im[h] / CYCLE; }
+            fill(t, f, s, g);
+        }
+        return t;
+    }
+
+    /** Writes one cycle, in every octave copy. */
+    private static void fill(Table t, int f, Spec s, double g) {
+        for (int m = 0; m < MIPS; m++) {
+            int n = 1 << BITS[m], o = f * (n + 1);
+            s.time(n, TOP >> m);
+            float[] a = t.mip[m];
+            for (int i = 0; i < n; i++) a[o + i] = (float) (s.re[i] * g);
+            a[o + n] = a[o];
+        }
+    }
+
     private static Table build(Def d, Spec s) {
         Table t = new Table(d.frames);
-        for (int f = 0; f < d.frames; f++) {
-            double g = level(d, f / (d.frames - 1.0), s);
-            for (int m = 0; m < MIPS; m++) {
-                int n = 1 << BITS[m], o = f * (n + 1);
-                s.time(n, TOP >> m);
-                float[] a = t.mip[m];
-                for (int i = 0; i < n; i++) a[o + i] = (float) (s.re[i] * g);
-                a[o + n] = a[o];
-            }
-        }
+        for (int f = 0; f < d.frames; f++) fill(t, f, s, level(d, f / (d.frames - 1.0), s));
         return t;
     }
 
@@ -648,7 +684,7 @@ final class Wavetables {
 
     static float[] frame(int table, float position) {
         float[] out = new float[256];
-        if (table < 0 || table >= DEFS.length) table = 0;
+        if ((table < 0 || table >= DEFS.length) && Samples.wave(table) == null) table = 0;
         float x = Math.max(0, Math.min(1, position));
         Table t = get(table);
         if (t == null) {

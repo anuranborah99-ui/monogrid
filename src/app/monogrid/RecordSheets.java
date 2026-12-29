@@ -101,7 +101,7 @@ final class RecordSheet extends Screen {
         y += 36;
         y = u.row(MIC, 0, l, y, r, "mic", "Microphone", "Stays on this phone", "Record", false);
         y = u.row(FILE, 0, l, y, r, "folder", "Sound file", "WAV, MP3, M4A, FLAC or OGG", "Choose", false);
-        List<Library.Item> own = v.s.library.list();
+        List<Library.Item> own = v.s.library.sounds();
         u.text(own.isEmpty() ? "Your recordings appear here" : "Your recordings", l + 20, y + 22, Ui.SMALL, k.faint, Ui.LEFT);
         y += 36;
         for (Library.Item i : own) {

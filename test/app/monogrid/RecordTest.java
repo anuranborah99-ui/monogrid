@@ -21,7 +21,7 @@ public class RecordTest extends Phone {
 
   @Test public void noteToKeysAndPad() throws Exception {
     launch(); v.select(synth(), -1); v.go(StudioView.TRACK); settle();
-    v.u.scroll("track ideas").maxX = 2000; v.u.scroll("track ideas").to(2000, 0); draw();
+    if (!v.ideas()) v.flipIdeas(); draw(); v.u.scroll("track ideas").maxX = 2000; v.u.scroll("track ideas").to(2000, 0); draw();
     tap(SongScreen.class, 9, SongScreen.TAKE, 0);
     assertTrue(v.topSheet() instanceof RecordSheet); shot("rec_sheet");
     tap(R, RecordSheet.KEY, 1, 0); tap(R, RecordSheet.HOLD, 0, 0); tap(R, RecordSheet.NOTE, 0, 0); settle();

@@ -335,7 +335,7 @@ final class Engine implements Pool.Job {
     float render(float[] out, int count) {
         float top = 0;
         for (int i = 0; i < count; ) {
-            if (fifoAt == fifoEnd) {
+            if (fifoAt >= fifoEnd) {
                 long t0 = live ? System.nanoTime() : 0;
                 int n = Math.min(BURST, (count - i + BLOCK - 1) / BLOCK);
                 burst(n);
@@ -596,15 +596,16 @@ final class Engine implements Pool.Job {
     private void readInput(Project p, long f0) {
         while (inRead != inWrite) {
             int i = inRead++ & RING - 1, t = inTrack[i], key = inKey[i], id = 0x40000000 | key;
-            if (t >= p.tracks.length) continue;
+            if (t < 0 || t >= TRACKS) continue;
             Player x = players[t];
+            if (inKind[i] == LIFT) x.synth.off(0, id); // also when the track is gone or changed: undo can bring it back
+            if (t >= p.tracks.length) continue;
             if (p.tracks[t].drums()) {
                 if (inKind[i] == PRESS) x.add(f0, inOwn[i] ? id : FOREIGN, key, Math.max(0.02f, inA[i]), Math.round(inB[i]));
                 continue;
             }
             if (inKind[i] == PRESS) x.synth.on(0, key + p.tuning[key % 12] / 100.0, inA[i], id, false, inB[i]);
-            else if (inKind[i] == LIFT) x.synth.off(0, id);
-            else { x.synth.slide(id, inA[i]); continue; }
+            else if (inKind[i] != LIFT) { x.synth.slide(id, inA[i]); continue; }
             if (inOwn[i] && outbox != null) x.send(f0, key, inKind[i] == PRESS ? velocity(inA[i]) : 0);
         }
     }

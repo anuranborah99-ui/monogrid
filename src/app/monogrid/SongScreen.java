@@ -24,7 +24,7 @@ final class SongScreen extends Screen {
     int view = SCENES;
 
     private static final int VIEW = 1, NEXT = 2, ARRANGE = 3, TRACK = 4, SCENE = 5, CHORDS = 6, CELL = 7, ADD = 8, ACT = 9, LANES = 10, RULER = 11, MARK = 12,
-            BRUSH = 13, TOOL = 14, DRAW = 15, MORE = 16, FRESH = 17, STOP_TAPE = 18, STEP = 19, APPEND = 20, IDEAS = 21;
+            BRUSH = 13, TOOL = 14, DRAW = 15, MORE = 16, FRESH = 17, STOP_TAPE = 18, STEP = 19, APPEND = 20, IDEAS = 45;
     /** Things the chips do. */
     static final int EDIT = 0, IDEA = 1, VARY = 2, FILL = 3, SIMPLER = 4, BUSIER = 5, MANGLE = 6, COPY = 7, CLEAR = 8, STOP = 9, MAKE = 20, MAKE_ALL = 21, EMPTY = 22, RECORD = 23, HUM = 24, CHORD = 25, TAKE = 26,
             B_EDIT = 30, B_AGAIN = 31, B_SPLIT = 32, B_DELETE = 33, B_PLAY = 34, C_CHOOSE = 40, C_ERASE = 41, C_CLEAR = 42, C_DONE = 43;

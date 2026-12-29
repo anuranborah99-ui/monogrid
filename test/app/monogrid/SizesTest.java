@@ -42,7 +42,7 @@ public class SizesTest extends Phone {
     v.select(0, 3); draw(); look("dsound"); v.select(2, 3); tab(StudioView.PLAY); PlayScreen p = (PlayScreen) v.pages[StudioView.PLAY]; for (int i : new int[] {0, 1, 2, 4}) { v.select(2, 3); draw(); p.setMode(i); draw(); look("play" + i); } p.setMode(0); v.select(0, 3); draw(); look("dplay");
     tab(StudioView.MIX); for (int i = 0; i < 3; i++) { mix().mode = i; look("mix" + i); }
     tab(StudioView.SONG); v.setSong(true); ((SongScreen) v.pages[0]).view = 1; run(18); draw(); look("timeline"); v.setSong(false); ((SongScreen) v.pages[0]).view = 0; run(1);
-    Screen[] sheets = {new NewSongSheet(), new MoreSheet(), new ConnectSheet(), new ExportSheet(), new RecordSheet(-1), new SongsSheet(), new TempoSheet(), new TrackSheet(1), new SoundSheet(), new HelpSheet("song"), new SettingsSheet(), new ColourSheet(), new LessonsSheet(), new HumSheet()};
+    Screen[] sheets = {new NewSongSheet(), new MoreSheet(), new ConnectSheet(), new ExportSheet(), new RecordSheet(-1), new SongsSheet(), new TempoSheet(), new TrackSheet(1), new SoundSheet(), new HelpSheet("song"), new SettingsSheet(), new ColourSheet(), new LessonsSheet(), new HumSheet(), new WaveSheet(0), pack()};
     for (Screen q : sheets) { v.open(q); draw(); wait(400); look("s_" + q.getClass().getSimpleName()); v.closeSheets(); }
     v.startTour(); look("tour"); v.endTour(); v.open(new LessonSheet(4)); draw(); run(1); look("lesson"); v.closeSheets();
     Stage g = new Stage(); v.fill(g); for (int k = 0; k < 20; k++) { run(.03); wait(30); draw(); } look("stage");
@@ -77,4 +77,5 @@ public class SizesTest extends Phone {
     for (int w = 240; w < 2600; w += 37) for (int h = 240; h < 2600; h += 41) for (float f : new float[] {.85f, 1, 1.3f, 2}) for (int i = 0; i < 4; i++) { float k = StudioView.zoom(w, h, f, i); assertTrue(k >= .859f && k <= 3.1f); if (h >= w && w >= 312) assertTrue(w / k >= 311); }
     assertEquals(1, StudioView.zoom(360, 780, 1, 1), .001f); assertTrue(StudioView.zoom(800, 1280, 1, 1) > 1.2f); assertTrue(StudioView.zoom(360, 780, 1.3f, 1) > 1.1f);
   }
+  static PackSheet pack() throws Exception { Pack p = new Pack(); java.io.File f = java.io.File.createTempFile("pack", ".wav"); f.deleteOnExit(); for (String n : new String[]{"Kick deep.wav", "Kick hard.wav", "Snare 1.wav", "Clap with a rather long name from a pack 01.wav", "Closed hat.wav", "Open hat.wav", "Conga.wav", "Growl bass.vital", "Glass.vitaltable"}) p.add(f, n, -1); p.name = "Drums and basses"; return new PackSheet(p); }
 }

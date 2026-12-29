@@ -40,10 +40,10 @@ final class Learn {
     }
 
     static final String[] NAMES = {"The beat", "The backbeat", "Hats and swing", "Bass and kick", "Chords and mood", "A melody that fits", "Build and drop",
-        "Shaping a sound", "Space and pump", "Finishing a song", "Pads and slices", "From your voice"};
+        "Shaping a sound", "Space and pump", "Finishing a song", "Pads and slices", "From your voice", "Sounds you bring"};
     static final String[] ABOUT = {"The pulse everything stands on", "The snare that makes people clap", "Small sounds that set the speed", "Two low sounds, one space",
-        "Happy, sad and in between", "Why some notes sound right", "Tension and release", "Bright, dark, still and moving", "Near, far and breathing", "From a loop to a whole piece", "Mutes, rolls and chopped loops", "Why a hum beats a grid"};
-    static final String[] ICONS = {"KICK", "SNARE", "HAT", "BASS", "chords", "roll", "bolt", "filter", "image", "timeline", "pads", "mic"};
+        "Happy, sad and in between", "Why some notes sound right", "Tension and release", "Bright, dark, still and moving", "Near, far and breathing", "From a loop to a whole piece", "Mutes, rolls and chopped loops", "Why a hum beats a grid", "Wavetables, presets and packs"};
+    static final String[] ICONS = {"KICK", "SNARE", "HAT", "BASS", "chords", "roll", "bolt", "filter", "image", "timeline", "pads", "mic", "folder"};
 
     static final Page[][] PAGES = {
         {new Page("A steady pulse", "Nearly all music has a pulse, the part you nod along to. Tap to compare a kick that wanders with one that is even.").pair("Wandering", "Even"),
@@ -92,7 +92,10 @@ final class Learn {
             new Page("Chop a loop", "Cut a recorded loop into slices, put them on the pads and play them in another order. Every tap here shuffles the same break. Your own recordings have a button for it, called Chop onto pads.").acts("Another order")},
         {new Page("Between the notes", "A voice slides into notes and trembles on long ones. A grid leaves that out. This is the same tune in both ways.").pair("On the beat", "As sung"),
             new Page("Two voices", "A tune stays fresh when instruments take turns, like a question and its answer.").pair("One instrument", "Taking turns"),
-            new Page("Your turn", "Choose a melody track and tap the arrow beside New idea, then Hum it, on the Song or Track page. Sing doo or dah with small gaps, then compare the notes with your voice.")}};
+            new Page("Your turn", "Choose a melody track and tap the arrow beside New idea, then Hum it, on the Song or Track page. Sing doo or dah with small gaps, then compare the notes with your voice.")},
+        {new Page("One wave or many", "A wavetable is a row of waves. When the sound walks through them it changes all the time, and that is what makes it modern.").pair("Standing still", "Walking"),
+            new Page("Raw or finished", "A preset is much more than a wave. It brings filters, envelopes and effects as well. The notes are the same in both.").pair("Only the wave", "The whole preset"),
+            new Page("Bring your own", "Open the list of sounds and tap Import. Monogrid reads presets and wavetables made for Vital, WAV wavetables and ZIP packs, and can fill the pads from a pack. Until then, every tap here tries another sound.").acts("Another sound")}};
 
     static boolean done(StudioView v, int n) { return v.s.flag("lesson" + n, false); }
 }
@@ -140,10 +143,10 @@ final class LessonsSheet extends Screen {
 
     private static int columns(float width) { return width > 560 ? 2 : 1; }
 
-    @Override float height(float width) { return Learn.NAMES.length / columns(width) * 58 + 46; }
+    @Override float height(float width) { return Learn.NAMES.length / columns(width) * 58 + 46 + (Learn.NAMES.length % columns(width) > 0 ? 58 : 0); }
 
     @Override void draw(Ui u, float l, float t, float r, float b) {
-        int n = Learn.NAMES.length, done = 0, rows = n / columns(r - l);
+        int n = Learn.NAMES.length, done = 0, rows = (n + columns(r - l) - 1) / columns(r - l);
         for (int i = 0; i < n; i++) if (Learn.done(v, i)) done++;
         u.text(done == 0 ? "About a minute each" : done == n ? "All done" : done + " of " + n + " done", l + 20, t + 9, Ui.NOTE, u.k.soft, Ui.LEFT);
         u.round(l + 20, t + 23, r - 20, t + 27, 2, u.k.highest);
@@ -239,7 +242,7 @@ final class LessonSheet extends Screen {
     private void start(int n) {
         lesson = n;
         page = act = 0;
-        int[] style = {0, 0, 0, Maker.HOUSE, Maker.DEEP, Maker.SYNTHWAVE, Maker.TRANCE, Maker.SYNTHWAVE, Maker.DEEP, Maker.HOUSE, 0, Maker.SYNTHWAVE};
+        int[] style = {0, 0, 0, Maker.HOUSE, Maker.DEEP, Maker.SYNTHWAVE, Maker.TRANCE, Maker.SYNTHWAVE, Maker.DEEP, Maker.HOUSE, 0, Maker.SYNTHWAVE, Maker.SYNTHWAVE};
         Project p = n < 3 || n == 10 ? drums() : Styles.make(style[n], 11);
         p.title = "Lesson: " + Learn.NAMES[n].toLowerCase(java.util.Locale.US);
         own = SongsSheet.bring(v, p, own, false);
@@ -288,6 +291,7 @@ final class LessonSheet extends Screen {
                 v.s.prepare(p);
                 break;
             }
+            case 12: only(Project.DRUMS, Project.CHORDS); k.p[Params.VOLUME] = 0.75f; break;
             default:
         }
         v.s.touched();
@@ -385,10 +389,25 @@ final class LessonSheet extends Screen {
             case 100: p.tracks[0].off = a ? 1 << Maker.pads(p.tracks[0])[0] : 0; break;
             case 101: roll(!a); break;
             case 102: if (a) hits(3, 74, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15); else sixteenths(true); break;
+            case 120: walk(k, !a); break;
+            case 121: if (a) walk(k, false); else Patches.load(k, Patches.find("PWM Pad")); break;
             case 110: case 111: sung(page == 1 || !a, page == 1 && !a); break;
             default:
         }
         v.s.touched();
+    }
+
+    /** One oscillator without anything else, whose wave stands or moves. */
+    private void walk(Project.Track k, boolean on) {
+        System.arraycopy(Params.START, 0, k.p, 0, Params.PATCH_END);
+        k.p[Params.OSC + Params.O_TABLE] = Wavetables.find("Talking");
+        k.p[Params.OSC + Params.O_FRAME] = on ? 0 : 0.3f;
+        k.p[Params.FILTER] = Params.FT_OFF;
+        k.p[Params.LFO + Params.L_SHAPE] = 1;
+        k.p[Params.LFO + Params.L_RATE] = Params.fromCycle(16);
+        k.p[Params.LFO + Params.L_SYNC] = 1;
+        k.mods = on ? new Project.Mod[]{new Project.Mod(Project.Mod.LFO1, Params.OSC + Params.O_FRAME, 1)} : new Project.Mod[0];
+        k.patch = on ? "Moving wave" : "One wave";
     }
 
     /** The same chord rhythm with plain or with coloured chords. */
@@ -485,6 +504,12 @@ final class LessonSheet extends Screen {
             act = -1;
         } else if (lesson == 10) {
             slices(true);
+            act = -1;
+        } else if (lesson == 12) {
+            Project.Track k = p.tracks[track(Project.CHORDS)];
+            String was = k.patch;
+            while (k.patch.equals(was)) Patches.load(k, r.nextInt(Patches.NAMES.length));
+            v.s.prepare(p);
             act = -1;
         } else if (lesson == 6) v.s.engine.launchScene(4 + a);
         else if (page == 1) {

@@ -1360,6 +1360,22 @@ final class Patches {
         return s.toString();
     }
 
+    /** Brings a sound that was made elsewhere to the loudness of ours. Not on the screen thread. */
+    static void even(Project.Track t) {
+        boolean solo = t.p[Params.V_MODE] > 0.5f;
+        List<Project.Mod> mods = new ArrayList<>(java.util.Arrays.asList(t.mods));
+        for (int k = 0; k < 3; k++) {
+            float[] m = hear(t, 48, solo);
+            if (!(m[0] > 1e-4f) || m[1] > 40) return;
+            double db = 20 * Math.log10(Math.min(0.126 / m[0], 0.84 / m[1]));
+            if (Math.abs(db) < 0.5) return;
+            float[] p = t.p.clone();
+            trim(p, mods, t.order, (float) Math.max(-24, Math.min(24, db)));
+            for (int i = 0; i < Params.PATCH_END; i++) p[i] = Params.clamp(i, p[i]);
+            t.p = p;
+        }
+    }
+
     /** Loudness of one held note over its strongest 0.3 seconds, and the highest peak of a chord (or of the note for one-voice sounds). */
     private static float[] hear(Project.Track t, int key, boolean solo) {
         float peak = 0, loud = 0;

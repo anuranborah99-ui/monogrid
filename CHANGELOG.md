@@ -2,6 +2,20 @@
 
 Every version installs over the ones before it and opens their songs. Android does not install an older version over a newer one.
 
+## 4.5
+
+30 December 2026
+
+- **Bring your own sounds.** Open presets and wavetables of the free synth Vital, WAV wavetables, single waves, drum samples, or whole ZIP packs. Tap to hear each one, then keep the ones you like. Import stands in the list of sounds, in the list of waves and beside the drum sounds.
+- **Make a kit** fills the pads of a drum track from a pack, going by the names of its files.
+- **A tidier studio.** Every page shows one job at a time. The Track page switches between its views at the top, and extra tools fold away until you need them. Nothing was removed.
+- **A tablet format.** Large screens keep more in view: notes, sound and pads together, or the whole mixer with its tools beside it.
+- **A landscape format** with its own arrangement for phones held sideways.
+- **Start anywhere.** Tap the ruler of the timeline and play from that bar. Pause goes on from where it stopped.
+- **Tutorials on and off.** Tap the question mark to switch the tour and all small hints.
+- **A new lesson** about sounds you bring, and a new help page. The tour covers the new layout.
+- Fixed: a chord could keep sounding after Undo, and Undo could close the app while the settings of a track were open.
+
 ## 4.4
 
 29 December 2026

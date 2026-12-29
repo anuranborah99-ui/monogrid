@@ -6,6 +6,8 @@ import android.graphics.Path;
 final class SynthViews {
     static final int FRAMES = 18, POINTS = 96;
     private static final float[][][] STACKS = new float[Wavetables.NAMES.length][][];
+    /** Pictures of imported tables, which stay when the tables themselves leave memory. */
+    private static final java.util.concurrent.ConcurrentHashMap<Integer, float[][]> OWN = new java.util.concurrent.ConcurrentHashMap<>();
     private static final Path LINE = new Path();
 
     private SynthViews() {}
@@ -14,16 +16,30 @@ final class SynthViews {
 
     /** A table as FRAMES waves of POINTS points, or null while the tables are still being built. */
     static float[][] stack(int table) {
+        boolean own = Samples.info(table) != null;
+        if (own) {
+            float[][] s = OWN.get(table);
+            if (s != null || Samples.wave(table) == null) return s;
+            s = pictures(table);
+            OWN.put(table, s);
+            return s;
+        }
         if (table < 0 || table >= STACKS.length) table = 0;
         if (STACKS[table] != null) return STACKS[table];
-        if (!Wavetables.ready()) return null;
+        return Wavetables.ready() ? STACKS[table] = pictures(table) : null;
+    }
+
+    private static float[][] pictures(int table) {
         float[][] s = new float[FRAMES][POINTS];
         for (int f = 0; f < FRAMES; f++) {
             float[] w = Wavetables.frame(table, f / (FRAMES - 1f));
             for (int i = 0; i < POINTS; i++) s[f][i] = w[Math.min(255, i * 256 / (POINTS - 1))];
         }
-        return STACKS[table] = s;
+        return s;
     }
+
+    /** Forgets a picture whose table was deleted or replaced. */
+    static void forget(int table) { OWN.remove(table); }
 
     private static float cycle(float[] w, double p) {
         p = (p - Math.floor(p)) * w.length;

@@ -330,7 +330,9 @@ final class TrackSheet extends Screen {
 
     TrackSheet(int t) { this.t = t; }
 
-    private Project.Track k() { return v.project().tracks[Math.min(t, v.project().tracks.length - 1)]; }
+    private Project.Track k() { Project.Track[] ts = v.project().tracks; return t < ts.length ? ts[t] : NONE; }
+
+    private static final Project.Track NONE = new Project.Track(0);
 
     @Override String title() { return k().name; }
 
@@ -361,6 +363,7 @@ final class TrackSheet extends Screen {
     @Override void doubleTap(int id, int a, int b, float x, float y) { tap(id, a, b, x, y); }
 
     @Override void tap(int id, int a, int b, float x, float y) {
+        if (stale()) return;
         final Project p = v.project();
         final Project.Track k = k();
         int n = p.tracks.length;
@@ -378,9 +381,10 @@ final class TrackSheet extends Screen {
             v.sayUndo("Track duplicated");
         } else if (id == 4 || id == 5) { v.s.snapshot(); if (id == 4) k.mute = !k.mute; else k.solo = !k.solo; v.s.touched(); }
         else if (id == 6) v.host.ask("Name of the track", k.name, new StudioView.Answer() {
-            @Override public void text(String s) { v.s.snapshot(); k().name = s; v.s.touched(); }
+            @Override public void text(String s) { if (stale()) return; v.s.snapshot(); k().name = s; v.s.touched(); }
         });
         else if (id == 7) {
+            if (t + a < 0 || t + a >= n) return;
             int[] from = new int[n];
             for (int i = 0; i < n; i++) from[i] = i == t ? t + a : i == t + a ? t : i;
             v.s.snapshot();

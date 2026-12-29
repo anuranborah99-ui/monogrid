@@ -24,6 +24,8 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
+import java.util.ArrayList;
+import java.util.List;
 
 public final class MainActivity extends Activity implements StudioView.Host {
     private static final int MICROPHONE = 1, NOTICE = 2, FILE = 10;
@@ -83,12 +85,15 @@ public final class MainActivity extends Activity implements StudioView.Host {
     private void receive(Intent i) {
         if (i == null || (i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return; // seen already
         Uri u = null;
+        final List<Uri> all = new ArrayList<>();
         try {
             if (Intent.ACTION_VIEW.equals(i.getAction())) u = i.getData();
             else if (Intent.ACTION_SEND.equals(i.getAction())) { Object o = i.getExtras() == null ? null : i.getExtras().get(Intent.EXTRA_STREAM); if (o instanceof Uri) u = (Uri) o; }
+            else if (Intent.ACTION_SEND_MULTIPLE.equals(i.getAction())) { List<?> l = i.getExtras() == null ? null : (List<?>) i.getExtras().get(Intent.EXTRA_STREAM); if (l != null) for (Object o : l) if (o instanceof Uri) all.add((Uri) o); }
             else return;
         } catch (RuntimeException e) { /* The other app packed something unknown. */ }
         final Uri from = u;
+        if (!all.isEmpty()) { session.main.post(new Runnable() { @Override public void run() { Imports.open(view, all, null); } }); return; }
         final String type = i.getType();
         session.main.post(new Runnable() { @Override public void run() { Imports.open(view, from, type != null ? type : from == null ? null : getContentResolver().getType(from)); } });
     }
@@ -230,13 +235,19 @@ public final class MainActivity extends Activity implements StudioView.Host {
 
     @Override public void pick(int what) {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(what == StudioView.PICK_SOUND ? "audio/*" : "*/*");
+        if (what == StudioView.PICK_FILES) i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
         try { startActivityForResult(i, FILE + what); } catch (ActivityNotFoundException e) { view.say("This phone has no app to choose files with"); }
     }
 
     @Override protected void onActivityResult(int code, int result, Intent i) {
-        if (result != RESULT_OK || i == null || i.getData() == null || code < FILE) return;
-        String type = getContentResolver().getType(i.getData());
-        Imports.open(view, i.getData(), code == FILE + StudioView.PICK_SOUND && type == null ? "audio/*" : type);
+        if (result != RESULT_OK || i == null || code < FILE) return;
+        List<Uri> all = new ArrayList<>();
+        ClipData many = i.getClipData();
+        for (int k = 0; many != null && k < many.getItemCount(); k++) all.add(many.getItemAt(k).getUri());
+        if (all.isEmpty() && i.getData() != null) all.add(i.getData());
+        if (all.isEmpty()) return;
+        String type = all.get(0) == null ? null : getContentResolver().getType(all.get(0));
+        Imports.open(view, all, code == FILE + StudioView.PICK_SOUND && type == null ? "audio/*" : type);
     }
 
     /** The back gesture closes an open sheet first. */

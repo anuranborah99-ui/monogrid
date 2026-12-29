@@ -54,7 +54,7 @@ final class Params {
     static {
         for (int o = 0; o < OSCS; o++) {
             add("On", TOGGLE, o == 0 ? 1 : 0);
-            whole("Wave", 0, 99, 0); // index into Wavetables.NAMES
+            whole("Wave", 0, Samples.LAST, 0); // index into Wavetables.NAMES, or an imported wavetable of Samples
             add("Position", PERCENT, 0);
             whole("Octave", -4, 4, 0);
             whole("Semitone", -12, 12, 0);

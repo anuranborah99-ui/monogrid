@@ -4,6 +4,7 @@ import java.util.concurrent.atomic.AtomicReferenceArray;
 
 /**
  * Recordings the person made: a note, a clip, a performance, the microphone or a file. Pads and instruments call them by number.
+ * An imported wavetable is kept the same way: a recording whose cycles stand one after another. Oscillators call it by its number.
  * Numbers start above every built-in drum and are never used twice, because songs store them. Files are the business of {@link Library}.
  */
 final class Samples {
@@ -36,6 +37,8 @@ final class Samples {
         int role = Drums.PERC;
         /** Slices of one recording share a number and silence each other. 0 for the rest. */
         int set;
+        /** Cycles of an imported wavetable, {@link Wavetables#CYCLE} samples each. 0 for a real recording. */
+        int wave;
 
         Take() {}
 
@@ -43,11 +46,10 @@ final class Samples {
 
         Take copy() {
             Take t = new Take(name, l, r);
-            t.uid = uid; t.start = start; t.end = end; t.loop = loop; t.loopFrom = loopFrom; t.loopTo = loopTo; t.root = root; t.role = role; t.set = set;
+            t.uid = uid; t.start = start; t.end = end; t.loop = loop; t.loopFrom = loopFrom; t.loopTo = loopTo; t.root = root; t.role = role; t.set = set; t.wave = wave;
             return t;
         }
 
-        /** Makes every number fit the sound, whatever a file said. */
         /** Brings sound that is louder than a file can hold down to full level. */
         void quieter() {
             float top = 0;
@@ -63,8 +65,10 @@ final class Samples {
             return start == o.start && end == o.end && loop == o.loop && loopFrom == o.loopFrom && loopTo == o.loopTo && root == o.root && java.util.Arrays.equals(l, o.l) && java.util.Arrays.equals(r, o.r);
         }
 
+        /** Makes every number fit the sound, whatever a file said. */
         void check() {
             int n = l.length;
+            wave = Project.range(wave, 0, Math.min(Wavetables.MOST, n / Wavetables.CYCLE));
             start = Project.range(start, 0, Math.max(0, n - 64));
             end = Project.range(end, Math.min(n, start + 64), n);
             loopTo = Project.range(loopTo, start + 32, end);
@@ -77,8 +81,8 @@ final class Samples {
     /** What is known about a recording without having its sound in memory. */
     static final class Info {
         final String name;
-        final int role, set;
-        Info(String name, int role, int set) { this.name = name; this.role = role; this.set = set; }
+        final int role, set, wave;
+        Info(String name, int role, int set, int wave) { this.name = name; this.role = role; this.set = set; this.wave = wave; }
     }
 
     /** Ready to play over the keys. Never changes once made, so the audio thread may read it. */
@@ -123,6 +127,7 @@ final class Samples {
 
     private static final AtomicReferenceArray<Ready> KEYS = new AtomicReferenceArray<>(SLOTS);
     private static final AtomicReferenceArray<float[]> PADS = new AtomicReferenceArray<>(SLOTS);
+    private static final AtomicReferenceArray<Wavetables.Table> WAVES = new AtomicReferenceArray<>(SLOTS);
     private static final AtomicReferenceArray<Info> INFO = new AtomicReferenceArray<>(SLOTS);
 
     private Samples() {}
@@ -135,6 +140,9 @@ final class Samples {
     /** Recording for a pad in one channel, or null while it is not in memory. Safe on the audio thread. */
     static float[] pad(int id) { return is(id) ? PADS.get(id - FIRST) : null; }
 
+    /** An imported wavetable, or null while it is not in memory. Safe on the audio thread. */
+    static Wavetables.Table wave(int id) { return is(id) ? WAVES.get(id - FIRST) : null; }
+
     /** Name and role, or null when there is no such recording. Safe on the audio thread. */
     static Info info(int id) { return is(id) ? INFO.get(id - FIRST) : null; }
 
@@ -143,9 +151,10 @@ final class Samples {
     /** Takes over a new or changed recording. Copies that were in memory are made again. */
     static void put(int id, Take t) {
         t.check();
-        info(id, new Info(t.name, t.role, t.set));
+        info(id, new Info(t.name, t.role, t.set, t.wave));
         if (PADS.get(id - FIRST) != null) PADS.set(id - FIRST, one(t));
         if (KEYS.get(id - FIRST) != null) KEYS.set(id - FIRST, new Ready(t));
+        if (WAVES.get(id - FIRST) != null) WAVES.set(id - FIRST, t.wave > 0 ? Wavetables.build(t.l, t.wave) : null);
     }
 
     private static float[] one(Take t) {
@@ -163,19 +172,40 @@ final class Samples {
         try {
             Take t = s == null ? null : s.read(id);
             if (t == null) return;
-            info(id, new Info(t.name, t.role, t.set));
+            info(id, new Info(t.name, t.role, t.set, t.wave));
             if (keys) KEYS.set(id - FIRST, new Ready(t)); else PADS.set(id - FIRST, one(t));
         } catch (OutOfMemoryError e) {
             // This one stays silent. The rest of the song goes on.
         }
     }
 
+    /** Brings an imported wavetable into memory. Not on the audio thread. */
+    static void needWave(int id) {
+        if (!is(id) || WAVES.get(id - FIRST) != null) return;
+        Source s = source;
+        try {
+            Take t = s == null ? null : s.read(id);
+            if (t == null || t.wave == 0) return;
+            info(id, new Info(t.name, t.role, t.set, t.wave));
+            WAVES.set(id - FIRST, Wavetables.build(t.l, t.wave));
+        } catch (OutOfMemoryError e) {
+            // The oscillator plays a plain saw instead.
+        }
+    }
+
+    /** Number of the wavetable an oscillator plays. */
+    static int table(Project.Track t, int osc) { return Math.round(t.p[Params.OSC + osc * Params.OSC_SIZE + Params.O_TABLE]); }
+
     /** Number of the recording a synth track plays, or 0. */
     static int of(Project.Track t) { return Math.round(t.p[Params.REC + Params.R_SOUND]); }
 
     static boolean uses(Project p, int id) {
         for (Project.Track t : p.tracks) {
-            if (!t.drums()) { if (of(t) == id) return true; continue; }
+            if (!t.drums()) {
+                if (of(t) == id) return true;
+                for (int o = 0; o < Params.OSCS; o++) if (table(t, o) == id) return true;
+                continue;
+            }
             for (int d = 0; d < Params.PADS; d++) if (Math.round(t.p[Params.pad(d, Params.P_SOUND)]) == id) return true;
         }
         return false;
@@ -185,16 +215,20 @@ final class Samples {
     static void need(Project p) {
         for (Project.Track t : p.tracks) {
             if (t.drums()) for (int d = 0; d < Params.PADS; d++) Drums.need(Math.round(t.p[Params.pad(d, Params.P_SOUND)]));
-            else need(of(t), true);
+            else {
+                need(of(t), true);
+                for (int o = 0; o < Params.OSCS; o++) needWave(table(t, o));
+            }
         }
     }
 
     /** Frees the memory of recordings that a song does not play. */
     static void keep(Project p) {
         for (int i = 0; i < SLOTS; i++) {
-            if (KEYS.get(i) == null && PADS.get(i) == null || uses(p, FIRST + i)) continue;
+            if (KEYS.get(i) == null && PADS.get(i) == null && WAVES.get(i) == null || uses(p, FIRST + i)) continue;
             KEYS.set(i, null);
             PADS.set(i, null);
+            WAVES.set(i, null);
         }
     }
 
