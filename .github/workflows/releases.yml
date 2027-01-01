@@ -1,7 +1,13 @@
 # Publishes every APK in releases/ as a GitHub release, with its notes from CHANGELOG.md.
-# Start it by hand: Actions, Publish releases, Run workflow. Releases that exist are left alone.
+# Runs by itself when a new APK reaches main, so phones see the update. It can also be started by hand:
+# Actions, Publish releases, Run workflow. Releases that exist are left alone.
 name: Publish releases
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['releases/*.apk', '.github/workflows/releases.yml']
+concurrency: publish-releases
 permissions:
   contents: write
 jobs:
