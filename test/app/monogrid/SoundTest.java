@@ -37,6 +37,12 @@ public class SoundTest extends Phone {
   void shots(String pre) throws Exception { for (int tab = 0; tab < 7; tab++) { look(tab); shot(pre + "_" + NAME[tab]); if (page().maxY > 40) { page().to(0, 1e6f); shot(pre + "_" + NAME[tab] + "_2"); } }
     drums(); drain(); look(SoundScreen.PADS); shot(pre + "_pads"); if (page().maxY > 40) { page().to(0, 1e6f); shot(pre + "_pads_2"); } look(SoundScreen.EFFECTS); shot(pre + "_drumfx"); }
 
+  @Test public void aTabOfTheOtherKindOfTrack() throws Exception {
+    open(0); synth("Bedroom Tape"); q.show(SoundScreen.PADS); draw(); draw(); drums(); q.show(SoundScreen.OSC); draw(); draw();
+    ChordSheet c = new ChordSheet(0); v.open(c); wait(300); draw(); Project.Chord[] was = v.project().scenes[0].chords;
+    for (int id : new int[] {1, 2, 4, 6}) { v.project().scenes[0].chords = was.clone(); c.tap(1, was.length - 1, 0, 0, 0); v.project().scenes[0].chords = new Project.Chord[] {was[0]}; c.tap(id, id == 1 ? was.length - 1 : 0, 0, 0, 0); }
+    v.project().scenes[0].chords = new Project.Chord[0]; for (int id : new int[] {1, 2, 4, 6}) c.tap(id, 0, 0, 0, 0); draw();
+  }
   @Test public void dark() throws Exception { open(2); complete(); q.open = Params.X_DELAY; q.osc = 0; q.filter = 0; q.env = 1; q.lfo = 0; shots("snd"); }
   @Test public void light() throws Exception { open(1); q.open = Params.X_EQ; shots("snd_light"); }
   @Test @Config(qualifiers = "w780dp-h360dp-land-xxhdpi") public void wide() throws Exception { open(2); complete(); q.osc = 0; q.filter = 0; q.env = 0; q.lfo = 0; q.open = 6; shots("snd_wide"); }

@@ -7,9 +7,9 @@ set -euo pipefail
 cd "$(dirname "$0")"
 : "${ANDROID_JAR:?}" "${KEYSTORE:?}" "${KEYPASS:?}"
 LINK_JAR="${LINK_JAR:-$ANDROID_JAR}"
-B=build; rm -rf $B; mkdir -p $B/cls $B/dex
+B=build; rm -rf $B; mkdir -p $B/cls $B/dex $B/assets; cp THIRD-PARTY-NOTICES.txt $B/assets/
 aapt2 compile --dir res -o $B/res.zip
-aapt2 link -o $B/base.apk -I "$LINK_JAR" --manifest AndroidManifest.xml \
+aapt2 link -o $B/base.apk -I "$LINK_JAR" --manifest AndroidManifest.xml -A $B/assets \
   --min-sdk-version 29 --target-sdk-version 36 $B/res.zip
 javac -nowarn --release 8 -Xlint:-options -cp "$ANDROID_JAR" -d $B/cls src/app/monogrid/*.java 2> $B/javac.log || { cat $B/javac.log; exit 1; }
 dalvik-exchange --dex --min-sdk-version=29 --output=$B/dex/classes.dex $B/cls

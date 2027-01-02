@@ -14,7 +14,7 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
       - name: Create missing releases
@@ -44,4 +44,5 @@ jobs:
           publish 4.2 "$(at 430bc66)" --latest=false
           publish 4.3 "$(at 22f2920)" --latest=false
           publish 4.4 "$(at 9dda847)" --latest=false
-          publish 4.5 "$(at eb86bf3)" --latest
+          publish 4.5 "$(at eb86bf3)" --latest=false
+          publish 4.5.1 "$(at 7308eb4)" --latest

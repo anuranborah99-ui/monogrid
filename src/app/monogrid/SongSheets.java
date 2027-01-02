@@ -700,6 +700,9 @@ final class ChordSheet extends Screen {
     @Override void tap(int id, int a, int b, float x, float y) {
         Project p = v.project();
         Project.Chord[] c = chords().clone();
+        // Undo with another finger can take a card away while this one is down on it.
+        if (id == CARD && a >= c.length || c.length == 0 && (id == LENGTH || id == REMOVE || id == PICK)) return;
+        card = Math.max(0, Math.min(c.length - 1, card));
         if (id == CARD) { card = a; int n = Theory.CHORDS[c[a].type].length; colour = n > 4 ? 2 : n > 3 ? 1 : 0; hear(c[a]); }
         else if (id == LENGTH) {
             Project.Chord q = new Project.Chord(c[card].root, c[card].type, STEPS[a]);

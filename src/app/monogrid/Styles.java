@@ -166,7 +166,7 @@ final class Styles {
                 d.master(.35, .25, .52, .52, .62, 7, .42, .6, .45, .45);
                 d.drums(d.any("Synthwave", "Linn", "Simmons", "707"), "3658", 78);
                 d.add(BASS, "Bass", d.any("Synthwave Bass", "Mini Bass", "Pedal Bass"), ".6.8", 70, 50, 0, 0, 40);
-                d.add(CHORDS, "Pads", d.any("Chorus Pad", "Eight-Voice Strings", "Eight-Voice Brass", "Vangelis Brass"), "5557", 54, 50, 10, 42, 40);
+                d.add(CHORDS, "Pads", d.any("Chorus Pad", "Eight-Voice Strings", "Eight-Voice Brass", "Swelling Brass"), "5557", 54, 50, 10, 42, 40);
                 d.add(ARP, "Arp", d.any("Wave Pluck", "Super Pluck", "Pulse Lead"), "5.68", 44, 64, 34, 28, 30);
                 d.add(MELODY, "Lead", d.any("Mini Lead", "Sync Lead", "Pulse Lead", "Saxophone"), "..58", 56, 48, 34, 34, 10);
                 if (r.nextInt(2) == 0) d.add(CHORDS, "Brass", "Jump Brass", "...6", 44, 42, 14, 30, 30);
@@ -228,7 +228,7 @@ final class Styles {
                 d.drums(d.any("909", "Linn", "Garage"), "36.i", 80);
                 d.add(Project.DRUMS, "Break", "Break slices", ".4.7", 48, 50, 0, 6, 0);
                 d.add(BASS, "Bass", d.any("Reese", "Wide Reese", "Neuro Growl", "Reese"), ".6.8", 70, 50, 0, 2, 25);
-                d.add(CHORDS, "Pads", d.any("Aurora", "Warm Pad", "Breath Pad", "Ambient Works"), "4456", 46, 50, 14, 50, 25);
+                d.add(CHORDS, "Pads", d.any("Aurora", "Warm Pad", "Breath Pad", "Bedroom Tape"), "4456", 46, 50, 14, 50, 25);
                 d.add(MELODY, "Lead", d.any("Grand Piano", "Vocal Lead", "Glass Pluck", "Sine Whistle", "Flute"), "5.67", 48, 56, 36, 42, 10);
                 d.add(ARP, "Sparkle", d.any("Crystal", "Super Pluck", "Kalimba"), "..56", 38, 40, 32, 36, 15);
                 break;
@@ -238,7 +238,7 @@ final class Styles {
                 d.add(Project.DRUMS, "Break", "Break slices", "2659", 78, 50, 0, 10, 0);
                 d.add(Project.DRUMS, "Drums", "808", ".4.6", 58, 50, 0, 8, 0);
                 d.add(BASS, "Sub", d.any("808 Sub", "Clean Sub", "Reese", "Drill Bass"), ".6.8", 74, 50, 0, 0, 10);
-                d.add(CHORDS, "Pads", d.any("Fantasia", "Aurora", "Warm Pad", "Ambient Works"), "4456", 46, 50, 14, 52, 15);
+                d.add(CHORDS, "Pads", d.any("Fantasia", "Aurora", "Warm Pad", "Bedroom Tape"), "4456", 46, 50, 14, 52, 15);
                 d.add(CHORDS, "Stabs", d.any("Rave Stab", "House Stab", "Orchestra Hit"), "...6", 44, 42, 42, 30, 10);
                 d.add(MELODY, "Lead", d.any("Vocal Lead", "Flute", "Glass Pluck", "Hoover"), "..67", 46, 58, 42, 40, 5);
                 break;
@@ -248,7 +248,7 @@ final class Styles {
                 tune(d.p, r);
                 d.drums(d.any("606", "Glitch", "Break slices", "808"), "2649", 78);
                 d.add(BASS, "Bass", d.any("Drill Bass", "Acid Square", "One-Oh-One Bass", "Rubber Bass"), ".6.8", 66, 50, 6, 4, 10);
-                d.add(CHORDS, "Pads", d.any("Ambient Works", "Melted Piano", "Tape Strings", "Aurora"), "5566", 52, 50, 14, 52, 15);
+                d.add(CHORDS, "Pads", d.any("Bedroom Tape", "Melted Piano", "Tape Strings", "Aurora"), "5566", 52, 50, 14, 52, 15);
                 d.add(MELODY, "Lead", d.any("Glide Lead", "Toy Piano", "Theremin", "Pulse Lead", "Sine Whistle"), "..68", 48, 44, 30, 40, 5);
                 d.add(ARP, "Clockwork", d.any("Glass Pluck", "Music Box", "Crystal", "Toy Pluck"), "5467", 42, 62, 34, 42, 5);
                 d.add(Project.DRUMS, "Splinters", d.any("Glitch", "Break slices"), "...7", 46, 56, 8, 20, 0);
@@ -257,7 +257,7 @@ final class Styles {
             case Maker.AMBIENT:
                 d.scenes("Opening", "Drift", "Bloom", "Tide");
                 d.master(.2, .15, .5, .47, .75, 9, .6, .9, .1, .3);
-                d.add(CHORDS, "Clouds", d.any("Ambient Works", "Aurora", "Shimmer Pad", "Breath Pad", "Wave Glass"), "3456", 56, 50, 16, 62, 0);
+                d.add(CHORDS, "Clouds", d.any("Bedroom Tape", "Aurora", "Shimmer Pad", "Breath Pad", "Wave Glass"), "3456", 56, 50, 16, 62, 0);
                 d.add(ARP, "Bells", d.any("Crystal", "Celesta", "Vibraphone", "Kalimba", "Harp"), "3456", 42, 64, 46, 60, 0);
                 d.add(MELODY, "Voice", d.any("Tine Piano", "Grand Piano", "Flute", "Cello", "Melted Piano"), ".456", 48, 42, 40, 56, 0);
                 d.add(BASS, "Ground", d.any("Clean Sub", "Deep Drone"), ".334", 50, 50, 0, 20, 0);
@@ -289,7 +289,7 @@ final class Styles {
                 d.master(.38, .22, .55, .53, .55, 5, .38, .45, .25, .5);
                 d.drums(d.any("808", "Simmons", "808"), "4659", 80);
                 d.add(BASS, "Bass", d.any("Odyssey Funk", "Mini Bass", "One-Oh-One Bass", "Slap FM Bass"), ".6.8", 70, 50, 0, 0, 15);
-                d.add(CHORDS, "Strings", d.any("String Machine", "Chorus Pad", "Vangelis Brass"), "4556", 46, 50, 10, 42, 15);
+                d.add(CHORDS, "Strings", d.any("String Machine", "Chorus Pad", "Swelling Brass"), "4556", 46, 50, 10, 42, 15);
                 d.add(MELODY, "Lead", d.any("Sync Lead", "Pulse Lead", "Mini Lead", "Glide Lead"), "..68", 50, 56, 28, 24, 10);
                 d.add(ARP, "Sequence", d.any("Pulse Chip", "Super Pluck", "Wave Pluck"), "5.68", 40, 38, 26, 18, 10);
                 d.add(TEXTURE, "Zaps", "Laser", "...5", 32, 60, 34, 30, 0);
@@ -321,7 +321,7 @@ final class Styles {
                 d.add(BASS, "Low strings", d.any("Cello", "Deep Drone", "Clean Sub"), ".457", 58, 50, 0, 26, 5);
                 d.add(ARP, "Ostinato", d.any("Pizzicato", "Harp", "Marimba", "Grand Piano"), "4568", 48, 42, 14, 40, 5);
                 d.add(MELODY, "Theme", d.any("Violin", "Trumpet", "Cello", "Grand Piano", "Choir"), "4.68", 54, 54, 16, 50, 0);
-                d.add(CHORDS, "Brass", d.any("Soft Brass", "Vangelis Brass", "Eight-Voice Brass"), "...7", 48, 48, 4, 46, 5);
+                d.add(CHORDS, "Brass", d.any("Soft Brass", "Swelling Brass", "Eight-Voice Brass"), "...7", 48, 48, 4, 46, 5);
                 d.add(TEXTURE, "Far away", d.any("Impact", "Gong", "Riser", "Wind"), "4.67", 38, 50, 8, 50, 0);
                 break;
             case Maker.PHONK:

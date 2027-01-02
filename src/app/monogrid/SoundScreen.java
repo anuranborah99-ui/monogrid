@@ -41,7 +41,11 @@ final class SoundScreen extends Screen {
 
     private int tabSeen = -1;
 
-    private int tab() { return k.drums() ? drumTab : tab; }
+    /** The open tab. Fingers on two places can leave a tab open that the other kind of track has. */
+    private int tab() {
+        for (int i : k.drums() ? DRUM : SYNTH) if (i == (k.drums() ? drumTab : tab)) return i;
+        return k.drums() ? PADS : SIMPLE;
+    }
 
     private void ready() { u = v.u; t = v.track; k = v.track(); p = k.p; }
 

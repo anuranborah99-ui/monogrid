@@ -50,7 +50,7 @@ Loudness: one synth note at velocity 0.8, V_LEVEL 0.7 peaks near 0.35 to 0.5; a 
 Styles refer to sounds by these names with `Patches.find`:
 - Bass: Mini Bass, Mini Growl, Pedal Bass, Acid Saw, Acid Square, Acid Scream, One-Oh-One Bass, Odyssey Funk, Semi-Modular Grind, Chorus Sub Bass, Solid FM Bass, Slap FM Bass, Reese, Wide Reese, Neuro Growl, Wobble, Talking Bass, Hoover Bass, 808 Sub, Clean Sub, Donk, Rubber Bass, Synthwave Bass, Picked Bass, Upright Bass, Rumble, Drill Bass
 - Keys: Tine Piano, Reed Piano, Clav, FM Piano, House Piano, House Organ, Jazz Organ, Gospel Organ, Rock Organ, Grand Piano, Toy Piano, Harpsichord, Melted Piano
-- Pads: Chorus Pad, Eight-Voice Strings, String Machine, Vangelis Brass, Choir, Tape Flutes, Tape Strings, Fantasia, Wave Glass, Aurora, Ambient Works, Deep Drone, Dark Cloud, Shimmer Pad, Warm Pad, Breath Pad
+- Pads: Chorus Pad, Eight-Voice Strings, String Machine, Swelling Brass, Choir, Tape Flutes, Tape Strings, Fantasia, Wave Glass, Aurora, Bedroom Tape, Deep Drone, Dark Cloud, Shimmer Pad, Warm Pad, Breath Pad
 - Leads: Mini Lead, Sync Lead, Supersaw, Trance Lead, Hoover, Pulse Lead, Sine Whistle, Theremin, Acid Lead, Screamer, Glide Lead, G-Funk Lead, Phonk Cowbell, Vocal Lead
 - Plucks: Super Pluck, Trance Pluck, Dub Stab, House Stab, Rave Stab, Orchestra Hit, Koto, Harp, Nylon Guitar, Steel Guitar, Sitar, Pizzicato, Glass Pluck, Wave Pluck, Kalimba, Toy Pluck
 - Brass and winds: Jump Brass, Eight-Voice Brass, Five-Voice Brass, Soft Brass, Trumpet, Saxophone, Flute, Violin, Cello

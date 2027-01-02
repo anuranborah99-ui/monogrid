@@ -74,12 +74,12 @@ final class Maker {
             {"K X.........x..x..X.x.......x.....", "S ....X..g....X..g....X..g.g..X.g.", "H1 xoxoxoxoxoxoxoxo", "P5 ...o..m....o..m.", "O6 x..............."},
             {"K X.....x...x.....X..x..x...x.....", "S ........X..g.g..........X......g", "H1 xoxoxoxoxoxoxoxo", "P4 ....m.......m...", "O5 ......x........."}},
         { // Jungle
-            {"K X.x.......xx....X.x.......xx....X.x.......x.......xx......x.....", "S ....X..g.g..X..g....X..g.g..X..g....X..g.g....X..g..X..g.g....X.",
+            {"K X..x......x.....X.......x..x....X..x......x...x.X.....x...x..x..", "S ....X..g....X.g...g.X.....g.X..g....X..g....X.ggg...X..g..g.X.x.",
              "H1 x.x.x.x.x.x.x.x.", "O4 ..........................................................x.....", "P6 x.......x......."},
             {"K X.....x...x..x..X.x...x...x.....", "S .g.gX..g.g.gX..g.g.gX..g.gg.X.gg", "H1 xoxoxoxoxoxoxoxo", "O5 ..............x.", "P5 ..m..m....m..m.."},
             {"K X.x...x...x.....X.x....x..x..x..", "S ....X..g.g..X.......X..g.x..X.2.", "H1 x.xox.xox.xox.x2", "O5 .......................x........", "P6 ooxoooxoooxoooxo"}},
         { // Braindance
-            {"K X.x.......xx....X.x.......xx....X.x.......x.......xx......x.....", "S ....X..g.g..X..g....X..g.g..X..g....X..g.g....X..g..X..g.g....X.",
+            {"K X.....x..x......X..x......x..x..X.....x..x....x.X..x..x....x.x..", "S ..g.X....g..X..g....X.g...g.X.....g.X....g.gX.....g.X..g..X.X.g.",
              "H1 xoxxoxxoxoxxox3o", "O4 ......................x...................................x.....", "P5 ...m..o....m..o..o..m..o..m..2.."},
             {"K X..x..x...x..x..X.x....x..x..x..", "S ....X..g...gX.......X.g....x.X.2", "H1 xoxxoxxoxoxxox3oxxoxoxxoxx4oxoxx", "O5 ..............x.", "P4 .m..o..m.o..m...", "Q5 ......2.......o."},
             {"K X...x..xX.x...x.X..x..x.X...x.xx", "S ....X.......X..g....X..g.2..X.g3", "H1 x.o2x.o.x.o4x.oox.o.x2o.x.o.3.oo", "C6 ....x.......x...", "P5 ..o..m....o..m..", "O5 ..x.......x....."}},
@@ -599,8 +599,8 @@ final class Maker {
 
     private static boolean slow(Project.Track t) {
         String n = t.patch;
-        return n.indexOf("Pad") >= 0 && !n.equals("SID Pad") || n.equals("Ambient Works") || n.equals("Deep Drone") || n.equals("Dark Cloud") || n.equals("Aurora")
-                || n.equals("Choir") || n.equals("String Machine") || n.equals("Tape Strings") || n.equals("Tape Flutes") || n.equals("Vangelis Brass")
+        return n.indexOf("Pad") >= 0 && !n.equals("SID Pad") || n.equals("Bedroom Tape") || n.equals("Deep Drone") || n.equals("Dark Cloud") || n.equals("Aurora")
+                || n.equals("Choir") || n.equals("String Machine") || n.equals("Tape Strings") || n.equals("Tape Flutes") || n.equals("Swelling Brass")
                 || n.equals("Eight-Voice Strings") || n.equals("Fantasia") || n.equals("Wave Glass");
     }
 
