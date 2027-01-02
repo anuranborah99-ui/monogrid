@@ -45,4 +45,4 @@ jobs:
           publish 4.3 "$(at 22f2920)" --latest=false
           publish 4.4 "$(at 9dda847)" --latest=false
           publish 4.5 "$(at eb86bf3)" --latest=false
-          publish 4.5.1 "$(at 60e82b2)" --latest
+          publish 4.5.1 "$(at 7308eb4)" --latest
