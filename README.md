@@ -16,16 +16,16 @@
   &nbsp;·&nbsp; <a href="#how-it-works">How it works</a>
 </p>
 
-Monogrid makes whole songs on a phone. Pick a style and it writes drums, bass, chords and a melody that fit together. Change any of it by tapping, playing or humming, arrange it on a timeline, and export a 24-bit WAV.
+Monogrid makes songs on a phone. Pick a style and it writes matching drums, bass, chords and melody. You change them by tapping, playing or humming, arrange the song on a timeline, and export it as a 24-bit WAV.
 
-Somebody who has never read a note can finish a song with it. Somebody who has can open the same track and find a three-oscillator wavetable synth with a modulation matrix.
+You do not need to know music to finish a song. If you do, each track has a full synth with three wavetable oscillators and a modulation matrix.
 
-No samples come with the app. Every drum, string and bass is calculated on the phone. Your own recordings, packs and presets can join them.
+The app contains no samples. All sounds are calculated on the phone. You can add your own recordings, sample packs and presets.
 
 ## In numbers
 
 - **194** synth sounds and **20** drum kits
-- **22** styles, each a finished song written anew every time
+- **22** styles, and each writes a new song every time
 - **12** tracks, **16** scenes and **400** bars per song
 - **68** wavetables, **13** warps, **15** filter types
 - **8** effects per track, **16** live effects for performing
@@ -36,7 +36,7 @@ No samples come with the app. Every drum, string and bass is calculated on the p
 
 <p><img src="docs/images/song.png" width="100%" alt="Scene grid, timeline and style picker"></p>
 
-Rows are tracks, each in its own colour. Columns are scenes, boxes are clips. Tap a clip to hear it and tap a scene to hear its whole column. Changes land on the next bar, so the music never stumbles.
+Each row is a track and each column is a scene. Tap a clip to hear it, or a scene to hear the whole column. Changes start on the next bar, so the music stays in time.
 
 - **Next scene** writes a build, drop, break, lift or fill from the scene you have.
 - **Arrange for me** lays your scenes out as a whole song in one of four forms.
@@ -59,7 +59,7 @@ One page per instrument: its notes, its sound, and something to play it with. An
 
 <p><img src="docs/images/sound.png" width="100%" alt="Macros and signal path, wavetable oscillator, effect chain"></p>
 
-A place of its own in the bottom bar, for every track that is not a drum kit. Four macros cover most needs. Behind them is a complete synth.
+Every track that is not a drum kit has its own synth. Four main knobs change the sound quickly. The full controls are one tap further.
 
 - **Three oscillators** with up to nine unison voices each, plus sub and noise.
 - **Two filters**, among them ladder, acid, comb, vowel and phaser.
@@ -95,7 +95,7 @@ Presets of Serum and other paid synths are locked to those programs and do not o
 
 ## Connections
 
-Monogrid can sit in the middle of a bigger setup.
+Monogrid connects to other music gear and apps.
 
 - **MIDI in:** keyboards, pads and knobs over USB or Bluetooth. Teach any knob a control.
 - **MIDI out:** other gear plays the notes, one channel per track.
@@ -116,7 +116,7 @@ Monogrid can sit in the middle of a bigger setup.
 
 <p><img src="docs/images/learn.png" width="100%" alt="Guided tour, a lesson about chords, and a help page"></p>
 
-The question mark switches the tour and all small hints on and off. They explain each page with the names in your own song. Hold any knob to read what it does. Thirteen one-minute lessons go from a steady kick to a finished arrangement.
+Tap the question mark to turn the tour and hints on or off. Hold any knob to read what it does. Thirteen lessons of one minute each go from a simple kick drum to a finished arrangement.
 
 ## Visuals
 
@@ -183,6 +183,10 @@ The same is in the app under the three dots, Feedback. There the version and pho
 ## Releases
 
 - **[Monogrid 4.5](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.5.apk)** (latest)<br>Your own sounds and packs, tidier pages, tablet and landscape formats. [Notes](CHANGELOG.md#45)
+
+<details>
+<summary>Older versions</summary>
+
 - **[Monogrid 4.4](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.4.apk)**<br>Truer humming, large drum steps and pad tools. [Notes](CHANGELOG.md#44)
 - **[Monogrid 4.3](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.3.apk)**<br>Six themes. [Notes](CHANGELOG.md#43)
 - **[Monogrid 4.2](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.2.apk)**<br>Reviews, problem reports and troubleshooting. [Notes](CHANGELOG.md#42)
@@ -196,6 +200,8 @@ The same is in the app under the three dots, Feedback. There the version and pho
 - **[Monogrid 1.1](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-1.1.apk)**<br>The Shapes visual. [Notes](CHANGELOG.md#11)
 - **[Monogrid 1.0](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-1.0.apk)**<br>First complete drum machine. [Notes](CHANGELOG.md#10)
 - **[Monogrid 0.1](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-0.1.apk)**<br>Preview. [Notes](CHANGELOG.md#01)
+
+</details>
 
 Every APK is signed with the same key. Checksums are in [`SHA256SUMS`](releases/SHA256SUMS).
 
