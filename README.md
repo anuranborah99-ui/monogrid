@@ -1,7 +1,7 @@
 <p><img src="docs/images/hero.png" width="100%" alt="Monogrid: a groovebox, wavetable synth and song studio for Android"></p>
 
 <p align="center">
-  <img src="docs/badges/version.svg" alt="Version 4.5">
+  <img src="docs/badges/version.svg" alt="Version 4.5.1">
   <img src="docs/badges/android.svg" alt="Android 10 or later">
   <img src="docs/badges/size.svg" alt="APK 657 kB">
   <img src="docs/badges/libraries.svg" alt="No libraries">
@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <b><a href="https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.5.apk">Download the APK</a></b>
+  <b><a href="https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.5.1.apk">Download the APK</a></b>
   &nbsp;·&nbsp; <a href="#first-song">First song</a>
   &nbsp;·&nbsp; <a href="#releases">Releases</a>
   &nbsp;·&nbsp; <a href="#help-and-feedback">Help</a>
@@ -144,7 +144,7 @@ Graphite, Midnight, Forest, Plum, Clay and Black, each with a dark and a light s
 
 ## Install
 
-1. [Download Monogrid 4.5](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.5.apk) on the phone.
+1. [Download Monogrid 4.5.1](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.5.1.apk) on the phone.
 2. Open the file and allow the install.
 3. If a Samsung phone blocks it, open Settings, Security and privacy, Auto Blocker, and turn it off for the install.
 
@@ -182,11 +182,12 @@ The same is in the app under the three dots, Feedback. There the version and pho
 
 ## Releases
 
-- **[Monogrid 4.5](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.5.apk)** (latest)<br>Your own sounds and packs, tidier pages, tablet and landscape formats. [Notes](CHANGELOG.md#45)
+- **[Monogrid 4.5.1](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.5.1.apk)** (latest)<br>New drum patterns for Jungle and Braindance. [Notes](CHANGELOG.md#451)
 
 <details>
 <summary>Older versions</summary>
 
+- **[Monogrid 4.5](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.5.apk)**<br>Your own sounds and packs, tidier pages, tablet and landscape formats. [Notes](CHANGELOG.md#45)
 - **[Monogrid 4.4](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.4.apk)**<br>Truer humming, large drum steps and pad tools. [Notes](CHANGELOG.md#44)
 - **[Monogrid 4.3](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.3.apk)**<br>Six themes. [Notes](CHANGELOG.md#43)
 - **[Monogrid 4.2](https://github.com/anuranborah99-ui/monogrid/raw/main/releases/Monogrid-4.2.apk)**<br>Reviews, problem reports and troubleshooting. [Notes](CHANGELOG.md#42)
@@ -258,7 +259,7 @@ The screenshots on this page come from the same setup: `GalleryTest` takes them 
 
 Ideas, not code, came from the community firmwares for the FM-1: Felucca, SLOOP, Skiff, JIANT FM, FMini-1, OberVave, X0X, LOAF BREAKER, CoralFlower, h1, AMB-1, FRASIL, Mutable Dreams and Guru-600.
 
-The hand picture is adapted from [Lucide](https://lucide.dev), ISC licence. Product names belong to their owners and only describe the style of a sound.
+The hand picture is adapted from [Lucide](https://lucide.dev), ISC licence ([text](THIRD-PARTY-NOTICES.txt)). Product names belong to their owners and only describe the style of a sound.
 
 ## Licence
 

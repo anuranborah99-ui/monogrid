@@ -2,6 +2,13 @@
 
 Every version installs over the ones before it and opens their songs. Android does not install an older version over a newer one.
 
+## 4.5.1
+
+2 January 2027
+
+- **New drum patterns.** Jungle and Braindance start from newly written breaks.
+- Two pads are now called Swelling Brass and Bedroom Tape. Songs that use them open and sound as before.
+
 ## 4.5
 
 30 December 2026

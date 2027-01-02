@@ -423,7 +423,7 @@ final class Project {
     }
 
     static void sound(JSONObject o, Track t) throws JSONException {
-        t.patch = shorter(o.optString("patch", ""), 60);
+        t.patch = Patches.current(shorter(o.optString("patch", ""), 60));
         float[] p = t.p.clone();
         JSONArray a = o.getJSONArray("p");
         for (int i = 0; i < Math.min(a.length(), Params.PATCH_END); i++) p[i] = Params.clamp(i, (float) a.getDouble(i));

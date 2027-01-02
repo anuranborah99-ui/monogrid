@@ -301,7 +301,7 @@ final class Patches {
             + "A pw@.35 l.72; B pw@.2 o1 f6 l.4; F lad24 c1300 r.18 e1 k.5; E1 300 0 900 .9 800; E2 500 0 1400 .5 800; L1 tri r.38; "
             + "L2 sine r.27; V v6 z.25 y.3; chorus ens r.45 d.6 m.5; verb hall s.45 m.1; @l1 A.x.3; @l2 B.x.2; @vel F.c.6; "
             + "1 Brightness .4 F.c2.6; 2 Breathing .5 L1.r2.5 L2.r2.5; 3 Octave .5 B.l.55; 4 Space .35 verb.m.3; out-6.7",
-        "Vangelis Brass|In the style of a 1977 Yamaha CS-80, the Blade Runner swell|"
+        "Swelling Brass|In the style of a 1977 Yamaha CS-80, a slow swell|"
             + "A saw f-6 l.7; B saw f7 l.7; C pw@.3 l.3; F low12 c480 r.16 d.15 e3 k.4; G high12 c90; E1 180 0 1500 .9 1400; "
             + "E2 650 0 2600 .55 1600; E3 0 0 320 0 200; L1 sine r5.1 f1600 note; L2 tri r.4; V v8 z.3 y.4; chorus one r.35 d.4 m.25; "
             + "echo 1/4 f.35 t-.3 m.09; verb hall s.72 p30 m.27; @e3 pitch-.7; @l1 pitch.1; @l2 C.x.25; @vel F.c1 F.e1.5; "
@@ -336,7 +336,7 @@ final class Patches {
             + "E1 1100 0 1500 .9 2200; L1 sine r.07; L2 sine r.11; L3 drift r.25; V v6 z.2 y.35; chorus ens r.25 d.6 m.4; "
             + "echo 1/4. f.5 t-.2 m.16; verb shim s.55 m.2; @l1 A.x.12; @l2 B.x.25; @l3 F.c.8 C.x.3; @vel F.c.6; 1 Movement .35 A.x.4 L1.r2; "
             + "2 Brightness .5 F.c2.4; 3 Voices .4 C.l.5; 4 Sky .45 verb.m.3 verb.s.3; out-7.3",
-        "Ambient Works|Soft, slightly sour and drifting, like an early nineties bedroom tape|"
+        "Bedroom Tape|Soft, slightly sour and drifting, like an early nineties bedroom tape|"
             + "A Sine_to_saw@.32 f-4 l.7; B tri f8 l.6; C FM_soft@.06 o1 f-7 l.24; F lad12 c1150 r.15 d.1 e.6 k.4; E1 320 0 1200 .82 1500; "
             + "E2 900 0 2500 .5 1500; L1 drift r.35; L2 sine r.13; V v8 z1 y.4; drive warm a.18; chorus one r.25 d.55 m.35; "
             + "echo 1/8. f.45 t-.4 tape m.12; verb hall s.62 t-.3 m.21; @l1 pitch.04; @l2 F.c.6 A.x.08; @vel F.c.8; 1 Movement .4 L1.r3 F.c2; "
@@ -933,7 +933,13 @@ final class Patches {
 
     static int count() { return NAMES.length; }
 
+    /** Names from before 4.5.1, which saved songs may still hold. */
+    static String current(String name) {
+        return "Vangelis Brass".equals(name) ? "Swelling Brass" : "Ambient Works".equals(name) ? "Bedroom Tape" : name;
+    }
+
     static int find(String name) {
+        name = current(name);
         for (int i = 0; i < NAMES.length; i++) if (NAMES[i].equals(name)) return i;
         return 0;
     }

@@ -28,6 +28,13 @@ public class EngineTest {
     e = new Engine(p, 1); e.song = true; e.loop = true; e.start(); rms(e, 9); assertTrue(e.isPlaying());
     p.tracks[0].put(0, 4, 0); p.tracks[0].put(1, 1, -1); assertEquals(2, p.tracks[0].song.length); assertEquals(2, p.tracks[0].song[1].shift);
   }
+  @Test public void renamedSoundsAreStillFound() throws Exception {
+    for (String[] n : new String[][] {{"Vangelis Brass", "Swelling Brass"}, {"Ambient Works", "Bedroom Tape"}}) {
+      assertTrue(Patches.find(n[1]) > 0); assertEquals(Patches.find(n[1]), Patches.find(n[0]));
+      Project p = blank(16); Project.Track t = p.addTrack(Project.CHORDS); Patches.load(t, Patches.find(n[0])); assertEquals(n[1], t.patch);
+      JSONObject o = Project.sound(t).put("patch", n[0]); t.patch = ""; Project.sound(o, t); assertEquals(n[1], t.patch);
+    }
+  }
   @Test public void notesEndAndStopHushes() {
     Project p = blank(16); Project.Track t = p.addTrack(Project.BASS); Patches.load(t, Patches.find("Warm Pad")); t.clips[0] = new Project.Clip(16); t.clips[0].add(new Project.Note(0, 380, 57, 90)); Engine e = new Engine(p, 1); e.launchScene(0); e.start(); assertTrue(rms(e, 1) > 0.005); e.stop(); rms(e, 14); assertTrue(rms(e, .5) < 0.0005);
     e.press(1, 60, .8f, 0); assertTrue(rms(e, 1) > 0.005); e.lift(1, 60); rms(e, 14); assertTrue(rms(e, .5) < 0.0005);
